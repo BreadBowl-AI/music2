@@ -17,6 +17,7 @@
 - [Versions: try ideas in one clip](versions.md)
 - [Audio, recording and MIDI files](audio.md)
 - [New songs, the songs folder and export](songs.md)
+- [A song in your web page](web-page.md)
 - [Saving and undo](saving.md)
 - [Shortcuts](shortcuts.md)
 - [Finding sounds (⌘F)](finding-sounds.md)

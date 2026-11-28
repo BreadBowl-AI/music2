@@ -32,7 +32,7 @@
 
 ## Export for a web page
 
-`m2 export <song> --web <folder>` writes a **web bundle**: a folder of files a web page can play the song from, with `@music2/web` (a code library for web pages, not built yet). Put the folder on any web host that serves plain files.
+`m2 export <song> --web <folder>` writes a **web bundle**: a folder of files a web page can play the song from, with `@music2/web` (a code library for web pages: [A song in your web page](web-page.md)). Put the folder on any web host that serves plain files.
 
 ```bash
 m2 export ~/Music/music2/"My song" --web ~/Desktop/my-song-web
