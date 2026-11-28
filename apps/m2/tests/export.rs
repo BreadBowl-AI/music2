@@ -182,7 +182,9 @@ fn the_starters_bundle_is_its_layout_with_each_hash_right() {
         .as_array()
         .unwrap_or_else(|| panic!("controls.json has no settings: {controls:#}"))
         .iter()
-        .map(|s| (s["id"].as_str().unwrap().to_string(), (s["slot"].as_str().unwrap().to_string(), s["label"].as_str().unwrap().to_string())))
+        .map(|s| {
+            (s["id"].as_str().unwrap().to_string(), (s["slot"].as_str().unwrap().to_string(), s["label"].as_str().unwrap().to_string()))
+        })
         .collect();
     assert!(settings.contains_key("tracks/bass.ts#1/@voices") && settings == shown, "{settings:?} against {shown:?}");
 

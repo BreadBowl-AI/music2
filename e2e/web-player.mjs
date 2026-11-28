@@ -77,6 +77,7 @@ async function server({ cors = false } = {}) {
     if (url.split("/").includes("..")) return send(400, {});
     if (!cors && url === "/") return send(200, { ...isolated, "Content-Type": "text/html" }, PAGE);
     if (!cors && url === "/plain/") return send(200, { "Content-Type": "text/html" }, PAGE);
+    if (!cors && url === "/held") return send(200, { ...isolated, "Content-Type": "text/plain" }, String(held.length));
     let file = null;
     let headers = cors ? {} : isolated;
     if (!cors && url === "/js/engine.wasm") file = ENGINE;
@@ -206,11 +207,14 @@ try {
       () => "it opened",
       (e) => String(e?.message ?? e),
     );
-    // ir.json never comes: only the signal can end this open. Aborted at the first progress.
-    const during = await open("/slow/templates-starter/", { cache: false, signal: c.signal, progress: () => c.abort() }).then(
+    // ir.json never comes: only the signal can end this open. Aborted once the server holds it.
+    const opening = open("/slow/templates-starter/", { cache: false, signal: c.signal }).then(
       () => "it opened",
       (e) => String(e?.message ?? e),
     );
+    for (let i = 0; i < 500 && (await (await fetch("/held")).text()) === "0"; i++) await new Promise((r) => setTimeout(r, 10));
+    c.abort();
+    const during = await opening;
     return { before, during };
   });
   const letGo = await new Promise((r) => {
@@ -334,6 +338,9 @@ try {
       const t = globalThis.tap(globalThis.song);
       await globalThis.until(() => globalThis.states.filter((s) => s.why === "time").at(-1)?.seconds > 1.5);
       const capture = t.capture(48000);
+      // Once the worklet has played on from there, the capture holds frames from before the set.
+      const told = globalThis.states.length;
+      await globalThis.until(() => globalThis.states.slice(told).some((s) => s.why === "time"));
       const read = t.state().read;
       globalThis.song.set(db, 0);
       const { at } = await t.lastSet;
@@ -371,7 +378,12 @@ try {
     s.seek(8);
     const seekStopped = await next("seek", n);
     const stoppedMs = performance.now() - t0;
-    return { stop, seekStopped, stoppedMs };
+    // The replay a seek used to be: the stream from 12.4 s (beat 24), made again from 0. Measured
+    // while stopped, as it holds the Worker.
+    t0 = performance.now();
+    await globalThis.tap(s).stream({ from: 12.4, frames: 128 });
+    const replay = performance.now() - t0;
+    return { stop, seekStopped, stoppedMs, replay };
   });
   check(moves.stop?.playing === false && moves.stop.beat > 0, `stop() comes back as a state, stopped, at its beat: ${JSON.stringify(moves.stop)}`);
   check(moves.seekStopped?.playing === false && Math.abs(moves.seekStopped.beat - 8) < 1e-3, `seek(8) while stopped comes back at beat 8: ${JSON.stringify(moves.seekStopped)}`);
@@ -386,28 +398,26 @@ try {
     s.seek(24);
     const seek = await next("seek", n);
     const ms = performance.now() - t0;
-    // The replay a seek used to be: the stream from there, made again from 0.
-    const t1 = performance.now();
-    await globalThis.tap(s).stream({ from: seek.seconds, frames: 128 });
-    const replay = performance.now() - t1;
     n = globalThis.states.length;
     s.loop({ start: 4, end: 8 });
     const loop = await next("loop", n);
     s.seek(5);
     await next("seek", n);
+    // What the worklet plays reaches the seek a ring later: from the first beat heard in the loop.
     const m = globalThis.states.length;
     await new Promise((r) => setTimeout(r, 3000));
-    const times = globalThis.states.slice(m).filter((x) => x.why === "time").map((x) => x.beat);
+    const heard = globalThis.states.slice(m).filter((x) => x.why === "time").map((x) => x.beat);
+    const times = heard.slice(Math.max(0, heard.findIndex((b) => b >= 4 && b < 8)));
     n = globalThis.states.length;
     s.loop(null);
     const off = await next("loop", n);
-    return { play, seek, ms, replay, loop, times, off };
+    return { play, seek, ms, loop, times, off };
   });
   check(again === "" && moving.play?.playing === true && Math.abs(moving.play.beat - 8) < 1e-3, `play() from a click plays from the beat it was sought to: ${JSON.stringify(moving.play)}`);
   check(moving.seek?.playing === true && Math.abs(moving.seek.beat - 24) < 1e-3, `seek(24) while playing comes back at beat 24: ${JSON.stringify(moving.seek)}`);
   check(
-    Number.isFinite(moving.ms) && Number.isFinite(moving.replay),
-    `measured: a seek to ${moving.seek?.seconds?.toFixed(2)} s is a jump, ${moving.ms?.toFixed(1)} ms to its state (with the ring's wait); a replay up to there took ${moving.replay?.toFixed(1)} ms`,
+    Number.isFinite(moving.ms) && Number.isFinite(moves.replay),
+    `measured: a seek to ${moving.seek?.seconds?.toFixed(2)} s is a jump, ${moving.ms?.toFixed(1)} ms to its state (${moves.stoppedMs?.toFixed(1)} ms stopped); a replay up to 12.4 s took ${moves.replay?.toFixed(1)} ms`,
   );
   check(JSON.stringify(moving.loop?.loop) === JSON.stringify({ start: 4, end: 8 }), `loop({ start: 4, end: 8 }) comes back as the engine's loop: ${JSON.stringify(moving.loop)}`);
   const wraps = moving.times.filter((b, i, a) => i > 0 && b < a[i - 1]).length;
