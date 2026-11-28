@@ -6,6 +6,7 @@
 //     byte short, a wrong `integrity`, a path with `..` (and the other paths that aren't plain),
 //     another format and IR version, a manifest that doesn't read, a bundle over `maxBytes`, an
 //     address that isn't https, a redirect, a 404, a server that doesn't answer;
+//   - a std that isn't music2's, though the manifest lists its hash, is refused in words (WEB-4);
 //   - a gzip-compressed answer opens: its decoded bytes are counted and hashed;
 //   - a file named with a space, `#`, `?` and `%` is fetched with each encoded;
 //   - each request is a GET with no Cookie (the origin has one) and no Referer;
@@ -57,6 +58,15 @@ const VARIANTS = {
   notjson: { manifest: Buffer.from(`${MANIFEST.toString().slice(0, 100)}`) },
   nofiles: { manifest: edited((m) => (m.files = "every file")) },
   redirect: { redirect: true },
+};
+// std with a custom section added to its module (still a valid module, as apps/m2/tests/export.rs's
+// a_changed_std_is_refused makes it), and a manifest that lists it: every hash right, but not std
+// as music2 ships it (WEB-4).
+const STD = listed.find((f) => f.path.endsWith("/std.wasm")).path;
+const OTHER_STD = Buffer.concat([fs.readFileSync(path.join(dir, STD)), Buffer.from([0, 2, 1, 0x78])]);
+VARIANTS.otherstd = {
+  manifest: edited((m) => Object.assign(m.files.find((f) => f.path === STD), { size: OTHER_STD.length, sha256: `sha256:${sha(OTHER_STD).toString("hex")}` })),
+  file: (p, b) => (p === STD ? OTHER_STD : b),
 };
 const PATHS = {
   dotdot: ["../x.wav", "The bundle names a file outside its folder (../x.wav): refused."],
@@ -234,6 +244,9 @@ try {
   // WEB-8 step 5: the hashes; NET-7: decoded bytes.
   got = await opening(`${BASE}/b/changed/`, { cache: false });
   check(got.error === "ir.json isn't the file the bundle names: its hash differs. The host changed it, or a copy is half written. Export it again.", `a changed byte is refused in words: ${said(got)}`);
+  got = await opening(`${BASE}/b/otherstd/`, { cache: false });
+  const version = STD.split("/")[2];
+  check(got.error === `This bundle's std (std ${version}) isn't std as music2 ships it: its m2pkg.toml or its kernels changed. A web page trusts only std as music2 ships it, by its hash. Export the song again with the std that came with music2.`, `a std that isn't music2's, every hash in the manifest right, is refused in words (WEB-4): ${said(got)}`);
   got = await opening(`${BASE}/b/gzip/`, { cache: false });
   const zipped = got.asked.filter((a) => a.gzip).length;
   check(got.song && got.asked.length === N + 1 && zipped === N + 1, `a bundle the host compresses (Content-Encoding: gzip) opens: its decoded bytes counted and hashed: ${said(got)}, ${zipped} of ${got.asked.length} answers compressed`);
