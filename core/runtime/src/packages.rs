@@ -202,8 +202,8 @@ pub fn checked(name: &str, version: &str, hash: Option<&m2_song::Sha>) -> bool {
 /// each of `read`, the files the runtime read from it, by its path and the SHA-256 of the very bytes
 /// read: the hash [`checked`] asks about is that of the code that runs. None when it has no listing
 /// (a pack in a folder), or its listing names other bytes for one of them.
-fn listed(dir: &Path, read: &[(&str, m2_song::Sha)]) -> Option<m2_song::Sha> {
-    let text = std::fs::read(dir.join(m2_song::pack::LISTING)).ok()?;
+fn listed(reads: &Reads, dir: &Path, read: &[(&str, m2_song::Sha)]) -> Option<m2_song::Sha> {
+    let text = reads.read(&dir.join(m2_song::pack::LISTING)).ok()?;
     let listing = m2_song::pack::Listing::read(std::str::from_utf8(&text).ok()?).ok()?;
     let names = |(path, sha): &(&str, m2_song::Sha)| listing.files.iter().any(|f| f.path == *path && f.sha256 == *sha);
     read.iter().all(names).then(|| m2_song::Sha::of(&text))
@@ -308,7 +308,7 @@ impl PackageSet {
             bail!("{}: std comes with music2: a pack is named @owner/name", dir.display());
         }
         let path = dir.join(m2_song::pack::PKG_MANIFEST);
-        let text = std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+        let text = self.reads.read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
         let m =
             m2_song::pack::PkgManifest::read(&text).map_err(anyhow::Error::msg).with_context(|| format!("reading {}", path.display()))?;
         if let Some(pack) = pack.filter(|p| *p != m.package.name.as_str()) {
@@ -317,7 +317,7 @@ impl PackageSet {
         let wasm = match &m.package.wasm {
             Some(w) => {
                 let p = dir.join(w);
-                Some(m2_song::HashCache::global().hash(&p).with_context(|| format!("reading {}", p.display()))?)
+                Some(self.reads.hash(&p).with_context(|| format!("reading {}", p.display()))?)
             }
             None => None,
         };
@@ -346,7 +346,7 @@ impl PackageSet {
         let wasm = match &m.package.wasm {
             Some(w) => {
                 let wasm_path = dir.join(w);
-                let bytes = std::fs::read(&wasm_path).with_context(|| format!("reading {}", wasm_path.display()))?;
+                let bytes = self.reads.read(&wasm_path).with_context(|| format!("reading {}", wasm_path.display()))?;
                 let sha = m2_song::Sha::of(&bytes);
                 files.insert(format!("{name}/{w}"), sha.hex());
                 Some((w.as_str(), wasm_path, bytes, sha))
@@ -357,7 +357,7 @@ impl PackageSet {
         // Asked of the very bytes read, and compiled (ABI-11).
         let read: Vec<(&str, m2_song::Sha)> =
             [(m2_song::pack::PKG_MANIFEST, manifest_sha)].into_iter().chain(wasm.as_ref().map(|(w, .., sha)| (*w, *sha))).collect();
-        let is_checked = checked(&name, &version, listed(dir, &read).as_ref());
+        let is_checked = checked(&name, &version, listed(&self.reads, dir, &read).as_ref());
         let (module, module_sha) = match wasm {
             Some((_, wasm_path, bytes, sha)) => {
                 check_abi(&bytes).with_context(|| format!("package `{name}`: {}", wasm_path.display()))?;

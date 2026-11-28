@@ -23,11 +23,12 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::{Context, Result};
-use m2_song::{AudioClip, DataSet, HashCache, Sha, TempoMap};
+use m2_song::{AudioClip, DataSet, Sha, TempoMap};
 
 use crate::BLOCK;
 use crate::fade::xfade;
 use crate::fault::{Code, Failed, Reporter, Subject};
+use crate::files::{Files, Reads};
 use crate::offline::Kernel;
 use crate::renders::{self, Stretcher};
 use crate::sandbox::Held;
@@ -364,6 +365,8 @@ pub struct Cache {
     /// The ring the plans built with it report faults to (RENDER-25): a live session's is the
     /// app's; an offline cache has its own.
     faults: Arc<crate::fault::Faults>,
+    /// Where it reads the files it plays: the disk, or the bytes given ([`Cache::reading`]).
+    reads: Reads,
 }
 
 /// Where stretches are kept: `<cache>/renders` (FMT-16's folder); none, in memory.
@@ -412,12 +415,12 @@ impl Cache {
     /// The opened file at `path` and its hash: it may be played. The hash is a stamp lookup:
     /// validating the data already hashed every asset.
     fn wav(&mut self, path: &Path) -> Found<(Sha, Arc<Wav>)> {
-        let Ok(sha) = HashCache::global().hash(path) else { return Found::Unreadable };
+        let Ok(sha) = self.reads.hash(path) else { return Found::Unreadable };
         self.used_wavs.insert(sha);
-        let decodes = &mut self.decodes;
+        let (decodes, reads) = (&mut self.decodes, &self.reads);
         let w = self.wavs.entry(sha).or_insert_with(|| {
             *decodes += 1;
-            Found::of(Wav::open(path), |w| w.frames() == 0).map(Arc::new)
+            Found::of(Wav::open_in(reads, path), |w| w.frames() == 0).map(Arc::new)
         });
         w.clone().map(|w| (sha, w))
     }
@@ -427,12 +430,12 @@ impl Cache {
     /// it may not be played (`asset.missing`, which validation finds), so the kernel reads silence.
     pub(crate) fn kernel_asset(&mut self, data: &DataSet, name: &str) -> Option<Found<(Sha, Arc<Asset>)>> {
         let path = data.asset_path(name)?;
-        let Ok(sha) = HashCache::global().hash(&path) else { return Some(Found::Unreadable) };
+        let Ok(sha) = self.reads.hash(&path) else { return Some(Found::Unreadable) };
         self.used_kernels.insert(sha);
-        let decodes = &mut self.decodes;
+        let (decodes, reads) = (&mut self.decodes, &self.reads);
         let a = self.kernels.entry(sha).or_insert_with(|| {
             *decodes += 1;
-            Found::of(crate::decode::load(&path), Asset::is_empty).map(Arc::new)
+            Found::of(crate::decode::load_from(reads, &path), Asset::is_empty).map(Arc::new)
         });
         Some(a.clone().map(|a| (sha, a)))
     }
@@ -452,6 +455,22 @@ impl Cache {
     /// Whether it is a live session's: its ring is the app's, which the session reads.
     pub fn is_live(&self) -> bool {
         self.live.is_some()
+    }
+
+    /// An offline cache that reads every file it plays from `files`, never the disk (PLAT-3, the
+    /// web), and makes its stretches in memory: a clip's file is read in place from its bytes, a
+    /// kernel's decoded whole from them.
+    pub fn reading(files: Arc<Files>) -> Cache {
+        Cache { reads: Reads::Given(files), folder: Renders(None), ..Cache::default() }
+    }
+
+    /// The offline cache of a render made with `packages`: reading the files it reads
+    /// ([`PackageSet::with_files`](crate::PackageSet::with_files)), else the disk, as any.
+    pub(crate) fn offline(packages: &crate::PackageSet) -> Cache {
+        match &packages.reads {
+            Reads::Given(files) => Cache::reading(files.clone()),
+            Reads::Disk => Cache::default(),
+        }
     }
 
     /// An offline cache whose warped renders are kept in `folder` (tests); none, in memory.

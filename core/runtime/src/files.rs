@@ -72,16 +72,20 @@ pub(crate) enum Reads {
 }
 
 impl Reads {
-    /// Whether it reads given bytes, never the disk.
-    pub(crate) fn given(&self) -> bool {
-        matches!(self, Reads::Given(_))
-    }
-
     /// The whole file at `path`.
     pub(crate) fn read(&self, path: &Path) -> io::Result<Arc<[u8]>> {
         match self {
             Reads::Disk => std::fs::read(path).map(Arc::from),
             Reads::Given(f) => Ok(f.given(path)?.bytes.clone()),
+        }
+    }
+
+    /// The file at `path` as text: refused, as a file on the disk is, when it isn't UTF-8.
+    pub(crate) fn read_to_string(&self, path: &Path) -> io::Result<String> {
+        match self {
+            Reads::Disk => std::fs::read_to_string(path),
+            Reads::Given(f) => String::from_utf8(f.given(path)?.bytes.to_vec())
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "stream did not contain valid UTF-8")),
         }
     }
 
@@ -91,6 +95,14 @@ impl Reads {
         match self {
             Reads::Disk => m2_song::HashCache::global().hash(path),
             Reads::Given(f) => Ok(f.given(path)?.sha),
+        }
+    }
+
+    /// The bytes of the file at `path` when they were given; none when it is read from the disk.
+    pub(crate) fn bytes(&self, path: &Path) -> Option<io::Result<Arc<[u8]>>> {
+        match self {
+            Reads::Disk => None,
+            Reads::Given(f) => Some(f.given(path).map(|g| g.bytes.clone())),
         }
     }
 

@@ -1781,7 +1781,7 @@ fn make_plugin(
     found: &m2_plugins::Found,
     shape: u64,
 ) -> Result<Arc<PluginInstance>> {
-    let blob = state_blob(data, n)?;
+    let blob = state_blob_in(&packages.reads, data, n)?;
     // Only a plugin a host described is made (FMT-18a): without one, it is missing.
     let host = packages.host().with_context(|| packages::unhosted(&found.id))?;
     PluginInstance::create(host, found, blob, owner, rate, shape, mode).with_context(|| n.name.clone())
@@ -1897,10 +1897,15 @@ fn note_delay_room(caps: Caps) -> usize {
 /// The verified state blob plugin node `n` loads, read: only a blob whose sidecar names its plugin
 /// (FMT-17). Without one it plays its defaults, and the data's diagnostics say why.
 pub fn state_blob(data: &DataSet, n: &FNode) -> Result<Option<Arc<m2_plugins::Blob>>> {
+    state_blob_in(&files::Reads::Disk, data, n)
+}
+
+/// [`state_blob`], read as `reads` reads it: from the disk, or from the bytes given.
+fn state_blob_in(reads: &files::Reads, data: &DataSet, n: &FNode) -> Result<Option<Arc<m2_plugins::Blob>>> {
     let FOp::Plugin { state: Some(keys), .. } = &n.op else { return Ok(None) };
     let Some(path) = data.state(&n.module, &keys.iter().map(String::as_str).collect::<Vec<_>>()) else { return Ok(None) };
-    let bytes = std::fs::read(&path).with_context(|| format!("{}: reading plugin state {}", n.name, path.display()))?;
-    Ok(Some(Arc::new(m2_plugins::Blob::new(bytes))))
+    let bytes = reads.read(&path).with_context(|| format!("{}: reading plugin state {}", n.name, path.display()))?;
+    Ok(Some(Arc::new(m2_plugins::Blob::new(bytes.to_vec()))))
 }
 
 /// Whether plugin node `new`, which keeps `old`'s instance, stops setting a parameter `old` set in
@@ -2905,7 +2910,7 @@ impl Renderer {
     /// Every instance is new. It plays from sample 0, offline, its plugins in offline mode
     /// (RENDER-1).
     pub fn new(flat: &Flat, data: &DataSet, packages: &PackageSet, sample_rate: u32) -> Result<Renderer> {
-        let (cache, owner) = (&mut audio::Cache::default(), &m2_plugins::Owner::discard());
+        let (cache, owner) = (&mut audio::Cache::offline(packages), &m2_plugins::Owner::discard());
         Renderer::build(flat, data, packages, sample_rate, cache, owner, Basis::Fresh, m2_plugins::RenderMode::Offline)
     }
 
@@ -3161,7 +3166,7 @@ impl Renderer {
                     released.extend(p.inst.upgrade());
                 }
                 if k.info.plugin(j).is_some_and(|o| o.blob != p.blob)
-                    && let Some(blob) = state_blob(data, &flat.nodes[p.node])?
+                    && let Some(blob) = state_blob_in(&packages.reads, data, &flat.nodes[p.node])?
                 {
                     loads.push((at, blob));
                 }
@@ -3348,7 +3353,7 @@ impl Renderer {
         sample_rate: u32,
         lent: &HashMap<usize, Arc<PluginInstance>>,
     ) -> Result<Renderer> {
-        let (cache, owner) = (&mut audio::Cache::default(), &m2_plugins::Owner::discard());
+        let (cache, owner) = (&mut audio::Cache::offline(packages), &m2_plugins::Owner::discard());
         Renderer::build(flat, data, packages, sample_rate, cache, owner, Basis::Lend(lent), m2_plugins::RenderMode::Offline)
     }
 

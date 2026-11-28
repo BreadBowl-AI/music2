@@ -32,6 +32,7 @@ use m2_song::{AudioClip, Sha, TempoMap};
 
 use crate::audio::{AudioLane, RenderedClip};
 use crate::fault::Code;
+use crate::files::{Opened, Reads};
 
 /// The most slots a lane has: 4 s of audio, 1.5 MB of stereo at 48 kHz.
 pub const SLOTS: usize = 16;
@@ -48,9 +49,10 @@ pub fn chunk_frames(rate: f64) -> u64 {
     ((rate / 4.0).round() as u64).max(1)
 }
 
-/// A WAV file opened to be read in place: where its samples start, and how each is stored.
+/// A WAV file opened to be read in place: where its samples start, and how each is stored. On the
+/// disk, or given as bytes ([`crate::files`]), read by the same code.
 pub struct Wav {
-    file: File,
+    file: Opened,
     data: u64,
     frames: u64,
     channels: usize,
@@ -76,13 +78,13 @@ impl std::error::Error for NotWav {}
 
 /// A reader at a position of a file, through `read_at`: what `hound` parses a header from.
 struct At<'a> {
-    file: &'a File,
+    file: &'a Opened,
     pos: u64,
 }
 
 impl Read for At<'_> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        let n = m2_os::fs::read_at(self.file, buf, self.pos)?;
+        let n = self.file.read_at(buf, self.pos)?;
         self.pos += n as u64;
         Ok(n)
     }
@@ -92,8 +94,14 @@ impl Wav {
     /// Open `path` and read its header. A file shorter than its header says is refused, as a
     /// whole decode refused it; a FLAC is [`NotWav`].
     pub fn open(path: &Path) -> Result<Wav> {
-        let file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
-        match crate::decode::kind_of_file(&file)? {
+        Wav::open_in(&Reads::Disk, path)
+    }
+
+    /// [`Wav::open`], the file at `path` as `reads` reads it: from the disk, or from the bytes
+    /// given.
+    pub(crate) fn open_in(reads: &Reads, path: &Path) -> Result<Wav> {
+        let file = reads.open(path).with_context(|| format!("opening {}", path.display()))?;
+        match crate::decode::kind_of_opened(&file)? {
             Some(crate::decode::Kind::Wav) => {}
             Some(crate::decode::Kind::Flac) => return Err(anyhow::Error::new(NotWav).context(format!("reading {}", path.display()))),
             None => bail!("{} isn't a WAV file", path.display()),
@@ -105,12 +113,12 @@ impl Wav {
         // The data chunk's size is the 4 bytes before its first: each sample's width comes from it,
         // as hound works it out.
         let mut size = [0u8; 4];
-        if data < 4 || m2_os::fs::read_full_at(&file, &mut size, data - 4, 4)? != 4 {
+        if data < 4 || file.read_full_at(&mut size, data - 4, 4)? != 4 {
             bail!("{} has no data", path.display());
         }
         let data_len = u32::from_le_bytes(size) as u64;
         let bytes = data_len.checked_div(samples).unwrap_or(spec.bits_per_sample.div_ceil(8) as u64);
-        if file.metadata()?.len() < data + data_len {
+        if file.len()? < data + data_len {
             bail!("{} is cut short", path.display());
         }
         // A sample's bits must fit in its bytes, at most 32: a crafted header would make the
@@ -148,7 +156,7 @@ impl Wav {
         let frame = self.channels * self.bytes as usize;
         let n = to.saturating_sub(from) as usize;
         buf.resize(n * frame, 0);
-        if m2_os::fs::read_full_at(&self.file, buf, self.data + from * frame as u64, READ)? < buf.len() {
+        if self.file.read_full_at(buf, self.data + from * frame as u64, READ)? < buf.len() {
             bail!("the file is cut short");
         }
         let keep = self.channels();
