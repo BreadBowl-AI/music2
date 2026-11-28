@@ -2,7 +2,10 @@
 // In short: the web engine's offline renders in Node (the web engine note, track `web-node`;
 // PLAT-4). It loads the engine (`m2-web` built for wasm32-unknown-unknown) through the glue in
 // engine.mjs, gives it each web bundle's files as bytes, renders each song whole and 6 s from 4 s
-// in, as e2e/baseline.sh renders them, and checks each WAV's SHA-256 against the record.
+// in, as e2e/baseline.sh renders them, and checks each WAV's SHA-256 against the record. Then it
+// plays each from 0 and counts the WebAssembly instances the page holds for it: one a package, no
+// more than its compiled modules (RENDER-32: on the web a plan holds one sandbox a package, as a
+// browser holds only so many memories; the note docs/designs/live/web-sandboxes.md).
 //
 //   node core/web/js/render-node.mjs <engine.wasm> <bundles> <record>
 //
@@ -11,8 +14,9 @@
 //                  names its renders: examples/first-song's is `examples-first-song`
 //   <record>       e2e/renders.sha256
 //
-// It prints a line per render (OK, DIFFERS or FAILED, and the time it took), then the count, and exits 0
-// only when every render of the record was made and each matches it. Node's own modules only.
+// It prints a line per render (OK, DIFFERS or FAILED, and the time it took) and per song played (its
+// sandboxes), then the count, and exits 0 only when every render of the record was made and each
+// matches it, and no song holds more sandboxes than modules. Node's own modules only.
 
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -52,6 +56,7 @@ const loaded = performance.now() - started;
 let matched = 0;
 const made = new Set();
 const differ = [];
+const crowded = [];
 for (const name of readdirSync(bundles).sort()) {
   const root = `/${name}`;
   engine.forget();
@@ -87,10 +92,22 @@ for (const name of readdirSync(bundles).sort()) {
       console.log(`DIFFERS  ${file}  ${got}, the record ${want ?? "none"}  ${ms.toFixed(0)} ms`);
     }
   }
+  // Played from 0: the stream's plan, built, holds every sandbox it plays with.
+  try {
+    song.play({});
+    const { modules, kernels } = engine.held();
+    const ok = kernels <= modules;
+    if (!ok) crowded.push(name);
+    console.log(`${ok ? "OK      " : "CROWDED "} ${name}: ${kernels} sandboxes of kernels, of ${modules} modules`);
+  } catch (e) {
+    crowded.push(name);
+    console.log(`FAILED   ${name} played: ${e.message}`);
+  }
 }
 const took = ((performance.now() - started) / 1000).toFixed(1);
 console.log(`engine loaded in ${loaded.toFixed(0)} ms; ${made.size} renders in ${took} s`);
 console.log(`${matched} of ${record.size} match ${recordPath}`);
 const missing = [...record.keys()].filter((f) => !made.has(f) && !differ.includes(f));
 if (missing.length) console.log(`not made: ${missing.join(", ")}`);
-if (differ.length || missing.length || matched !== record.size) process.exit(1);
+if (crowded.length) console.log(`more sandboxes than modules: ${crowded.join(", ")}`);
+if (differ.length || missing.length || crowded.length || matched !== record.size) process.exit(1);
