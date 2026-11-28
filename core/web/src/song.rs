@@ -1,0 +1,101 @@
+//! A song from a web bundle's bytes (WEB-1, PLAT-4; the web engine note, track `web-node`): what
+//! the engine plays in a page, made from the files the page fetched, never the disk. The bundle's
+//! IR is checked against its packages, as the app's build checks it, and its data is read by
+//! `m2-song` from a snapshot of its files, so it is the same `DataSet` the app plays. This file is
+//! plain Rust: it builds and runs on any platform, with any kernel host.
+
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use anyhow::{Context, Result, anyhow, bail};
+use m2_ir::{Flat, Ir};
+use m2_runtime::export::{Export, Length};
+use m2_runtime::files::Files;
+use m2_runtime::{PackageSet, View};
+use m2_song::{DataSet, Project, Severity, Snapshot};
+
+/// The bundle format this engine reads (WEB-2's `format`).
+pub const FORMAT: u64 = 1;
+
+/// A song, ready to render: its graph, its data and the packages it plays.
+pub struct Song {
+    flat: Flat,
+    data: DataSet,
+    packages: PackageSet,
+    view: Arc<View>,
+    sample_rate: u32,
+}
+
+impl Song {
+    /// The song of the bundle at `root`, every file of it among `files`, by its path under `root`.
+    /// Refused in words when it isn't a bundle of this format, or its graph or data has an error
+    /// a bundle can't have (WEB-5): the app wouldn't play it so.
+    pub fn open(files: Arc<Files>, root: &Path) -> Result<Song> {
+        let read =
+            |name: &str| files.get(&root.join(name)).with_context(|| format!("{} has no {name}: is it a web bundle?", root.display()));
+        let manifest: serde_json::Value = serde_json::from_slice(read("m2web.json")?).context("reading m2web.json")?;
+        match manifest.get("format").and_then(serde_json::Value::as_u64) {
+            Some(FORMAT) => {}
+            other => bail!("This bundle is format {}; this engine reads format {FORMAT}", other.map_or("none".into(), |f| f.to_string())),
+        }
+
+        // Its packages: each that runs code has its `m2pkg.toml`; one the song only reads files
+        // of has those files alone (WEB-4).
+        let mut packages = PackageSet::default().with_files(files.clone());
+        let (mut packs, mut folders) = (vec![], vec![]);
+        for p in manifest.get("packs").and_then(serde_json::Value::as_array).into_iter().flatten() {
+            let field =
+                |k: &str| p.get(k).and_then(serde_json::Value::as_str).with_context(|| format!("m2web.json: a pack without its {k}"));
+            let (name, version) = (field("name")?, field("version")?);
+            let dir = root.join("packs").join(name).join(version);
+            folders.push((name.to_string(), dir.clone()));
+            if files.get(&dir.join(m2_song::pack::PKG_MANIFEST)).is_none() {
+                continue;
+            }
+            match name == m2_song::pack::STD {
+                true => drop(packages.load(&dir).with_context(|| format!("loading {name}"))?),
+                false => packs.push((name.to_string(), dir)),
+            }
+        }
+        let view = packages.view_of(&packs)?;
+
+        let ir: Ir = serde_json::from_slice(read("ir.json")?).context("reading ir.json")?;
+        let flat = m2_ir::check(&ir, &*packages.viewing(&view)).map_err(|e| {
+            let each: Vec<String> = e.iter().map(|d| format!("  {d}")).collect();
+            anyhow!("The bundle's graph doesn't check:\n{}", each.join("\n"))
+        })?;
+
+        // Its data, as the app reads it: the declarations of its graph, the files of the bundle.
+        let mut decls = m2_runtime::decls(&ir);
+        decls.packages = folders.into_iter().collect();
+        let under: Vec<(PathBuf, &[u8])> = files.iter().filter_map(|(p, b)| Some((p.strip_prefix(root).ok()?.to_path_buf(), b))).collect();
+        let snapshot = Snapshot::given(root, under.iter().map(|(p, b)| (p.as_path(), *b)));
+        let project = Project::from_snapshot(&snapshot).map_err(|d| said("The bundle's song doesn't open", &d))?;
+        let (data, problems) = project.data(&decls, None);
+        let errors: Vec<_> = problems.into_iter().filter(|d| d.severity == Severity::Error).collect();
+        if !errors.is_empty() {
+            return Err(said("The bundle's data has a problem the app's export would have refused", &errors));
+        }
+        Ok(Song { flat, data, packages, view, sample_rate: project.sample_rate() })
+    }
+
+    /// Its sample rate, in Hz.
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    /// Render it from `from` seconds, for `length`, as `m2 render` does: a 24-bit stereo WAV, the
+    /// same bytes (RENDER-2, PLAT-4).
+    pub fn render(&self, from: f64, length: Length) -> Result<Vec<u8>> {
+        let mut wav = Cursor::new(vec![]);
+        Export::new(&self.flat, &self.data, &self.packages.viewing(&self.view), self.sample_rate, from, length)?.write(&mut wav, |_| {})?;
+        Ok(wav.into_inner())
+    }
+}
+
+/// `what`, then each of `problems` as `m2 check` says it.
+fn said(what: &str, problems: &[m2_song::Diagnostic]) -> anyhow::Error {
+    let each: Vec<String> = problems.iter().map(|d| format!("  {d}")).collect();
+    anyhow!("{what}:\n{}", each.join("\n"))
+}

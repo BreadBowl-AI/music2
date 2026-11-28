@@ -778,18 +778,18 @@ pub fn alloc(size: usize, align: usize) -> *mut u8 {
 /// Runs `f` with the allocator open, as `k_new` and `m2_alloc` do.
 #[doc(hidden)]
 pub fn birth<R>(f: impl FnOnce() -> R) -> R {
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", not(feature = "host")))]
     heap::open(true);
     let r = f();
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", not(feature = "host")))]
     heap::open(false);
     r
 }
 
 /// The allocator on wasm32: a pointer moved forward, and only while a state is born. It frees
 /// nothing, so all one `k_new` takes lies in one run of bytes. Anywhere else it refuses, which
-/// traps (Rust aborts when it can't allocate).
-#[cfg(target_arch = "wasm32")]
+/// traps (Rust aborts when it can't allocate). Not with the feature `host`.
+#[cfg(all(target_arch = "wasm32", not(feature = "host")))]
 mod heap {
     use std::alloc::{GlobalAlloc, Layout};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};

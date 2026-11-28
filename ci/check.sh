@@ -2,8 +2,9 @@
 # ci/check.sh: the full check of music2, the same script on macOS and Linux (PLAT-6).
 #
 # In short: run it in the repo with no arguments. It builds everything, runs every Rust test,
-# clippy, the web engine's crates for wasm32, the pool's models, the runtime without its CLAP host,
-# the web build, every browser suite, std's checks and the offline renders, and every check of the
+# clippy, the web engine's crates for wasm32, the pool's models, the runtime without its CLAP host
+# and with the web's kernel host, the web build, every browser suite, std's checks and the offline
+# renders (by m2, and by the web engine in Node), and every check of the
 # PR tier besides (ci/pr.sh lint: rustfmt, actionlint, zizmor, licences, the CI scripts' own cases;
 # RustSec's advisories; the nightly list), so it passes only where every tier would; on a Mac it
 # also times the gates ci/gates.txt names. First it builds the old engine G7f compares with (S), in
@@ -34,7 +35,7 @@
 # --pr: the checks every pull request must pass, and nothing else: rustfmt, actionlint, the gates
 # and docs rules, licences, the pool's models, the web build, the kernels and their wasm, clippy,
 # the web engine's crates built for wasm32, the Rust tests and browser suites not tagged nightly (ci/nightly-tests.txt, e2e/run.mjs), and the
-# 26 renders; RustSec's advisories only when the change touches a Cargo.lock or deny.toml
+# 26 renders, by m2 and by the web engine in Node; RustSec's advisories only when the change touches a Cargo.lock or deny.toml
 # (ci/pr.sh changes). When git proves your committed change is documentation only
 # (ci/docs-only.sh, on a clean tree), it runs only the docs rule's cases, as CI does. It builds into
 # <target>/pr without debug info, as CI does, so it never rebuilds what your own cargo build made.
@@ -766,6 +767,20 @@ else
   first "$OUT/no-plugins-lint.log" '^ *--> ' | sed 's/^ *--> /no plugins lint: /' >> "$OUT/failed"
 fi
 
+# 6d. RENDER-32: the runtime with the web's kernel host alone, driven through a stand-in for the
+#     page (core/runtime/tests/web_host.rs), and its lint (as ci/pr.sh's "web host" and "web host
+#     lint" rows).
+begin "web host" "1 min"
+if quiet web-host.log env HOME="$OUT/home" cargo test --locked -p m2-runtime --no-default-features --features web-host --test web_host &&
+   quiet web-host-lint.log cargo clippy --locked -p m2-runtime --no-default-features --features web-host --lib --test web_host -- -D warnings; then
+  record "web host" PASS "$(tally "$OUT/web-host.log" web-host-)"
+else
+  record "web host" FAIL "see web-host.log and web-host-lint.log"
+  tally "$OUT/web-host.log" web-host- > /dev/null
+  failures web-host- "$OUT/web-host.log" >> "$OUT/failed"
+  first "$OUT/web-host-lint.log" '^ *--> ' | sed 's/^ *--> /web host lint: /' >> "$OUT/failed"
+fi
+
 # 7. The kernels' own workspace, std's and music2's own packs' (tests and lints), and every kernel
 #    module music2 ships rebuilt to the committed bytes in another folder (PLAT-5, ABI-10), with
 #    that check's own cases.
@@ -856,6 +871,17 @@ else
   n=$(grep -c ': OK$' "$OUT/renders-check.log" 2> /dev/null)
   record renders FAIL "${n:-0} of $want match: see renders-check.log"
   grep -v ': OK$' "$OUT/renders-check.log" 2> /dev/null | sed 's/^/render /' >> "$OUT/failed"
+fi
+
+# 10b. The same 26 by the web engine (m2-web built for wasm32, in release) in Node, from each
+#      song's web bundle (core/web/renders.sh, PLAT-4), as ci/pr.sh's "web renders" row.
+begin "web renders" "1 min; 2 the first time"
+if quiet web-engine.log cargo build --locked --release --target wasm32-unknown-unknown -p m2-web &&
+   quiet web-renders.log env M2="$TARGET/debug/m2" ENGINE="$TARGET/wasm32-unknown-unknown/release/m2_web.wasm" core/web/renders.sh "$OUT/web-renders"; then
+  record "web renders" PASS "$(tail -1 "$OUT/web-renders.log")"
+else
+  record "web renders" FAIL "see web-engine.log and web-renders.log"
+  grep -E '^(DIFFERS|FAILED) ' "$OUT/web-renders.log" 2> /dev/null | sed 's/^/web render /' | cut -c1-160 >> "$OUT/failed"
 fi
 
 # 11. The timing gates ci/gates.txt names, in release: on a Mac by default, on Linux with --gates,

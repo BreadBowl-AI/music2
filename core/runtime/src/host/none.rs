@@ -1,6 +1,6 @@
-//! No kernel host: a build without the `wasmtime` feature, and without another host yet. It runs
-//! no kernel: every module is refused when it is loaded, in words. So the runtime builds without
-//! wasmtime, as the web's build will, before the web has its own host.
+//! No kernel host: a build with neither the `wasmtime` feature nor `web-host`. It runs no kernel:
+//! every module is refused when it is loaded, in words. So the runtime builds with none of its
+//! features.
 
 use std::time::Duration;
 
@@ -28,7 +28,9 @@ impl KernelHost for NoHost {
     type Sandbox = NoSandbox;
 
     fn compile(_bytes: &[u8], _checked: bool) -> Result<NoModule> {
-        bail!("this build of music2 has no kernel host, so it plays no kernels: build m2-runtime with its `wasmtime` feature")
+        bail!(
+            "this build of music2 has no kernel host, so it plays no kernels: build m2-runtime with its `wasmtime` feature, or on the web with `web-host`"
+        )
     }
 
     fn checked(module: &NoModule) -> bool {
