@@ -35,7 +35,12 @@ design for whatever you pick up. Older versions of this page, with each track's 
   Nothing runs there yet. Then track `kernel-host`: the runtime reaches its kernels through one trait,
   `KernelHost` (`core/runtime/src/host.rs`), with wasmtime behind the default feature `wasmtime`, and ABI-3's checks
   read from a module's bytes (`abi.rs`); without it (and without `plugins`) it builds and lints for `wasm32` too (`ci/pr.sh wasm32`), and refuses every kernel in words.
-  Next: `runtime-web`.
+  Then track `runtime-web`: a render reads every file through `m2_runtime::files`, the disk or bytes its caller gave
+  (`Files`, `PackageSet::with_files`), and `m2_runtime::export::Export` renders on the caller's thread with no pool,
+  into any writer; the render's loop (tail, fade, WAV) moved there from `m2-editor`. `core/session/tests/from_bytes.rs`
+  renders the 26 renders from bytes, their files deleted first. What it reaches on the web, checked: the note's
+  "What a render from bytes reaches on the web". Next: `web-node` (the page's kernel host, and the song's data read
+  from bytes: `Project::data` still reads a package's files from the disk).
 - **`feed/1` (track `feed-protocol`, 2026-11-28).** The feed routes' bodies, answers and refusal words, written up
   as a protocol a web page's player will speak too: [The feed protocol](docs/guide/feed-protocol.md), FEED-8. Its
   fixture, `crates/server/tests/fixtures/feed-protocol.json`, runs against the app's routes
