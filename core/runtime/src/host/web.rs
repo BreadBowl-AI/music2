@@ -8,15 +8,22 @@
 //! call goes through those functions: none is a dynamic dispatch of the runtime's own.
 //!
 //! What differs from wasmtime's host:
+//! - **One sandbox a package in a plan** (RENDER-32; `docs/designs/live/web-sandboxes.md`): a
+//!   browser holds only so many memories (Chrome 133 about 125 in a tab), so every box of one
+//!   package in a plan gets a share of one instance ([`Share`]): its own seal and birth cap, the
+//!   instance's one memory and one table of assets. The shares take turns through its lock; the
+//!   web has one thread anyway.
 //! - **Memory.** A module's memory can't be stopped from growing from outside it, so each call
-//!   returns the size its memory has after it, and a sealed memory that grew, or one born past
-//!   [`KERNEL_MEMORY`], is that call's [`Fault::OutOfMemory`], told in the runtime's words. The
-//!   sandbox's memory never moves anyway: the page copies in and out by offset.
+//!   returns the size its memory has after it: a call through a sealed share that grew it, or
+//!   one that grew it past a share's birth cap ([`KERNEL_MEMORY`] from where the share began), is
+//!   that call's [`Fault::OutOfMemory`], told in the runtime's words. The instance as a whole
+//!   grows as far as the browser lets it. Its memory never moves anyway: the page copies in and
+//!   out by offset.
 //! - **No time limit** (the note's decision 6): only std's and music2's own packs' modules run, as
 //!   they run in the app, with no checks (ABI-11). A module the runtime would check is refused
 //!   when it is compiled, so a stranger's code never runs in the page (WEB-4).
 //! - **`m2.asset_read`** is the page's import, served by the runtime's own [`Assets`], the same
-//!   for every host: while a call runs, the sandbox it is in lends its assets to [`asset_read`],
+//!   for every host: while a call runs, the instance it is in lends its assets to [`asset_read`],
 //!   which the page's import calls back into (the engine's export `m2_asset_read`, in `core/web`),
 //!   and the page copies what it read into the kernel's memory. One thread: nothing else runs
 //!   meanwhile.
@@ -26,7 +33,7 @@
 #![cfg_attr(feature = "wasmtime", allow(dead_code))]
 
 use std::cell::Cell;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -125,9 +132,44 @@ impl Drop for Kept {
     }
 }
 
+/// One plan's instances, one a module (RENDER-32): every later sandbox of that package in the plan
+/// is a share of it.
+#[derive(Default)]
+pub(crate) struct Share(Vec<(u32, Arc<Instance>)>);
+
+/// An instance the page made, and its one memory: every share of it, a box's [`Sandbox`], enters it
+/// through its lock, one at a time. Let go when its last share is.
+pub(crate) struct Instance {
+    page: &'static WebHost,
+    id: u32,
+    _module: Module,
+    state: Mutex<Held>,
+}
+
+/// What an instance's shares keep together: its memory's size after the last call into it, and its
+/// one table of assets, so a handle names one audio in it whichever share's state reads it (ABI-5:
+/// sandbox-wide data may be found by an asset's handle, as the wavetable's shelf is).
+struct Held {
+    size: usize,
+    assets: Assets,
+}
+
+impl Instance {
+    fn held(&self) -> std::sync::MutexGuard<'_, Held> {
+        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl Drop for Instance {
+    fn drop(&mut self) {
+        (self.page.drop_instance)(self.id);
+    }
+}
+
 impl KernelHost for Web {
     type Module = Module;
     type Sandbox = Sandbox;
+    type Share = Share;
 
     fn compile(bytes: &[u8], checked: bool) -> Result<Module> {
         if checked {
@@ -145,32 +187,39 @@ impl KernelHost for Web {
         false
     }
 
-    /// No time limit: no module with the time checks runs here.
-    fn instantiate(module: &Module, _limit: Duration) -> Result<Sandbox> {
+    /// No time limit: no module with the time checks runs here. With a plan's `share`, a share of
+    /// the instance the plan made of `module` before, else a new instance, which the plan's later
+    /// sandboxes of it share.
+    fn instantiate(module: &Module, _limit: Duration, share: Option<&mut Share>) -> Result<Sandbox> {
+        let key = module.0.0;
+        let made = share.as_ref().and_then(|s| s.0.iter().find(|(m, _)| *m == key)).map(|(_, i)| i.clone());
+        if let Some(instance) = made {
+            let born = instance.held().size;
+            return Ok(Sandbox { instance, born, sealed: false });
+        }
         let page = page()?;
-        let instance = (page.instantiate)(module.0.0).map_err(|e| anyhow!("instantiating: {e}"))?;
-        let sandbox = Sandbox { page, instance, _module: module.clone(), assets: Assets::default(), sealed: None };
-        if (page.size)(instance) > KERNEL_MEMORY {
+        let id = (page.instantiate)(key).map_err(|e| anyhow!("instantiating: {e}"))?;
+        let size = (page.size)(id);
+        let held = Held { size, assets: Assets::default() };
+        let instance = Arc::new(Instance { page, id, _module: module.clone(), state: Mutex::new(held) });
+        if size > KERNEL_MEMORY {
             return Err(Fault::OutOfMemory.into());
         }
-        Ok(sandbox)
+        if let Some(share) = share {
+            share.0.push((key, instance.clone()));
+        }
+        Ok(Sandbox { instance, born: 0, sealed: false })
     }
 }
 
-/// One sandbox: an instance the page made, its module kept while it lives.
+/// One box's sandbox: a share of an instance the page made, with its own seal and birth cap
+/// (RENDER-32). Alone in its instance unless a plan's [`Share`] made others of it.
 pub(crate) struct Sandbox {
-    page: &'static WebHost,
-    instance: u32,
-    _module: Module,
-    assets: Assets,
-    /// Its memory's size when it was sealed.
-    sealed: Option<usize>,
-}
-
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        (self.page.drop_instance)(self.instance);
-    }
+    instance: Arc<Instance>,
+    /// The instance's size when this share was made (0 for the share that made it): its births may
+    /// grow it by [`KERNEL_MEMORY`] from there.
+    born: usize,
+    sealed: bool,
 }
 
 impl crate::host::Sandbox for Sandbox {
@@ -178,50 +227,64 @@ impl crate::host::Sandbox for Sandbox {
 
     fn export(&mut self, name: &str, _call: Call) -> Result<u32> {
         // Its shape was checked from the module's bytes (ABI-3, `crate::abi`).
-        (self.page.export)(self.instance, name).map_err(|e| anyhow!("{e}"))
+        (self.instance.page.export)(self.instance.id, name).map_err(|e| anyhow!("{e}"))
     }
 
+    /// A call that leaves the memory another size than the call before left it grew it: past the
+    /// seal, or past this share's birth cap, that is its [`Fault::OutOfMemory`].
     #[inline]
     fn call(&mut self, f: &u32, args: [u32; 4]) -> Result<u32> {
-        let assets: *mut Assets = &mut self.assets;
+        let instance = &*self.instance;
+        let mut held = instance.held();
+        let before = held.size;
+        let assets: *mut Assets = &mut held.assets;
         LENT.set(Some(assets));
-        let done = (self.page.call)(self.instance, *f, args);
+        let done = (instance.page.call)(instance.id, *f, args);
         LENT.set(None);
         let failed = FAILED.take();
         match done {
-            Ok(Called { result, size }) => match self.sealed {
-                Some(sealed) if size != sealed => Err(Fault::OutOfMemory.into()),
-                None if size > KERNEL_MEMORY => Err(Fault::OutOfMemory.into()),
-                _ => Ok(result),
-            },
-            // The trap `m2.asset_read` made says why in the runtime's words; any other is the page's.
-            Err(e) => Err(failed.unwrap_or_else(|| anyhow!("{e}"))),
+            Ok(Called { result, size }) => {
+                held.size = size;
+                if (self.sealed && size != before) || (!self.sealed && size.saturating_sub(self.born) > KERNEL_MEMORY) {
+                    return Err(Fault::OutOfMemory.into());
+                }
+                Ok(result)
+            }
+            Err(e) => {
+                held.size = (instance.page.size)(instance.id);
+                // The trap `m2.asset_read` made says why in the runtime's words; any other is the page's.
+                Err(failed.unwrap_or_else(|| anyhow!("{e}")))
+            }
         }
     }
 
     fn limit(&mut self, _limit: Duration) {}
 
-    fn assets(&mut self) -> &mut Assets {
-        &mut self.assets
+    fn assets<R>(&mut self, f: impl FnOnce(&mut Assets) -> R) -> R {
+        f(&mut self.instance.held().assets)
     }
 
-    /// Its size kept: a call after which it differs grew it. Its pages are the page's to touch.
+    /// From now on a call through it may not grow the memory. Its pages are the page's to touch.
     fn seal(&mut self) -> Result<()> {
-        self.sealed = Some((self.page.size)(self.instance));
+        self.sealed = true;
         Ok(())
     }
 
     fn size(&self) -> usize {
-        (self.page.size)(self.instance)
+        (self.instance.page.size)(self.instance.id)
+    }
+
+    fn memory_id(&self) -> usize {
+        self.instance.id as usize
     }
 
     #[inline]
     fn write(&mut self, at: usize, bytes: &[u8]) {
-        (self.page.write)(self.instance, at, bytes);
+        (self.instance.page.write)(self.instance.id, at, bytes);
     }
 
     #[inline]
     fn read(&self, at: usize, out: &mut [u8]) {
-        (self.page.read)(self.instance, at, out);
+        (self.instance.page.read)(self.instance.id, at, out);
     }
 }

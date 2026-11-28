@@ -100,9 +100,10 @@ export async function load(bytes) {
       } catch (e) {
         // Each sandbox is a memory, and a browser holds only so many: Chrome 133 about 125 in a
         // tab, each reserving 8 GiB of address space (the web engine note, track `web-chrome`).
+        // A plan holds one a package (RENDER-32, the note web-sandboxes.md), so this is rare.
         if (e instanceof RangeError && /out of memory/i.test(e.message)) {
           const held = kernels.filter(Boolean).length;
-          return failed(new Error(`the browser makes no more WebAssembly memories, and each sandbox of kernels needs one: this song holds ${held} already (a Chrome tab holds about 125)`));
+          return failed(new Error(`the browser makes no more WebAssembly memories, and each sandbox of kernels needs one: the page holds ${held} already, one for each package a song plays (a Chrome tab holds about 125)`));
         }
         return failed(e);
       }

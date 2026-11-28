@@ -664,6 +664,7 @@ fn prewarming_keeps_kernel_memory_flat() {
         offsets: &[],
         made: HashMap::new(),
         pool: vec![],
+        share: Default::default(),
         assets: &crate::audio::KernelAssets::default(),
     }
     .graph(&flat.nodes, &flat.order, false, &|_| Make::New(0), &HashMap::new())
