@@ -10,6 +10,7 @@ use m2_plugins::PluginHost;
 use serde::Deserialize;
 
 use crate::abi::Declared;
+use crate::files::{Files, Reads};
 use crate::host::{Host, KernelHost, Module};
 use crate::limit::Limits;
 
@@ -153,6 +154,9 @@ pub struct PackageSet {
     pub(crate) limits: Limits,
     /// The boxes whose birth ran past its limit (ABI-7): refused at once after.
     pub(crate) stuck: crate::limit::Stuck,
+    /// Where it reads every file: its packages' and, in a render made with it, the song's
+    /// ([`PackageSet::with_files`]).
+    pub(crate) reads: Reads,
 }
 
 /// A hosted plugin as the last build found it.
@@ -215,6 +219,7 @@ impl Default for PackageSet {
             store: None,
             limits: Limits::default(),
             stuck: Default::default(),
+            reads: Reads::Disk,
         }
     }
 }
@@ -229,6 +234,14 @@ impl PackageSet {
     /// Describe and build plugins through `host` instead of the process's.
     pub fn with_host(mut self, host: Arc<dyn PluginHost>) -> PackageSet {
         self.host = Some(host);
+        self
+    }
+
+    /// Read every file from `files`, never the disk (PLAT-3, the web): each package it loads from
+    /// here on (its `m2pkg.toml`, module and listing, by their paths in `files`), and in each render
+    /// made with it, the song's assets and the package files its kernels read.
+    pub fn with_files(mut self, files: Arc<Files>) -> PackageSet {
+        self.reads = Reads::Given(files);
         self
     }
 

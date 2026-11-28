@@ -48,8 +48,10 @@ pub mod decode;
 mod delay;
 pub mod engine;
 pub mod event;
+pub mod export;
 mod fade;
 pub mod fault;
+pub mod files;
 pub mod fpenv;
 #[doc(hidden)]
 pub mod gauge;

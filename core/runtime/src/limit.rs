@@ -89,7 +89,7 @@ pub(crate) fn left(deadline: u64) -> u64 {
 /// within a late sleep after it.
 pub(crate) fn start<E>(engine: impl Fn() -> Option<E> + Send + 'static, tick: impl Fn(&E) + Send + 'static) {
     let origin = *ORIGIN.get_or_init(Instant::now);
-    let ticker = std::thread::Builder::new().name("m2-kernel-ticker".into()).spawn(move || {
+    let ticker = crate::threads::spawn("m2-kernel-ticker", move || {
         loop {
             let next = origin + Duration::from_nanos(TICK.as_nanos() as u64 * (epoch() + 1));
             std::thread::sleep(next.saturating_duration_since(Instant::now()) + late());
