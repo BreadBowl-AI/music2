@@ -125,4 +125,4 @@ Each refusal is an `Error` with these words; `set`, `seek` and `loop` throw at o
 - Play at another rate than the song's: make your `AudioContext` with `{ sampleRate: song.sampleRate }`, or give none.
 - Feeds (an agent playing notes into the page) come next, through the [feed protocol](feed-protocol.md).
 - `render()` while the song plays holds the engine, so the sound stops for that long.
-- Chrome is the browser it is tested in. A song with very many sounds (`examples/sounds`) needs more memory blocks than a Chrome tab gives, and is refused in words.
+- Chrome is the browser it is tested in; Firefox and Safari aren't tried yet.
