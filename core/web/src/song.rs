@@ -54,7 +54,10 @@ impl Song {
                 continue;
             }
             match name == m2_song::pack::STD {
-                true => drop(packages.load(&dir).with_context(|| format!("loading {name}"))?),
+                true => {
+                    shipped(&files, &dir, version)?;
+                    packages.load(&dir).with_context(|| format!("loading {name}"))?;
+                }
                 false => packs.push((name.to_string(), dir)),
             }
         }
@@ -98,6 +101,32 @@ impl Song {
     /// (RENDER-33, WEB-7). Past where its file would end it goes on, into silence.
     pub fn play(&self, from: f64) -> Result<Export> {
         Export::new(&self.flat, &self.data, &self.packages.viewing(&self.view), self.sample_rate, from, Length::Song)
+    }
+}
+
+/// The bundle's std, in `dir`, is std as music2 ships it (WEB-4, PACK-17a): its listing's hash is
+/// one the record holds for `version`, and the listing names its `m2pkg.toml` and each file it
+/// names (the module) by the very bytes given, which are the ones the runtime reads. A pack's is
+/// decided as it loads (`packages::checked`); std, trusted by its name in the app, where the host
+/// loads its own, is trusted here only so.
+fn shipped(files: &Files, dir: &Path, version: &str) -> Result<()> {
+    let refused = || {
+        anyhow!(
+            "This bundle's std (std {version}) isn't std as music2 ships it: its m2pkg.toml or its kernels changed. A web page \
+             trusts only std as music2 ships it, by its hash. Export the song again with the std that came with music2."
+        )
+    };
+    let text = files.get(&dir.join(m2_song::pack::LISTING)).ok_or_else(refused)?;
+    let std = m2_song::pack::PackName::new(m2_song::pack::STD).expect("std is a name");
+    let v = m2_song::Version::parse(version).ok_or_else(refused)?;
+    if !m2_song::pack::own(&std, &v, &m2_song::Sha::of(text)) {
+        return Err(refused());
+    }
+    let listing = m2_song::pack::Listing::read(std::str::from_utf8(text).map_err(|_| refused())?).map_err(|_| refused())?;
+    let given = |f: &m2_song::pack::Listed| files.get(&dir.join(&f.path)).is_some_and(|b| m2_song::Sha::of(b) == f.sha256);
+    match listing.files.iter().any(|f| f.path == m2_song::pack::PKG_MANIFEST) && listing.files.iter().all(given) {
+        true => Ok(()),
+        false => Err(refused()),
     }
 }
 
