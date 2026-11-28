@@ -11,6 +11,11 @@
 //   const song = engine.open(root)           the bundle whose files are under `root`
 //   const wav = song.render({ from, seconds }) a WAV's bytes: from `from` s (0), for `seconds`
 //                                            (the whole song, as `m2 render` ends it, without)
+//   const stream = song.play({ from })       the song from `from` s (0), as a player plays it
+//   const [left, right] = stream.next(frames) its next frames, Float32Arrays over the engine's
+//                                            memory: copy them out before the engine's next call.
+//                                            The offline render's bits (RENDER-33, WEB-7), the
+//                                            song going on into silence past its end
 //
 // A failure throws an Error in the engine's words. Bytes move only by TypedArray copies
 // (`Uint8Array.prototype.set`), never a float at a time (decision 1's reason).
@@ -80,6 +85,12 @@ export async function load(bytes) {
         kernels[i] = k;
         return i;
       } catch (e) {
+        // Each sandbox is a memory, and a browser holds only so many: Chrome 133 about 125 in a
+        // tab, each reserving 8 GiB of address space (the web engine note, track `web-chrome`).
+        if (e instanceof RangeError && /out of memory/i.test(e.message)) {
+          const held = kernels.filter(Boolean).length;
+          return failed(new Error(`the browser makes no more WebAssembly memories, and each sandbox of kernels needs one: this song holds ${held} already (a Chrome tab holds about 125)`));
+        }
         return failed(e);
       }
     },
@@ -162,6 +173,17 @@ export async function load(bytes) {
         render({ from = 0, seconds } = {}) {
           check(engine.m2_render(from, seconds ?? -1));
           return given();
+        },
+        play({ from = 0 } = {}) {
+          check(engine.m2_play(from));
+          return {
+            next(frames) {
+              check(engine.m2_next(frames));
+              const at = engine.m2_played();
+              const memory = engine.memory.buffer;
+              return [new Float32Array(memory, at, frames), new Float32Array(memory, at + 4 * frames, frames)];
+            },
+          };
         },
       };
     },

@@ -16,6 +16,8 @@
 //                      packs in fixtures/library, served over http on this computer while the run lasts
 //                      (M2_REGISTRY names it); a path prefix written in <root>/library/drip is
 //                      answered half, then held until that file is gone
+//              web     no server: the suite serves the web engine itself (web-renders, web-play)
+//                                                      node suite <root> <home> <m2 cli> <engine>
 //   --repo <dir>   the checkout examples/first-song is copied from (the <root>/proj of every kind),
 //                  passed on as E2E_REPO to the suites that copy an example themselves (live3b:
 //                  examples/with-plugins; fx-fixes: examples/first-song). Default: the repo this
@@ -65,6 +67,9 @@
 //                part, and the run is PART, not ok. Every other suite runs WITHOUT CLAP_PATH,
 //                fx-fixes in particular.
 //   E2E_TIMEOUT  seconds a suite may take (default 600)
+//   M2_WEB_ENGINE  the web engine module, for the `web` kind (default:
+//                <target>/wasm32-unknown-unknown/release/m2_web.wasm, beside M2_HEADLESS's target):
+//                cargo build --locked --release --target wasm32-unknown-unknown -p m2-web
 //
 // Every run gets a fresh scratch HOME (<root>/testhome) for both the server and the suite, so
 // nothing reads or writes the real ~/.music2 or ~/Music.
@@ -235,8 +240,11 @@ export const SUITES = [
   ["drawn-zoom", "fix", { expect: 28, s: 40 }],
   // Track zoom-bench: what a zoom's frames cost, split into their parts (the zoom note's §6 step 1).
   ["zoom-bench", "fix", { expect: 17, s: 90, tier: "nightly", why: "measure: it prints what each frame of a zoom costs, to compare builds by; it judges no speed, and a pull request gains nothing from its minute and a half" }],
+  // Track web-chrome: the engine in a Chrome Worker: 24 of the 26 renders (examples/sounds is too big for a tab, gap 64), the stream, the worklet's copy (WEB-7, PLAT-4).
+  ["web-renders", "web", { expect: 42, s: 40 }],
+  ["web-play", "web", { expect: 8, s: 45, tier: "nightly", why: "speed: starter plays 30 s through the worklet in real time with no underrun; the engine's Worker isn't a real-time thread, so a busy machine underruns with correct code" }],
 ];
-const KINDS = ["proj", "cables", "fix", "attn", "empty", "none", "export", "library"];
+const KINDS = ["proj", "cables", "fix", "attn", "empty", "none", "export", "library", "web"];
 
 function usage(msg) {
   if (msg) console.error(`run.mjs: ${msg}`);
@@ -346,6 +354,8 @@ if (opts.list) {
 const headless = process.env.M2_HEADLESS && path.resolve(process.env.M2_HEADLESS);
 if (!headless || !fs.existsSync(headless)) usage("set M2_HEADLESS to the headless server binary");
 const cli = path.resolve(process.env.M2_CLI ?? path.join(path.dirname(headless), "..", "m2"));
+// <target>/debug/examples/headless → <target>/wasm32-unknown-unknown/release/m2_web.wasm
+const webEngine = path.resolve(process.env.M2_WEB_ENGINE ?? path.join(path.dirname(headless), "../../wasm32-unknown-unknown/release/m2_web.wasm"));
 if (!fs.existsSync(chrome)) usage(`no chrome-headless-shell at ${chrome} (set E2E_CHROME)`);
 // No default: a suite gets the plugins you name, never your own folder unasked.
 const clapPath = process.env.CLAP_PATH ? path.resolve(process.env.CLAP_PATH) : null;
@@ -423,7 +433,7 @@ function prepare(dir, kind) {
     fs.cpSync(path.join(E2E, "fixtures/cables"), cables, { recursive: true });
     fs.copyFileSync(path.join(cables, "song.ts"), path.join(dir, "cables-orig.ts"));
     open = cables;
-  } else if (kind === "empty" || kind === "none") {
+  } else if (kind === "empty" || kind === "none" || kind === "web") {
     open = "-";
   }
   if (kind === "library") library(dir, home);
@@ -436,6 +446,7 @@ function prepare(dir, kind) {
     none: [dir, home],
     export: [dir, home, proj, cli],
     library: [dir, home, proj, cli],
+    web: [dir, home, cli, webEngine],
   }[kind];
   return { home, open, args };
 }
@@ -547,17 +558,18 @@ async function runOne(suite, kind, o = {}, stream) {
       if (stream) process.stdout.write(s);
     };
 
+    // The web kind's suites serve what they test themselves: no headless server.
     const serverLog = fs.openSync(path.join(dir, "headless.log"), "w");
-    const server = spawn(headless, [open, session, `e2e${Date.now()}`], { env, stdio: ["ignore", serverLog, serverLog] });
+    const server = kind === "web" ? null : spawn(headless, [open, session, `e2e${Date.now()}`], { env, stdio: ["ignore", serverLog, serverLog] });
     let serverExit = null;
-    server.on("exit", (code, sig) => (serverExit = sig ?? code));
+    server?.on("exit", (code, sig) => (serverExit = sig ?? code));
     // It couldn't be started: say so in its run, not as a crash of every run.
-    server.on("error", (e) => (serverExit ??= e.code ?? String(e)));
+    server?.on("error", (e) => (serverExit ??= e.code ?? String(e)));
     const t0 = Date.now();
-    while (!fs.existsSync(session) && serverExit === null && Date.now() - t0 < 30000) await sleep(100);
-    await sleep(300);
+    while (server && !fs.existsSync(session) && serverExit === null && Date.now() - t0 < 30000) await sleep(100);
+    if (server) await sleep(300);
     let code;
-    if (!fs.existsSync(session)) {
+    if (server && !fs.existsSync(session)) {
       say(`FAIL  the headless server didn't start (exit ${serverExit}); see ${path.join(dir, "headless.log")}\n`);
       code = 1;
     } else {
@@ -590,7 +602,7 @@ async function runOne(suite, kind, o = {}, stream) {
         });
       });
     }
-    if (serverExit === null) {
+    if (server && serverExit === null) {
       server.kill("SIGTERM");
       for (let i = 0; i < 30 && serverExit === null; i++) await sleep(100);
       if (serverExit === null) server.kill("SIGKILL");

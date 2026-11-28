@@ -12,14 +12,16 @@
 //! and bytes), `m2_forget` (every file and the song); `m2_open` (the bundle at a path, read from
 //! the files given) and `m2_render` (the song from a time, whole or for some seconds), each 0 when
 //! it worked and 1 with the words why not; `m2_out` and `m2_out_len` (what the last of those gave:
-//! a WAV's bytes, or the words); and `m2_asset_read` and `m2_scratch`, which serve a kernel's
+//! a WAV's bytes, or the words); `m2_play` (the song from a time, as a stream: WEB-7) and
+//! `m2_next` (its next frames, planar `f32` at `m2_played`: the lefts, then the rights), each 0 or
+//! 1 as `m2_open` is; and `m2_asset_read` and `m2_scratch`, which serve a kernel's
 //! `m2.asset_read` while a call into it runs (`host::web::asset_read`).
 
 use std::cell::RefCell;
 use std::path::Path;
 use std::sync::{Arc, Once};
 
-use m2_runtime::export::Length;
+use m2_runtime::export::{Export, Length};
 use m2_runtime::files::Files;
 use m2_runtime::host::web::{self, Called, WebHost};
 
@@ -95,6 +97,10 @@ fn start() {
 thread_local! {
     static FILES: RefCell<Files> = RefCell::new(Files::new());
     static SONG: RefCell<Option<Song>> = const { RefCell::new(None) };
+    /// The song playing, as a stream, and its last frames: as rendered, and planar for the page.
+    static PLAYING: RefCell<Option<Export>> = const { RefCell::new(None) };
+    static FRAMES: RefCell<Vec<[f32; 2]>> = const { RefCell::new(Vec::new()) };
+    static PLAYED: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static SCRATCH: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
@@ -137,6 +143,7 @@ pub unsafe extern "C" fn m2_give(path: *mut u8, path_len: usize, bytes: *mut u8,
 /// Forget every file given, and the song.
 #[unsafe(no_mangle)]
 pub extern "C" fn m2_forget() {
+    PLAYING.set(None);
     SONG.set(None);
     FILES.set(Files::new());
 }
@@ -150,6 +157,7 @@ pub extern "C" fn m2_forget() {
 pub unsafe extern "C" fn m2_open(root: *mut u8, len: usize) -> u32 {
     start();
     let root = String::from_utf8_lossy(&unsafe { taken(root, len) }).into_owned();
+    PLAYING.set(None);
     SONG.set(None);
     let files = Arc::new(FILES.with_borrow(Files::clone));
     out(Song::open(files, Path::new(&root)).map(|s| SONG.set(Some(s))).map(|()| vec![]))
@@ -167,7 +175,52 @@ pub extern "C" fn m2_render(from: f64, seconds: f64) -> u32 {
     }))
 }
 
-/// Where the last [`m2_open`] or [`m2_render`] put what it gave, and how many bytes.
+/// Play the song opened from `from` seconds, replaying up to there first: 0, and [`m2_next`] gives
+/// its frames; or 1 with the words why not in [`m2_out`]. What played before stops.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_play(from: f64) -> u32 {
+    start();
+    PLAYING.set(None);
+    out(SONG.with_borrow(|s| match s {
+        Some(s) => s.play(from).map(|e| PLAYING.set(Some(e))).map(|()| vec![]),
+        None => Err(anyhow::anyhow!("no song is open")),
+    }))
+}
+
+/// The next `frames` frames of the song playing, with the offline render's bits (RENDER-33): 0,
+/// with them at [`m2_played`], planar (`frames` lefts, then `frames` rights); or 1 with the words
+/// why not in [`m2_out`].
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_next(frames: usize) -> u32 {
+    let made = PLAYING.with_borrow_mut(|p| {
+        let Some(p) = p else { anyhow::bail!("nothing is playing") };
+        FRAMES.with_borrow_mut(|f| {
+            f.resize(frames, [0.0; 2]);
+            p.next(f)?;
+            PLAYED.with_borrow_mut(|out| {
+                out.resize(2 * frames, 0.0);
+                let (l, r) = out.split_at_mut(frames);
+                for ((l, r), [a, b]) in l.iter_mut().zip(r.iter_mut()).zip(f.iter()) {
+                    (*l, *r) = (*a, *b);
+                }
+            });
+            Ok(())
+        })
+    });
+    match made {
+        Ok(()) => 0,
+        Err(e) => out(Err(e)),
+    }
+}
+
+/// Where the last [`m2_next`] put its frames.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_played() -> *const f32 {
+    PLAYED.with_borrow(|p| p.as_ptr())
+}
+
+/// Where the last [`m2_open`], [`m2_render`] or [`m2_play`], or an [`m2_next`] that failed, put what
+/// it gave, and how many bytes.
 #[unsafe(no_mangle)]
 pub extern "C" fn m2_out() -> *const u8 {
     OUT.with_borrow(|o| o.as_ptr())
