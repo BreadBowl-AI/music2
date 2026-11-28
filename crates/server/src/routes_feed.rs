@@ -45,7 +45,7 @@ fn read<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
         while let Some(inner) = why.source() {
             why = inner;
         }
-        ApiError::from(anyhow::anyhow!("The body doesn't read: {why}."))
+        ApiError::from(m2_feed::refuse::unreadable(&why))
     })
 }
 

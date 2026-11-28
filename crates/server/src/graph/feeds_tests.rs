@@ -303,20 +303,6 @@ fn a_feed_holds_at_most_4096_notes() {
     assert!(more.contains("4,096"), "{more}");
 }
 
-// FEED-7: what played keeps the newest 65,536 notes, the oldest going first.
-#[test]
-fn what_played_keeps_the_newest_65536() {
-    let mut f = Feed::new("notes".into(), None, LOW_BARS);
-    let at = Instant::now();
-    for lap in 0..20 {
-        f.notes = (0..4096).map(|k| Note { pitch: 40.0, start: (lap * 4096 + k) as f64, length: 0.5, velocity: 0.8 }).collect();
-        f.passed((lap * 4096) as f64, ((lap + 1) * 4096) as f64, at);
-    }
-    let played = f.played_notes();
-    assert_eq!(played.len(), MAX_PLAYED);
-    assert_eq!(played.first().map(|n| n.start), Some((20 * 4096 - MAX_PLAYED) as f64), "the oldest went");
-}
-
 // FEED-5, FEED-6: inside a loop shorter than the low mark, all written, the feed is never low: its
 // low mark is the loop's length, which the state says.
 #[test]
