@@ -131,10 +131,23 @@ impl Assets {
     /// [`Held::Whole`] asset it allocates nothing: the asset is found by index (RENDER-28). From a
     /// [`Held::Disk`] one it reads the file, and a file it can't read fails.
     pub(crate) fn read(&mut self, (handle, channel, frame, dst, frames): (u32, u32, u32, u32, u32), memory: &mut [u8]) -> Result<u32> {
-        let (at, n) = (dst as usize, frames as usize);
-        let Some(out) = at.checked_add(4 * n).and_then(|end| memory.get_mut(at..end)) else {
-            bail!("m2.asset_read: {frames} frames at {dst} lie past the kernel's memory")
-        };
+        let at = self.window(dst, frames, memory.len())?;
+        self.fill((handle, channel, frame), &mut memory[at])
+    }
+
+    /// Where `frames` floats at `dst` lie in a kernel's memory of `size` bytes, or why they can't.
+    pub(crate) fn window(&self, dst: u32, frames: u32, size: usize) -> Result<std::ops::Range<usize>> {
+        let at = dst as usize;
+        match (frames as usize).checked_mul(4).and_then(|n| at.checked_add(n)).filter(|end| *end <= size) {
+            Some(end) => Ok(at..end),
+            None => bail!("m2.asset_read: {frames} frames at {dst} lie past the kernel's memory"),
+        }
+    }
+
+    /// [`Assets::read`] into `out`, the window of the kernel's memory its frames go to: how many
+    /// frames came from the asset; the rest of `out` is silence. Any host's import ends here.
+    pub(crate) fn fill(&mut self, (handle, channel, frame): (u32, u32, u32), out: &mut [u8]) -> Result<u32> {
+        let n = out.len() / 4;
         let got = match self.held.get(handle as usize) {
             Some(Held::Whole(a)) => {
                 let src: &[f32] = match a.channels.len() {

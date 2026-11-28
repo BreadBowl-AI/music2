@@ -14,7 +14,8 @@ publish = false
 m2-server = { path = "crates/server" }
 m2-editor = { path = "crates/editor" }
 m2-ir = { path = "core/ir" }
-m2-kernel = { path = "std/kernels-src/kernel" }
+# As a host uses it, for its rules alone: without the kernels' own allocator.
+m2-kernel = { path = "std/kernels-src/kernel", features = ["host"] }
 m2-song = { path = "core/song" }
 m2-runtime = { path = "core/runtime" }
 m2-script = { path = "core/script" }

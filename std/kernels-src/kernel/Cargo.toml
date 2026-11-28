@@ -6,4 +6,12 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
 
+[features]
+# The kit used by a program that hosts kernels rather than being one (the engine, `m2-runtime`, for
+# `latency_frames`): without the kernels' allocator on wasm32 (their `#[global_allocator]`, memory
+# only at birth), so the web's engine, built for wasm32, allocates as any program does. A kernel
+# never turns it on. (Turned off by a feature, not on by a default one, so a kernel's crate builds
+# as before: a feature it turns on would change every module's bytes, PLAT-5.)
+host = []
+
 [dependencies]

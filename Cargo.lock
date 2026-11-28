@@ -2772,6 +2772,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "m2-web"
+version = "0.3.0"
+dependencies = [
+ "anyhow",
+ "m2-ir",
+ "m2-runtime",
+ "m2-song",
+ "serde_json",
+]
+
+[[package]]
 name = "mach2"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

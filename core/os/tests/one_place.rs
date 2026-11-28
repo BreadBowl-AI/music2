@@ -5,7 +5,8 @@
 //! `core/os/`, `tests/` folders, test files (`tests.rs`, `*_tests.rs`, and modules declared under
 //! `#[cfg(test)]`) and `#[cfg(test)]` items, matched by braces. Comments don't count.
 //!
-//! The desktop shell (`apps/music2-desktop/src`) is outside what it reads, and G11's fault
+//! The desktop shell (`apps/music2-desktop/src`) is outside what it reads, and so is the web's
+//! shell (`core/web`: the engine module's exports and its imports from the page); G11's fault
 //! injection (`refused` in the gates' `server.rs`) is allowed.
 
 use std::collections::BTreeSet;
@@ -31,6 +32,9 @@ const NAMES_AN_OS: [&str; 12] = [
 /// (`target_os` counts wherever it is).
 const OS_IN_CFG: [&str; 4] = ["unix", "windows", "target_family", "target_vendor"];
 
+/// The web's shell (PLAT-2; the web engine note, decision 2).
+const WEB_SHELL: &str = "core/web";
+
 /// The one function allowed to name an OS outside `m2-os`: G11's refused write, a measuring tool's
 /// fault (PLAT-2).
 const ALLOWED_FN: (&str, &str) = ("crates/gates/src/server.rs", "fn refused(");
@@ -42,7 +46,8 @@ fn os_code_lives_in_m2_os() {
     for dir in ["core", "crates", "apps/m2"] {
         rust_files(&root.join(dir), &mut files);
     }
-    files.retain(|f| !f.starts_with(root.join("core/os")));
+    // The shells: the desktop's isn't among the folders read; the web's is skipped as m2-os is.
+    files.retain(|f| !f.starts_with(root.join("core/os")) && !f.starts_with(root.join(WEB_SHELL)));
     let sources: Vec<(PathBuf, Source)> = files.into_iter().map(|f| (f.clone(), Source::read(&f))).collect();
     let test_modules: BTreeSet<PathBuf> = sources.iter().flat_map(|(f, s)| s.test_modules(f)).collect();
     let mut found = vec![];

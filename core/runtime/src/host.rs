@@ -4,7 +4,8 @@
 //! exports the runtime calls and whose bytes it copies in and out.
 //!
 //! One host is built in, chosen by Cargo feature, never by target (PLAT-2): wasmtime, the default
-//! feature `wasmtime` ([`wasmtime`]); without it, none, which refuses every module ([`none`]). The
+//! feature `wasmtime` ([`wasmtime`]); without it, the web's, the feature `web-host` ([`web`]),
+//! whose sandboxes the page makes; without either, none, which refuses every module ([`none`]). The
 //! runtime names it once, [`Host`], so every call is a plain call: no dynamic dispatch, on the
 //! audio thread or anywhere.
 //!
@@ -20,21 +21,26 @@ use anyhow::Result;
 use crate::abi::Call;
 use crate::sandbox::Assets;
 
-#[cfg(not(feature = "wasmtime"))]
+#[cfg(not(any(feature = "wasmtime", feature = "web-host")))]
 mod none;
 #[cfg(feature = "wasmtime")]
 pub mod wasmtime;
+#[cfg(feature = "web-host")]
+pub mod web;
 
-/// The kernel host this build runs.
+/// The kernel host this build runs: wasmtime whenever its feature is on, so a build that turns
+/// both on (a workspace's, whose crates ask for each) plays as the app does.
 #[cfg(feature = "wasmtime")]
 pub(crate) type Host = self::wasmtime::Wasmtime;
-#[cfg(not(feature = "wasmtime"))]
+#[cfg(all(feature = "web-host", not(feature = "wasmtime")))]
+pub(crate) type Host = web::Web;
+#[cfg(not(any(feature = "wasmtime", feature = "web-host")))]
 pub(crate) type Host = none::NoHost;
 
 /// A module, compiled by [`Host`].
 pub(crate) type Module = <Host as KernelHost>::Module;
 
-/// What runs kernel modules: wasmtime in the app; the browser's WebAssembly on the web, later.
+/// What runs kernel modules: wasmtime in the app; the browser's WebAssembly on the web.
 pub(crate) trait KernelHost: 'static {
     /// A compiled module: cheap to clone, shared by every sandbox of it.
     type Module: Clone + Send + Sync + 'static;

@@ -43,30 +43,36 @@
 #                               their database): on a pull request when changes says deps=true, and
 #                               every night
 #   ci/pr.sh clippy             clippy on every target, every warning an error, the runtime built
-#                               without its CLAP host (HOST-1: the web's build), and the wasm32 step
+#                               without its CLAP host (HOST-1: the web's build) and with the web's
+#                               kernel host (RENDER-32), and the wasm32 step
 #   ci/pr.sh wasm32             the crates the web engine runs (m2-ir, m2-os, m2-pool, m2-song, m2-feed,
-#                               and m2-runtime with neither wasmtime nor its CLAP host), built and linted
-#                               for wasm32-unknown-unknown (PLAT-1): the web engine note's tracks add
+#                               the web's shell m2-web, and m2-runtime with neither wasmtime nor its CLAP
+#                               host, with its web host and with none), built and linted for
+#                               wasm32-unknown-unknown (PLAT-1): the web engine note's tracks add
 #                               theirs. Their libraries only: their tests run on this machine
 #   ci/pr.sh rust [<i>/<n>] [--archive <file>]
 #                               the Rust tests of the PR tier, part i of n (cargo-nextest's hash
 #                               partitions, so a new test lands in one part and the parts stay even);
 #                               part 1 also runs the three tests that own their main thread
 #                               (main_thread, app_main_thread, frame_rate), which nextest can't list,
-#                               and the runtime's test built without its CLAP host (no_plugins).
+#                               the runtime's test built without its CLAP host (no_plugins), and
+#                               its test built with the web's kernel host alone (web_host).
 #                               With --archive, the tests rust-build put in <file>, building nothing:
 #                               unpacked into the target folder, which must not hold a build; the
 #                               checkout and that folder at the paths the file was built at (a test
 #                               has its own paths built in: env!("CARGO_MANIFEST_DIR"), 228 places)
 #   ci/pr.sh rust-build <file>  every Rust test of rust's parts built once, into <file> (a
 #                               cargo-nextest archive, .tar.zst: the test binaries, the programs they
-#                               run, the build scripts' output, and the own-main and no_plugins
-#                               tests' binaries), for rust --archive: CI builds once, its parts run
+#                               run, the build scripts' output, and the own-main, no_plugins and
+#                               web_host tests' binaries), for rust --archive: CI builds once, its
+#                               parts run
 #   ci/pr.sh suites [<i>/<n>]   the browser suites of the PR tier (e2e/run.mjs all --tier pr --shard),
 #                               M2_PR_JOBS at a time (default 2); a run that failed runs once more,
 #                               alone, as in ci/check.sh, and is named if it passes then; a run
 #                               that was PART (passed, but not in full) fails the step
-#   ci/pr.sh renders            the 26 offline renders, against e2e/renders.sha256
+#   ci/pr.sh renders            the 26 offline renders, against e2e/renders.sha256: by m2, and by the
+#                               web engine (m2-web built for wasm32) in Node, from the songs' web
+#                               bundles (core/web/renders.sh, PLAT-4)
 #   rust and suites take --all: the nightly-tagged tests too (the Mac's nightly job).
 #   With M2_LATE_SLEEPS=1 (the Mac's nightly job: GitHub's Mac's sleeps run long), rust and suites
 #   leave out the tests that need a sleep to last what it asks (ci/sleeps-tests.txt, and the runs
@@ -244,19 +250,21 @@ build() { cargo build --locked -p m2-server --example headless -p m2 -p m2-plugi
 # ci/sleeps-tests.txt as nextest sees them (ci/check.sh judges the lists with the same functions).
 . ci/nightly-list.sh || exit 2
 # The tests rust's part 1 runs with cargo test, not nextest: the three that own their process's
-# main thread (libtest can't run them, nor nextest list them), and no_plugins (the runtime built
-# without its CLAP host: other features than the rest of the workspace's).
+# main thread (libtest can't run them, nor nextest list them), no_plugins (the runtime built
+# without its CLAP host) and web_host (with the web's kernel host alone): other features than the
+# rest of the workspace's.
 OWN_MAIN="main_thread app_main_thread frame_rate"
 FILTER_OWN="binary(=main_thread) | binary(=app_main_thread) | binary(=frame_rate)"
-# own_main_build: rust-build's copy of those four, built as cargo test builds them, in
+# own_main_build: rust-build's copy of those five, built as cargo test builds them, in
 # <target>/own-main/ (the archive takes that folder: .config/nextest.toml's archive.include), with
 # list.tsv: each one's name and its package's folder, from the top of the checkout.
 own_main_build() {
   rm -rf "$TARGET/own-main" && mkdir -p "$TARGET/own-main" || return 1
   { cargo test --locked --workspace --no-run --message-format json-render-diagnostics --test main_thread --test app_main_thread --test frame_rate &&
-    cargo test --locked -p m2-runtime --no-default-features --features wasmtime --no-run --message-format json-render-diagnostics --test no_plugins
+    cargo test --locked -p m2-runtime --no-default-features --features wasmtime --no-run --message-format json-render-diagnostics --test no_plugins &&
+    cargo test --locked -p m2-runtime --no-default-features --features web-host --no-run --message-format json-render-diagnostics --test web_host
   } > "$OUT/own-main.json" || return 1
-  node ci/own-main.mjs "$OUT/own-main.json" "$ROOT" "$TARGET/own-main" $OWN_MAIN no_plugins
+  node ci/own-main.mjs "$OUT/own-main.json" "$ROOT" "$TARGET/own-main" $OWN_MAIN no_plugins web_host
 }
 # own_main_run <names...>: those tests, from rust-build's copy, each run as cargo test runs it:
 # from its package's folder, in the scratch HOME. Every one runs, whichever fails.
@@ -364,11 +372,14 @@ models() {
 # the target): built, then linted, every warning an error. Libraries only: a test can't run there.
 # The runtime is built as the web will build it: no kernel host yet (RENDER-32) and no CLAP host
 # (HOST-1), so with none of its features.
+# m2-web is the web's shell, its runtime the web's kernel host's (web-host); the runtime is built
+# with no host too.
 wasm32() {
-  set -- -p m2-ir -p m2-os -p m2-pool -p m2-song -p m2-feed
+  set -- -p m2-ir -p m2-os -p m2-pool -p m2-song -p m2-feed -p m2-web
   runtime="-p m2-runtime --no-default-features"
   cargo build --locked --target wasm32-unknown-unknown "$@" &&
     cargo clippy --locked --target wasm32-unknown-unknown "$@" -- -D warnings &&
+    cargo clippy --locked --target wasm32-unknown-unknown $runtime --features web-host -- -D warnings &&
     cargo build --locked --target wasm32-unknown-unknown $runtime &&
     cargo clippy --locked --target wasm32-unknown-unknown $runtime -- -D warnings
 }
@@ -416,6 +427,8 @@ case $STEP in
       check clippy clippy.log cargo clippy --locked --workspace --all-targets -- -D warnings
     # HOST-1: the runtime without its CLAP host, as the web builds it (its unit tests need the host).
     check "no plugins lint" no-plugins-lint.log cargo clippy --locked -p m2-runtime --no-default-features --features wasmtime --lib --test no_plugins -- -D warnings
+    # RENDER-32: the runtime with the web's kernel host alone, and its test's stand-in for the page.
+    check "web host lint" web-host-lint.log cargo clippy --locked -p m2-runtime --no-default-features --features web-host --lib --test web_host -- -D warnings
     check "wasm32 crates" wasm32.log wasm32 ;;
 
   wasm32)
@@ -467,10 +480,13 @@ case $STEP in
         if [ -n "$ARCHIVE" ]; then
           check "own-main tests" main-thread.log own_main_run $OWN_MAIN
           check "no plugins" no-plugins.log own_main_run no_plugins
+          check "web host" web-host.log own_main_run web_host
         else
           check "own-main tests" main-thread.log env HOME="$OUT/home" cargo test --locked --workspace --test main_thread --test app_main_thread --test frame_rate
           # HOST-1: the runtime built without its CLAP host tells a plugin song in words.
           check "no plugins" no-plugins.log env HOME="$OUT/home" cargo test --locked -p m2-runtime --no-default-features --features wasmtime --test no_plugins
+          # RENDER-32: the web's kernel host, driven through a stand-in for the page.
+          check "web host" web-host.log env HOME="$OUT/home" cargo test --locked -p m2-runtime --no-default-features --features web-host --test web_host
         fi
         # Every line of ci/nightly-tests.txt names a test that is there, so a renamed test can't
         # slip back into the PR tier unseen (Linux: some names are Linux's own modules).
@@ -555,6 +571,11 @@ case $STEP in
         row "renders match" FAIL "$(grep -c ': OK$' "$OUT/renders-check.log") of $want match: see renders-check.log"
         { echo; echo "=== renders that differ"; grep -v ': OK$' "$OUT/renders-check.log"; } >> "$OUT/tails"
       fi
+    fi
+    # PLAT-4: the same 26 by the web engine in Node, from each song's web bundle.
+    if check "web engine" web-engine.log cargo build --locked --release --target wasm32-unknown-unknown -p m2-web &&
+       check "web renders" web-renders.log env M2="$TARGET/debug/m2" ENGINE="$TARGET/wasm32-unknown-unknown/release/m2_web.wasm" core/web/renders.sh "$OUT/web-renders"; then
+      row "web match" PASS "$(tail -1 "$OUT/web-renders.log")"
     fi ;;
 esac
 

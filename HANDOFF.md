@@ -22,7 +22,7 @@ design for whatever you pick up. Older versions of this page, with each track's 
   licences with each credit (WEB-1 to WEB-6). std's hashes are recorded now, in `packs/versions.toml` (PACK-17a).
   Code: `crates/editor/src/web.rs`; tests `apps/m2/tests/export.rs`. Guide: [songs.md](docs/guide/songs.md#export-for-a-web-page).
   Departures from [the note](docs/designs/live/web-player.md): its build table's `bundle` row. Next on the web:
-  `feed-protocol`, then `web-net` once Part 2's `web-node` is in.
+  `web-net`, now that Part 2's `web-node` is in.
 
 - **The CLAP host is a feature (track `plugins-off`, 2026-11-28).** The web engine's first runtime track
   ([the note](docs/designs/live/web-engine.md)): `m2-runtime`'s default feature `plugins` turns on `m2-plugins`'
@@ -49,8 +49,16 @@ design for whatever you pick up. Older versions of this page, with each track's 
   (`Files`, `PackageSet::with_files`), and `m2_runtime::export::Export` renders on the caller's thread with no pool,
   into any writer; the render's loop (tail, fade, WAV) moved there from `m2-editor`. `core/session/tests/from_bytes.rs`
   renders the 26 renders from bytes, their files deleted first. What it reaches on the web, checked: the note's
-  "What a render from bytes reaches on the web". Next: `web-node` (the page's kernel host, and the song's data read
-  from bytes: `Project::data` still reads a package's files from the disk).
+  "What a render from bytes reaches on the web". Then track `web-node`: the engine runs on the web. `core/web` (the
+  crate `m2-web`, the web's shell under PLAT-2) is the engine module, `m2_web.wasm`: a page gives it a web bundle's
+  files as bytes (`m2_give`), opens the song (`m2_open`: `m2_web::Song`, its data read by `Snapshot::given`) and
+  renders it (`m2_render`). Its imports are the runtime's web kernel host (`host/web.rs`, feature `web-host`):
+  `js/engine.mjs` runs each kernel in the JavaScript engine's own `WebAssembly`. `core/web/renders.sh` exports the
+  13 songs' bundles and renders the 26 renders in Node 24: all match `e2e/renders.sha256` (`ci/pr.sh renders`'s
+  "web renders" row). `core/runtime/tests/web_host.rs` drives the host natively (`ci/pr.sh rust`, part 1). The
+  kernel kit's allocator was the engine's on wasm32: the kit's feature `host` leaves it out. Next: `web-chrome`
+  (the engine in a Chrome Worker, the ring, the worklet). Still left: `Project::data` reads a pack's own files from
+  the disk (no song of the 26 needs it).
 - **`feed/1` (track `feed-protocol`, 2026-11-28).** The feed routes' bodies, answers and refusal words, written up
   as a protocol a web page's player will speak too: [The feed protocol](docs/guide/feed-protocol.md), FEED-8. Its
   fixture, `crates/server/tests/fixtures/feed-protocol.json`, runs against the app's routes
