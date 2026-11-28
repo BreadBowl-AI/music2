@@ -44,8 +44,8 @@
 #                               every night
 #   ci/pr.sh clippy             clippy on every target, every warning an error, the runtime built
 #                               without its CLAP host (HOST-1: the web's build), and the wasm32 step
-#   ci/pr.sh wasm32             the crates the web engine runs (m2-ir, m2-os, m2-pool, m2-song, and
-#                               m2-runtime with neither wasmtime nor its CLAP host), built and linted
+#   ci/pr.sh wasm32             the crates the web engine runs (m2-ir, m2-os, m2-pool, m2-song, m2-feed,
+#                               and m2-runtime with neither wasmtime nor its CLAP host), built and linted
 #                               for wasm32-unknown-unknown (PLAT-1): the web engine note's tracks add
 #                               theirs. Their libraries only: their tests run on this machine
 #   ci/pr.sh rust [<i>/<n>]     the Rust tests of the PR tier, part i of n (cargo-nextest's hash
@@ -274,7 +274,7 @@ models() {
 # The runtime is built as the web will build it: no kernel host yet (RENDER-32) and no CLAP host
 # (HOST-1), so with none of its features.
 wasm32() {
-  set -- -p m2-ir -p m2-os -p m2-pool -p m2-song
+  set -- -p m2-ir -p m2-os -p m2-pool -p m2-song -p m2-feed
   runtime="-p m2-runtime --no-default-features"
   cargo build --locked --target wasm32-unknown-unknown "$@" &&
     cargo clippy --locked --target wasm32-unknown-unknown "$@" -- -D warnings &&
