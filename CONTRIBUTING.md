@@ -115,6 +115,7 @@ cargo run --locked --release -p music2-desktop
 | `crates/editor` | Every gesture as a Tx: knobs and their ids, cables, effects, notes, relinks and fixes, renames, automate; the views the app shows; and the offline render that Export and `m2 render` share |
 | `core/plugins` | CLAP plugin hosting, in a second program (`m2-plugin-host`) |
 | `core/play` | Plays a renderer on the audio device, on real-time threads; streams audio from disk; reads the sound input |
+| `core/feed` | A feed's logic (`m2-feed`): a track's notes an agent writes ahead of the playhead, the lock, what played, and what it tells, with the time and the transport from its caller, so the app's server and a web page run the same code |
 | `core/pool` | The thread pool that renders on several cores |
 | `core/os` | Everything that differs between macOS, Linux and (later) Windows (`m2-os`) |
 | `std/`, `std/kernels-src` | The standard package, and its kernels' Rust source |

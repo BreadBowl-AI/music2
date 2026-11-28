@@ -724,6 +724,7 @@ Agents may keep writing files directly: that is the save path, and every problem
 | Every gesture's edit (values, cables, effects, notes, clips, tracks, the mix…), the graph view, renders and `m2 listen`'s measures | `crates/editor` (`m2-editor`) |
 | CLAP plugin hosting, in a process of its own (`m2-plugin-host`) | `core/plugins` (`m2-plugins`) |
 | Playback on the audio device, and its input | `core/play` (`m2-play`) |
+| A feed's logic: the notes an agent writes ahead of the playhead, the lock, what played, what it tells | `core/feed` (`m2-feed`) |
 | The engine's thread pool; what differs on each OS | `core/pool` (`m2-pool`), `core/os` (`m2-os`) |
 | The `std` package: manifest, 29 kernels (one offline), 17 effects, TypeScript modules | `std/` (kernels built with `std/build.sh`, which builds music2's own packs' too) |
 | CLI: 42 commands (`m2` alone lists them) | `apps/m2` |
