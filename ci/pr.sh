@@ -43,21 +43,26 @@
 #                               their database): on a pull request when changes says deps=true, and
 #                               every night
 #   ci/pr.sh clippy             clippy on every target, every warning an error, the runtime built
-#                               without its CLAP host (HOST-1: the web's build), and the wasm32 step
-#   ci/pr.sh wasm32             the crates the web engine runs (m2-ir, m2-os, m2-pool, m2-song, and
-#                               m2-runtime with neither wasmtime nor its CLAP host), built and linted
-#                               for wasm32-unknown-unknown (PLAT-1): the web engine note's tracks add
+#                               without its CLAP host (HOST-1: the web's build) and with the web's
+#                               kernel host (RENDER-32), and the wasm32 step
+#   ci/pr.sh wasm32             the crates the web engine runs (m2-ir, m2-os, m2-pool, m2-song, the
+#                               web's shell m2-web, and m2-runtime with neither wasmtime nor its CLAP
+#                               host, with its web host and with none), built and linted for
+#                               wasm32-unknown-unknown (PLAT-1): the web engine note's tracks add
 #                               theirs. Their libraries only: their tests run on this machine
 #   ci/pr.sh rust [<i>/<n>]     the Rust tests of the PR tier, part i of n (cargo-nextest's hash
 #                               partitions, so a new test lands in one part and the parts stay even);
 #                               part 1 also runs the three tests that own their main thread
 #                               (main_thread, app_main_thread, frame_rate), which nextest can't list,
-#                               and the runtime's test built without its CLAP host (no_plugins)
+#                               the runtime's test built without its CLAP host (no_plugins), and its
+#                               test built with the web's kernel host alone (web_host)
 #   ci/pr.sh suites [<i>/<n>]   the browser suites of the PR tier (e2e/run.mjs all --tier pr --shard),
 #                               M2_PR_JOBS at a time (default 2); a run that failed runs once more,
 #                               alone, as in ci/check.sh, and is named if it passes then; a run
 #                               that was PART (passed, but not in full) fails the step
-#   ci/pr.sh renders            the 26 offline renders, against e2e/renders.sha256
+#   ci/pr.sh renders            the 26 offline renders, against e2e/renders.sha256: by m2, and by the
+#                               web engine (m2-web built for wasm32) in Node, from the songs' web
+#                               bundles (core/web/renders.sh, PLAT-4)
 #   rust and suites take --all: the nightly-tagged tests too (the Mac's nightly job).
 #   With M2_LATE_SLEEPS=1 (the Mac's nightly job: GitHub's Mac's sleeps run long), rust and suites
 #   leave out the tests that need a sleep to last what it asks (ci/sleeps-tests.txt, and the runs
@@ -273,11 +278,14 @@ models() {
 # the target): built, then linted, every warning an error. Libraries only: a test can't run there.
 # The runtime is built as the web will build it: no kernel host yet (RENDER-32) and no CLAP host
 # (HOST-1), so with none of its features.
+# m2-web is the web's shell, its runtime the web's kernel host's (web-host); the runtime is built
+# with no host too.
 wasm32() {
-  set -- -p m2-ir -p m2-os -p m2-pool -p m2-song
+  set -- -p m2-ir -p m2-os -p m2-pool -p m2-song -p m2-web
   runtime="-p m2-runtime --no-default-features"
   cargo build --locked --target wasm32-unknown-unknown "$@" &&
     cargo clippy --locked --target wasm32-unknown-unknown "$@" -- -D warnings &&
+    cargo clippy --locked --target wasm32-unknown-unknown $runtime --features web-host -- -D warnings &&
     cargo build --locked --target wasm32-unknown-unknown $runtime &&
     cargo clippy --locked --target wasm32-unknown-unknown $runtime -- -D warnings
 }
@@ -325,6 +333,8 @@ case $STEP in
       check clippy clippy.log cargo clippy --locked --workspace --all-targets -- -D warnings
     # HOST-1: the runtime without its CLAP host, as the web builds it (its unit tests need the host).
     check "no plugins lint" no-plugins-lint.log cargo clippy --locked -p m2-runtime --no-default-features --features wasmtime --lib --test no_plugins -- -D warnings
+    # RENDER-32: the runtime with the web's kernel host alone, and its test's stand-in for the page.
+    check "web host lint" web-host-lint.log cargo clippy --locked -p m2-runtime --no-default-features --features web-host --lib --test web_host -- -D warnings
     check "wasm32 crates" wasm32.log wasm32 ;;
 
   wasm32)
@@ -361,6 +371,8 @@ case $STEP in
         check "own-main tests" main-thread.log env HOME="$OUT/home" cargo test --locked --workspace --test main_thread --test app_main_thread --test frame_rate
         # HOST-1: the runtime built without its CLAP host tells a plugin song in words.
         check "no plugins" no-plugins.log env HOME="$OUT/home" cargo test --locked -p m2-runtime --no-default-features --features wasmtime --test no_plugins
+        # RENDER-32: the web's kernel host, driven through a stand-in for the page.
+        check "web host" web-host.log env HOME="$OUT/home" cargo test --locked -p m2-runtime --no-default-features --features web-host --test web_host
         # Every line of ci/nightly-tests.txt names a test that is there, so a renamed test can't
         # slip back into the PR tier unseen (Linux: some names are Linux's own modules).
         if [ $OS = linux ]; then
@@ -444,6 +456,11 @@ case $STEP in
         row "renders match" FAIL "$(grep -c ': OK$' "$OUT/renders-check.log") of $want match: see renders-check.log"
         { echo; echo "=== renders that differ"; grep -v ': OK$' "$OUT/renders-check.log"; } >> "$OUT/tails"
       fi
+    fi
+    # PLAT-4: the same 26 by the web engine in Node, from each song's web bundle.
+    if check "web engine" web-engine.log cargo build --locked --release --target wasm32-unknown-unknown -p m2-web &&
+       check "web renders" web-renders.log env M2="$TARGET/debug/m2" ENGINE="$TARGET/wasm32-unknown-unknown/release/m2_web.wasm" core/web/renders.sh "$OUT/web-renders"; then
+      row "web match" PASS "$(tail -1 "$OUT/web-renders.log")"
     fi ;;
 esac
 
