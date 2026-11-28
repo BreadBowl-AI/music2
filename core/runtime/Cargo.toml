@@ -14,6 +14,10 @@ plugins = ["m2-plugins/clap"]
 # wasmtime, the kernel host (`src/host/wasmtime.rs`). Without it the runtime has no host and loads
 # no package with kernels: what a build for the web starts from (docs/designs/live/web-engine.md).
 wasmtime = ["dep:wasmtime"]
+# The web's kernel host (`src/host/web.rs`): the page makes each sandbox with the browser's own
+# WebAssembly, through the functions the web's shell (`core/web`) registers. The host whenever
+# `wasmtime` is off.
+web-host = []
 
 [dependencies]
 m2-ir.workspace = true

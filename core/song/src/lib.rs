@@ -153,6 +153,33 @@ impl Snapshot {
         binaries: &mut BTreeMap<PathBuf, Stored>,
         unknown: &mut BTreeSet<PathBuf>,
     ) {
+        let file = Entry { read: &|| std::fs::read(p), blob: &|| stored(p), asset: &|| Stored::Listed, link };
+        self.entry(rel, file, binaries, unknown);
+    }
+
+    /// What a snapshot of the project in `dir` holds when its files are given as bytes, by path
+    /// relative to it (the web, which has no files to read: PLAT-3): each classed as
+    /// [`Snapshot::read`] classes the file it lists, but none in a folder a walk never enters,
+    /// with every asset hashed from its bytes. Nothing is read from the disk.
+    pub fn given<'a>(dir: &Path, files: impl IntoIterator<Item = (&'a Path, &'a [u8])>) -> Snapshot {
+        let mut snap = Snapshot { dir: dir.to_path_buf(), ..Snapshot::default() };
+        let (mut binaries, mut unknown) = (BTreeMap::new(), BTreeSet::new());
+        for (rel, bytes) in files {
+            let folders = rel.parent().into_iter().flat_map(Path::components);
+            if folders.map(|c| c.as_os_str().to_string_lossy()).any(|n| n.starts_with('.') || n == "node_modules") {
+                continue;
+            }
+            let hashed = || Stored::Hash(Sha::of(bytes));
+            let file = Entry { read: &|| Ok(bytes.to_vec()), blob: &hashed, asset: &hashed, link: false };
+            snap.entry(rel.to_path_buf(), file, &mut binaries, &mut unknown);
+        }
+        (snap.binaries, snap.unknown) = (Arc::new(binaries), Arc::new(unknown));
+        snap
+    }
+
+    /// A file at project path `rel`, by what [`DataPath`] classes it as.
+    fn entry(&mut self, rel: PathBuf, file: Entry<'_>, binaries: &mut BTreeMap<PathBuf, Stored>, unknown: &mut BTreeSet<PathBuf>) {
+        let Entry { read, blob, asset, link } = file;
         let d = DataPath::parse(&rel);
         match d {
             DataPath::Manifest
@@ -160,7 +187,7 @@ impl Snapshot {
             | DataPath::Code(_)
             | DataPath::Arrangement
             | DataPath::Lane { .. }
-            | DataPath::PluginState { sidecar: true, .. } => match std::fs::read(p) {
+            | DataPath::PluginState { sidecar: true, .. } => match read() {
                 Ok(bytes) => {
                     let text = String::from_utf8(bytes).unwrap_or_else(|e| {
                         self.not_utf8.insert(rel.clone(), Sha::of(e.as_bytes()));
@@ -176,10 +203,10 @@ impl Snapshot {
                 }
             },
             DataPath::PluginState { sidecar: false, .. } => {
-                binaries.insert(rel, stored(p));
+                binaries.insert(rel, blob());
             }
             DataPath::Asset(_) => {
-                binaries.insert(rel, Stored::Listed);
+                binaries.insert(rel, asset());
             }
             d if path::listed_unknown(&d, &rel) => {
                 unknown.insert(rel);
@@ -361,6 +388,15 @@ fn listed(dir: &Path, rel: &Path, folders: &mut BTreeMap<PathBuf, Option<BTreeMa
         }
     }
     true
+}
+
+/// One file a snapshot takes in: how to read its text, what a state blob of it is, what an asset
+/// of it is, and whether it is a symbolic link.
+struct Entry<'a> {
+    read: &'a dyn Fn() -> std::io::Result<Vec<u8>>,
+    blob: &'a dyn Fn() -> Stored,
+    asset: &'a dyn Fn() -> Stored,
+    link: bool,
 }
 
 fn stored(path: &Path) -> Stored {

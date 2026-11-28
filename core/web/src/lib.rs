@@ -1,1 +1,17 @@
-//! The web's shell (track `web-node`): to be built.
+//! In short: the web's shell (PLAT-2; the web engine note, decision 2 and track `web-node`).
+//! music2's engine built for `wasm32-unknown-unknown` is this crate's module, `m2_web.wasm`: a page
+//! gives it a web bundle's files as bytes, and it renders the song with the same bits as the app.
+//!
+//! - [`Song`]: a song from a bundle's bytes, checked and read as the app reads it, and rendered
+//!   (plain Rust, on any platform).
+//! - `page` (built for the web alone): the module's exports, and its imports from the page's
+//!   JavaScript, which are the runtime's web kernel host (`m2_runtime::host::web`).
+//! - `js/engine.mjs`: the page's side, hand-written: it loads the module, and runs each kernel
+//!   with the browser's own `WebAssembly`. `js/render-node.mjs` renders the 26 renders in Node.
+
+mod song;
+
+pub use song::{FORMAT, Song};
+
+#[cfg(target_arch = "wasm32")]
+mod page;

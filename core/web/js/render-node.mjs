@@ -56,12 +56,20 @@ for (const name of readdirSync(bundles).sort()) {
   const root = `/${name}`;
   engine.forget();
   for (const [rel, p] of files(join(bundles, name))) engine.give(`${root}/${rel}`, readFileSync(p));
+  let song;
+  try {
+    song = engine.open(root);
+  } catch (e) {
+    console.log(`FAILED   ${name}: ${e.message}`);
+    differ.push(`${name}.wav`, `${name}-from4-for6.wav`);
+    continue;
+  }
   for (const [suffix, opts] of [["", {}], ["-from4-for6", { from: 4, seconds: 6 }]]) {
     const file = `${name}${suffix}.wav`;
     const t0 = performance.now();
     let wav;
     try {
-      wav = engine.render(root, opts);
+      wav = song.render(opts);
     } catch (e) {
       differ.push(file);
       console.log(`FAILED   ${file}: ${e.message}`);

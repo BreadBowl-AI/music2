@@ -17,6 +17,7 @@ usage() { sed -n '2,13p' "$0" >&2; exit 2; }
 [ $# -eq 1 ] || usage
 [ -n "${M2:-}" ] && [ -x "$M2" ] || { echo "core/web/renders.sh: M2 must name an m2 binary" >&2; usage; }
 [ -n "${ENGINE:-}" ] && [ -f "$ENGINE" ] || { echo "core/web/renders.sh: ENGINE must name the engine module" >&2; usage; }
+ENGINE=$(cd "$(dirname "$ENGINE")" && pwd)/$(basename "$ENGINE")
 mkdir -p "$1"
 OUT=$(cd "$1" && pwd)
 # m2 installs the packs music2 ships into the scratch HOME's store, read-only (PACK-6, PACK-16).
@@ -40,4 +41,4 @@ for f in examples/arp examples/first-song examples/resample examples/sounds exam
 done
 chmod -R u+w "$OUT/home"
 rm -rf "$OUT/fx" "$OUT/home"
-node "$REPO/core/web/js/render-node.mjs" "$ENGINE" "$OUT/bundles" "$REPO/e2e/renders.sha256"
+cd "$REPO" && node core/web/js/render-node.mjs "$ENGINE" "$OUT/bundles" e2e/renders.sha256

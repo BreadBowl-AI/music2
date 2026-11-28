@@ -14,6 +14,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 m2-ir.workspace = true
 m2-song.workspace = true
-m2-runtime = { path = "../runtime", default-features = false }
+# The runtime with the web's kernel host alone: no wasmtime, no CLAP host.
+m2-runtime = { path = "../runtime", default-features = false, features = ["web-host"] }
 anyhow.workspace = true
 serde_json.workspace = true

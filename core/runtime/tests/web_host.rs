@@ -27,7 +27,7 @@ use serde_json::json as j;
 mod page {
     use std::cell::{Cell, RefCell};
 
-    use m2_runtime::host::web::{self, WebHost};
+    use m2_runtime::host::web::{self, Called, WebHost};
     use wasmtime::{Caller, Engine, Extern, Func, Instance, Memory, Module, Store};
 
     struct Page {
@@ -105,7 +105,7 @@ mod page {
         })
     }
 
-    fn call(instance: u32, export: u32, args: [u32; 4]) -> Result<(u32, usize), String> {
+    fn call(instance: u32, export: u32, args: [u32; 4]) -> Result<Called, String> {
         // Taken out while it runs: the kernel's `m2.asset_read` reaches the runtime, never the page.
         let mut k = PAGE.with_borrow_mut(|p| p.instances[instance as usize].take().expect("an instance not dropped"));
         let (name, f) = k.exports[export as usize].clone();
@@ -121,7 +121,7 @@ mod page {
         let size = k.memory.data_size(&k.store);
         PAGE.with_borrow_mut(|p| p.instances[instance as usize] = Some(k));
         done?;
-        Ok((results.first().and_then(wasmtime::Val::i32).unwrap_or(0) as u32, size))
+        Ok(Called { result: results.first().and_then(wasmtime::Val::i32).unwrap_or(0) as u32, size })
     }
 
     fn size(instance: u32) -> usize {
@@ -221,7 +221,6 @@ fn a_sealed_memory_that_grows_is_that_calls_fault() {
     let e = render(&song(), &set).map(drop).unwrap_err();
     page::grow("", 0);
     assert_eq!(format!("{e:#}"), "song/s ran out of memory: a sound may use up to 256 MB");
-    assert!(e.downcast_ref::<m2_runtime::OutOfMemory>().is_some());
 }
 
 #[cfg(all(feature = "web-host", not(feature = "wasmtime")))]
@@ -233,6 +232,7 @@ fn a_kernel_past_its_birth_cap_says_it_ran_out_on_the_web() {
     let e = render(&song(), &set).map(drop).unwrap_err();
     page::grow("", 0);
     assert_eq!(format!("{e:#}"), "song/s ran out of memory: a sound may use up to 256 MB");
+    assert!(e.downcast_ref::<m2_runtime::OutOfMemory>().is_some());
 }
 
 #[cfg(all(feature = "web-host", not(feature = "wasmtime")))]
