@@ -355,7 +355,8 @@ fn kind(k: &m2_song::LaneKind) -> &'static str {
     }
 }
 
-/// `controls.json` (WEB-3): every control `m2 controls` lists, with where it is in the IR.
+/// `controls.json` (WEB-3): every control `m2 controls` lists, with where it is in the IR, and every
+/// setting a card shows.
 fn controls(s: &Session) -> Result<Vec<u8>> {
     let listed: Vec<Value> = crate::controls::controls(s)
         .into_iter()
@@ -373,7 +374,10 @@ fn controls(s: &Session) -> Result<Vec<u8>> {
             })
         })
         .collect();
-    let mut out = serde_json::to_vec_pretty(&json!({ "controls": listed }))?;
+    // Every setting a card shows, so a page refuses a change to one in words (WEB-13).
+    let settings: Vec<Value> =
+        crate::settings::all(s).into_iter().map(|t| json!({ "id": t.id, "slot": t.slot, "label": t.label })).collect();
+    let mut out = serde_json::to_vec_pretty(&json!({ "controls": listed, "settings": settings }))?;
     out.push(b'\n');
     Ok(out)
 }

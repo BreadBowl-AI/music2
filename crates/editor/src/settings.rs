@@ -344,6 +344,24 @@ pub(crate) fn of_card(rev: &Revision, m: &Module, site: &Site, component: &str) 
     Call::new(rev, m, site, desc, text).all()
 }
 
+/// Every setting of every card of the accepted revision (CARD-1), each once, by its id: what a web
+/// bundle's `controls.json` lists beside the controls, so a page can tell a setting from an id the
+/// song hasn't (WEB-3).
+pub fn all(s: &Session) -> Vec<Setting> {
+    let rev = s.accepted();
+    let sites: std::collections::HashMap<u32, &Site> = rev.compiled.sites.iter().map(|s| (s.id, s)).collect();
+    let mut found = BTreeMap::new();
+    for m in &rev.compiled.ir.modules {
+        for f in &m.frames {
+            let (Some(component), Some(site)) = (&f.component, sites.get(&f.site)) else { continue };
+            for setting in of_card(rev, m, site, component) {
+                found.entry(setting.id.clone()).or_insert(setting);
+            }
+        }
+    }
+    found.into_values().collect()
+}
+
 /// Setting `id` (`file#call/@slot`) named at revision `at`, as it is in the accepted revision: its
 /// call, its declaration, and the card's view of it.
 fn resolve(s: &Session, at: u64, id: &str) -> Result<(Site, Setting, String), EditError> {
