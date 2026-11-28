@@ -9,6 +9,11 @@
 //! runtime names it once, [`Host`], so every call is a plain call: no dynamic dispatch, on the
 //! audio thread or anywhere.
 //!
+//! A host also decides whether a plan's boxes share sandboxes ([`KernelHost::Share`]): wasmtime's
+//! gives each box a sandbox of its own; the web's gives every box of one package in a plan a share
+//! of one instance, since a browser holds only so many memories (RENDER-32;
+//! `docs/designs/live/web-sandboxes.md`).
+//!
 //! What a host doesn't decide is the runtime's, the same for every host: ABI-3's checks of a
 //! module, read from its bytes ([`crate::abi`]); a state's block and settings
 //! ([`crate::sandbox::Sandbox::state`]); what `m2.asset_read` reads ([`crate::sandbox::Assets`]);
@@ -40,11 +45,18 @@ pub(crate) type Host = none::NoHost;
 /// A module, compiled by [`Host`].
 pub(crate) type Module = <Host as KernelHost>::Module;
 
+/// What one plan's build holds while it makes sandboxes, by [`Host`].
+pub(crate) type Share = <Host as KernelHost>::Share;
+
 /// What runs kernel modules: wasmtime in the app; the browser's WebAssembly on the web.
 pub(crate) trait KernelHost: 'static {
     /// A compiled module: cheap to clone, shared by every sandbox of it.
     type Module: Clone + Send + Sync + 'static;
     type Sandbox: Sandbox;
+    /// What one plan's build holds while it makes its boxes' sandboxes (RENDER-32): `()` for a host
+    /// whose every sandbox is its own instance; the web's, each package's instance for this plan,
+    /// which every later sandbox of that package in the plan shares.
+    type Share: Default + Send;
 
     /// Compile `bytes`, a module whose `m2_abi` section says this ABI (ABI-3). `checked`: with
     /// the time checks (ABI-6), for a pack that isn't music2's own (ABI-11).
@@ -56,8 +68,9 @@ pub(crate) trait KernelHost: 'static {
     /// A sandbox of `module`: one instance and its one memory, its `m2.asset_read` reading its
     /// [`Assets`]. Its start function, and every call until [`Sandbox::limit`] says otherwise,
     /// may run for `limit` when the module has the time checks. It may grow its memory up to
-    /// [`crate::KERNEL_MEMORY`] until it is sealed.
-    fn instantiate(module: &Self::Module, limit: Duration) -> Result<Self::Sandbox>;
+    /// [`crate::KERNEL_MEMORY`] until it is sealed. With `share`, a plan's: the host may make it a
+    /// share of an instance the plan made of `module` before, its seal and birth cap its own.
+    fn instantiate(module: &Self::Module, limit: Duration, share: Option<&mut Self::Share>) -> Result<Self::Sandbox>;
 
     /// What a thread that calls kernels does first (wasmtime: makes its per-thread state).
     fn thread_start() {}
@@ -80,8 +93,9 @@ pub(crate) trait Sandbox: Send {
     /// Each call from now on may run for `limit`, when its module has the time checks (ABI-6).
     fn limit(&mut self, limit: Duration);
 
-    /// What its `m2.asset_read` reads: its states add theirs as they are born.
-    fn assets(&mut self) -> &mut Assets;
+    /// `f` on what its `m2.asset_read` reads: its states add theirs as they are born. One table for
+    /// its instance, whatever shares it: a handle names one audio there (ABI-5).
+    fn assets<R>(&mut self, f: impl FnOnce(&mut Assets) -> R) -> R;
 
     /// From now on its memory and tables never grow, so it never moves. Every page is touched
     /// once, so none is first touched on the audio thread.
@@ -89,6 +103,10 @@ pub(crate) trait Sandbox: Send {
 
     /// Its memory's size in bytes, as it is now.
     fn size(&self) -> usize;
+
+    /// Which memory it is: two sandboxes that share one instance say the same, any two others
+    /// differ while both live.
+    fn memory_id(&self) -> usize;
 
     /// Copy `bytes` into its memory at `at`. Never allocates. Past its memory's end panics.
     fn write(&mut self, at: usize, bytes: &[u8]);

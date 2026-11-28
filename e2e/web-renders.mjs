@@ -2,11 +2,11 @@
 // On a static server of its own, cross-origin isolated, a page starts the engine in a dedicated
 // Worker (core/web/js/player.mjs), which fetches each of the 13 songs' web bundles, checks every
 // file against its manifest's SHA-256, and:
-//   - renders it whole and 6 s from 4 s in: each WAV is e2e/renders.sha256's (24 checks);
+//   - renders it whole and 6 s from 4 s in: each WAV is e2e/renders.sha256's (26 checks);
 //   - streams it from 4 s in for 6 s, in 128-frame blocks, as it plays: each of those samples is
-//     the offline render's, as its WAV holds them (12 checks);
-//   - but examples/sounds, which needs more sandboxes of kernels than a Chrome tab holds, is
-//     refused in words (docs/gaps.md #64);
+//     the offline render's, as its WAV holds them (13 checks);
+//   - examples/sounds too, whose 139 sandboxes of kernels in the app are 4 on the web, one a
+//     package (RENDER-32; a Chrome tab holds about 125 WebAssembly memories, gap 64);
 // and a bundle with a changed byte is refused in words; and the worklet that copies the ring to
 // the speakers keeps every bit, subnormals too, on its thread, which flushes them (an
 // OfflineAudioContext, so no clock is judged).
@@ -24,10 +24,6 @@ if (!fs.existsSync(ENGINE ?? "")) {
 const dir = bundles(CLI, path.join(ROOT, "web"));
 const names = fs.readdirSync(dir).sort();
 const want = record();
-// What a Chrome tab can't play yet, and why (docs/gaps.md #64): each sandbox of kernels is a
-// WebAssembly memory, and Chrome 133 holds about 125 in a tab; examples/sounds needs 139. Its two
-// renders are refused in words instead, until the web packs states into fewer sandboxes.
-const TOO_MANY = new Set(["examples-sounds"]);
 const server = await serve({ engine: ENGINE, bundles: dir });
 const errors = [];
 const { browser, page } = await open(server.url, errors);
@@ -79,11 +75,6 @@ try {
       }
     }, name);
     const ms = Date.now() - t0;
-    if (TOO_MANY.has(name)) {
-      const words = /no more WebAssembly memories, and each sandbox of kernels needs one/.test(got.error ?? "");
-      check(words, `${name} needs more sandboxes than a Chrome tab holds, and is refused in words: ${got.error ?? "it rendered"}`);
-      continue;
-    }
     if (got.error) {
       check(false, `${name}: ${got.error}`);
       continue;

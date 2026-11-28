@@ -241,7 +241,7 @@ export const SUITES = [
   // Track zoom-bench: what a zoom's frames cost, split into their parts (the zoom note's §6 step 1).
   ["zoom-bench", "fix", { expect: 17, s: 90, tier: "nightly", why: "measure: it prints what each frame of a zoom costs, to compare builds by; it judges no speed, and a pull request gains nothing from its minute and a half" }],
   // Track web-chrome: the engine in a Chrome Worker: 24 of the 26 renders (examples/sounds is too big for a tab, gap 64), the stream, the worklet's copy (WEB-7, PLAT-4).
-  ["web-renders", "web", { expect: 42, s: 40 }],
+  ["web-renders", "web", { expect: 44, s: 40 }],
   ["web-play", "web", { expect: 8, s: 45, tier: "nightly", why: "speed: starter plays 30 s through the worklet in real time with no underrun; the engine's Worker isn't a real-time thread, so a busy machine underruns with correct code" }],
 ];
 const KINDS = ["proj", "cables", "fix", "attn", "empty", "none", "export", "library", "web"];

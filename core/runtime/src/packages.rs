@@ -936,7 +936,7 @@ fn verify_module(bytes: &[u8], module: &Module, kernels: &[KernelDecl], limit: s
     let declared = Declared::read(bytes)?;
     declared.memory()?;
     declared.imports()?;
-    Host::instantiate(module, limit)?;
+    Host::instantiate(module, limit, None)?;
     declared.exports(kernels.iter().map(|k| k.name.as_str()))
 }
 

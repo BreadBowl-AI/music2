@@ -4,13 +4,15 @@
 //! the runtime as the same plain functions (`m2_runtime::host::web::WebHost`) and serves each
 //! kernel's `m2.asset_read` through the runtime's own `host::web::asset_read`, as the glue does. So
 //! these tests check the runtime's side of the web host: that a song plays the same bits through
-//! it, that a memory which grows where it may not is that call's fault in the runtime's words, and
-//! that a pack the runtime would check isn't compiled at all.
+//! it, that a memory which grows where it may not is that call's fault in the runtime's words, that
+//! a pack the runtime would check isn't compiled at all, and that a plan holds one sandbox a package
+//! there (RENDER-32; `docs/designs/live/web-sandboxes.md`), with the same bits.
 //!
 //! Run by `cargo test -p m2-runtime --no-default-features --features web-host --test web_host`
 //! (the first part of `ci/pr.sh rust`, and `ci/check.sh`). Built with wasmtime, the runtime's own
-//! host, only [`a_song_plays_the_same_bits_through_either_host`] runs, on wasmtime: so the bits it
-//! holds are wasmtime's, checked by every `cargo test`.
+//! host, only the tests that hold a hash run (`a_song_plays_the_same_bits_through_either_host` and
+//! the two of the sandboxes a package), on wasmtime: so the bits they hold are wasmtime's, checked
+//! by every `cargo test`.
 #![cfg(any(feature = "wasmtime", feature = "web-host"))]
 
 use std::path::{Path, PathBuf};
@@ -153,6 +155,11 @@ mod page {
         PAGE.with_borrow_mut(|p| p.instances[instance as usize] = None);
     }
 
+    /// The instances this page holds now: each a sandbox of kernels, with its one memory.
+    pub fn instances() -> usize {
+        PAGE.with_borrow(|p| p.instances.iter().filter(|k| k.is_some()).count())
+    }
+
     /// This page, given to the runtime: once a process, every thread's its own.
     pub fn open() {
         static ONCE: std::sync::Once = std::sync::Once::new();
@@ -250,4 +257,168 @@ fn a_pack_that_would_be_checked_is_refused_on_the_web() {
         ),
         "{said}"
     );
+}
+
+/// std and the packs music2 ships whose kernels the tests of the sandboxes a package play, installed
+/// as the app installs them (the tests' store): music2's own, so the web compiles them (WEB-4).
+fn own_set() -> PackageSet {
+    let mut set = std_set();
+    for (name, dir) in m2_song::pack::test_packs() {
+        if name == "@m2/effects" || name == "@m2/wavetable" {
+            set.load_pack(&dir, &name).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+        }
+    }
+    set
+}
+
+/// A project folder of its own holding `files` (each a path and its bytes), with a manifest.
+fn project(files: &[(&str, Vec<u8>)]) -> PathBuf {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("m2-web-host-test-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let manifest = "[project]\nname = \"t\"\nformat = 1\nsample_rate = 48000\n\n[dependencies]\n\"@m2/core\" = \"2\"\n";
+    std::fs::write(dir.join("music2.toml"), manifest).unwrap();
+    std::fs::write(dir.join("song.ts"), "").unwrap();
+    for (name, bytes) in files {
+        let p = dir.join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, bytes).unwrap();
+    }
+    dir
+}
+
+/// A wavetable of 16 frames as a mono 48 kHz WAV: each a cycle with `step` more harmonics than the
+/// one before.
+fn table(step: usize) -> Vec<u8> {
+    let mut wav = std::io::Cursor::new(vec![]);
+    let spec = hound::WavSpec { channels: 1, sample_rate: 48_000, bits_per_sample: 32, sample_format: hound::SampleFormat::Float };
+    let mut w = hound::WavWriter::new(&mut wav, spec).unwrap();
+    for i in 0..16 * 2048 {
+        let (frame, x) = (i / 2048, (i % 2048) as f64 / 2048.0);
+        let s: f64 = (1..=step * (frame + 1)).map(|h| (std::f64::consts::TAU * h as f64 * x).sin() / h as f64).sum();
+        w.write_sample((s * 0.5) as f32).unwrap();
+    }
+    w.finalize().unwrap();
+    wav.into_inner()
+}
+
+/// An instrument of three voices of `@m2/wavetable:voice` on the notes lane `lane`, its oscillator
+/// A playing the project's `file`, with eight unison voices.
+fn wavetable(id: &str, lane: &str, file: &str) -> Vec<serde_json::Value> {
+    let body = j!([
+        {"id": "p", "op": "lane", "lane": "pitch"},
+        {"id": "g", "op": "lane", "lane": "gate"},
+        {"id": "v", "op": "lane", "lane": "velocity"},
+        {"id": "w", "op": "kernel", "kernel": "@m2/wavetable:voice", "assets": [file], "values": [0, 2, 0, -1, 8],
+         "inputs": {"pitch": "p", "gate": "g", "velocity": "v"}}
+    ]);
+    vec![
+        j!({"id": format!("{id}_n"), "op": "lane", "lane": lane}),
+        j!({"id": id, "op": "poly", "events": format!("{id}_n"), "voices": 3, "body": {"out": "w", "nodes": body}}),
+    ]
+}
+
+/// A song of `nodes`, its output `out`, with notes lanes `a` and `b`, and its project: the notes,
+/// and two wavetables, `a.wav` and `b.wav`, which differ.
+fn with_notes(nodes: Vec<serde_json::Value>, out: &str) -> (Ir, DataSet, PathBuf) {
+    let ir: Ir = serde_json::from_value(j!({"ir": m2_ir::IR_VERSION, "root": {"module": "song", "export": "out"},
+        "modules": [{"key": "song", "nodes": nodes, "exports": {"out": out},
+            "lanes": [{"key": "a", "kind": "events<note>"}, {"key": "b", "kind": "events<note>"}]}]}))
+    .unwrap();
+    let notes = |pitches: [u8; 3]| {
+        j!({"clips": [{"start": 0, "length": 4, "notes": [
+            {"pitch": pitches[0], "start": 0, "length": 1.5}, {"pitch": pitches[1], "start": 0.25, "length": 0.5},
+            {"pitch": pitches[2], "start": 0.5, "length": 0.75}]}]})
+        .to_string()
+        .into_bytes()
+    };
+    let dir = project(&[
+        ("data/song/a.json", notes([45, 57, 64])),
+        ("data/song/b.json", notes([52, 60, 67])),
+        ("assets/a.wav", table(1)),
+        ("assets/b.wav", table(3)),
+    ]);
+    let (data, problems) = m2_song::Project::open(&dir).unwrap().data(&m2_runtime::decls(&ir), None);
+    assert!(problems.iter().all(|d| d.severity != m2_song::Severity::Error), "{problems:?}");
+    (ir, data, dir)
+}
+
+/// The SHA-256 of `frames`' samples, little-endian `f32`s.
+fn hash(frames: &[[f32; 2]]) -> String {
+    let bytes: Vec<u8> = frames.iter().flat_map(|f| f.iter().flat_map(|s| s.to_le_bytes())).collect();
+    Sha::of(&bytes).hex()
+}
+
+/// The SHA-256 of the half second [`every_state_of_a_package_shares_one_sandbox_on_the_web`]'s
+/// song plays, as wasmtime plays it, each box in a sandbox of its own.
+const SHARED_BITS: &str = "9f2be4d73a0ff0af89471d100a98505e5966ff54898d418ebdac083b20bece86";
+
+/// The SHA-256 of the half second [`two_wavetables_reading_two_files_play_their_own_tables`]'s
+/// song plays, as wasmtime plays it, each instrument in a sandbox of its own.
+const TABLES_BITS: &str = "efba24a765d9e6dfd5c15e0caf0f3fa8cf91910c30c282049b45b307c8918efc";
+
+// RENDER-32, RENDER-33: on the web a plan holds one sandbox a package, whatever its boxes: std's
+// kernels outside instruments (a saw through the filter and the chorus, a sine through a pan),
+// `@m2/effects`' tremolo on their sum, and two instruments of `@m2/wavetable`. Its bits are the ones
+// wasmtime plays with each box in a sandbox of its own: a state's results never depend on its
+// neighbours.
+#[test]
+fn every_state_of_a_package_shares_one_sandbox_on_the_web() {
+    let set = own_set();
+    let c = |id: &str, value: f64| j!({"id": id, "op": "const", "value": value, "origin": {"site": 0}});
+    let k = |id: &str, kernel: &str, inputs: serde_json::Value| j!({"id": id, "op": "kernel", "kernel": kernel, "inputs": inputs});
+    let mut nodes = vec![
+        c("f", 110.0),
+        c("g", 330.0),
+        c("cut", 900.0),
+        c("q", 3.0),
+        k("s", "std:saw", j!({"freq": "f"})),
+        k("svf", "std:svf", j!({"in": "s", "cutoff": "cut", "q": "q"})),
+        k("ch", "std:chorus", j!({"in": "svf.lp"})),
+        k("o", "std:sine", j!({"freq": "g"})),
+        k("p", "std:pan", j!({"in": "o"})),
+        k("sum", "std:add", j!({"a": "ch", "b": "p"})),
+        k("tr", "@m2/effects:tremolo", j!({"in": "sum"})),
+        k("keys", "std:add", j!({"a": "ka", "b": "kb"})),
+        k("out", "std:add", j!({"a": "tr", "b": "keys"})),
+    ];
+    nodes.extend(wavetable("ka", "a", "a.wav"));
+    nodes.extend(wavetable("kb", "b", "b.wav"));
+    let (ir, data, dir) = with_notes(nodes, "out");
+    let flat = m2_ir::check(&ir, &set).unwrap_or_else(|e| panic!("{e:?}"));
+    let mut r = Renderer::new(&flat, &data, &set, 48_000).unwrap();
+    // 9 kernels outside instruments, 8 of std's and the tremolo, and the two instruments' pools.
+    #[cfg(feature = "wasmtime")]
+    assert_eq!(r.sandboxes(), 11, "the app: a sandbox a box");
+    #[cfg(not(feature = "wasmtime"))]
+    {
+        assert_eq!(r.sandboxes(), 3, "the web: a sandbox a package, std, @m2/effects and @m2/wavetable");
+        assert_eq!(page::instances(), 3, "the page holds an instance a package");
+    }
+    let out = r.render(0.5).unwrap();
+    assert!(out.iter().any(|f| f[0].abs() > 0.1), "it sounds");
+    assert_eq!(hash(&out), SHARED_BITS);
+    std::fs::remove_dir_all(dir).ok();
+}
+
+// ABI-5, RENDER-32: two wavetable instruments, A reading `a.wav` and B `b.wav`, in one sandbox on
+// the web play the tables each plays in a sandbox of its own. The wavetable's shelf keeps a file's
+// table by its asset handle, so the sandbox numbers its assets once for all its states: with a
+// table for each box, both files would be handle 0, and B would play A's table.
+#[test]
+fn two_wavetables_reading_two_files_play_their_own_tables() {
+    let set = own_set();
+    let mut nodes = wavetable("ka", "a", "a.wav");
+    nodes.extend(wavetable("kb", "b", "b.wav"));
+    nodes.push(j!({"id": "out", "op": "kernel", "kernel": "std:add", "inputs": {"a": "ka", "b": "kb"}}));
+    let (ir, data, dir) = with_notes(nodes, "out");
+    let flat = m2_ir::check(&ir, &set).unwrap_or_else(|e| panic!("{e:?}"));
+    let mut r = Renderer::new(&flat, &data, &set, 48_000).unwrap();
+    #[cfg(not(feature = "wasmtime"))]
+    assert_eq!(page::instances(), 2, "the page holds an instance a package, std and @m2/wavetable");
+    let out = r.render(0.5).unwrap();
+    assert!(out.iter().any(|f| f[0].abs() > 0.05), "it sounds");
+    assert_eq!(hash(&out), TABLES_BITS);
+    std::fs::remove_dir_all(dir).ok();
 }
