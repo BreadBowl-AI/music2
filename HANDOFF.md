@@ -5,6 +5,16 @@ design for whatever you pick up. Older versions of this page, with each track's 
 
 ## In short
 
+- **CI builds the Rust tests once (track `ci-archive`, 2026-11-28).** The `rust-build` job builds every test program
+  of the PR tier into one cargo-nextest archive (`ci/pr.sh rust-build <file>`), and the three `rust` parts run
+  from it (`ci/pr.sh rust <i>/3 --archive <file>`), compiling nothing; before, each part compiled the whole
+  workspace's tests itself. The archive also carries the own-main tests and `no_plugins` (part 1 runs them
+  straight, as `cargo test` would). It runs only at the paths it was built at (228 `env!("CARGO_MANIFEST_DIR")`
+  in tests; every CI job checks out at the same path): the `archive` row says so when not. Without
+  `--archive`, `ci/pr.sh rust` and `ci/check.sh` build and run as before. On pull request #165's run: `rust-build` 7.9 min, the parts
+  8.7 to 9.5 min (their tests 7.7 to 8.4), the first job's start to ci-ok's end 17.9 min; main's run before:
+  parts 14.5 to 19.5 min, 20.2 min. A fourth part might cut about 2 minutes more (not tried).
+
 - **The web bundle (track `bundle`, 2026-11-28).** `m2 export <song> --web <folder>` writes what a web page needs
   to play a song (the IR, `controls.json`, the song's data files and samples as they are, std's and music2's own
   packs' kernels), with `m2web.json` listing every file's size and hash, the same bytes on any computer; it
@@ -35,7 +45,12 @@ design for whatever you pick up. Older versions of this page, with each track's 
   Nothing runs there yet. Then track `kernel-host`: the runtime reaches its kernels through one trait,
   `KernelHost` (`core/runtime/src/host.rs`), with wasmtime behind the default feature `wasmtime`, and ABI-3's checks
   read from a module's bytes (`abi.rs`); without it (and without `plugins`) it builds and lints for `wasm32` too (`ci/pr.sh wasm32`), and refuses every kernel in words.
-  Next: `runtime-web`.
+  Then track `runtime-web`: a render reads every file through `m2_runtime::files`, the disk or bytes its caller gave
+  (`Files`, `PackageSet::with_files`), and `m2_runtime::export::Export` renders on the caller's thread with no pool,
+  into any writer; the render's loop (tail, fade, WAV) moved there from `m2-editor`. `core/session/tests/from_bytes.rs`
+  renders the 26 renders from bytes, their files deleted first. What it reaches on the web, checked: the note's
+  "What a render from bytes reaches on the web". Next: `web-node` (the page's kernel host, and the song's data read
+  from bytes: `Project::data` still reads a package's files from the disk).
 - **`feed/1` (track `feed-protocol`, 2026-11-28).** The feed routes' bodies, answers and refusal words, written up
   as a protocol a web page's player will speak too: [The feed protocol](docs/guide/feed-protocol.md), FEED-8. Its
   fixture, `crates/server/tests/fixtures/feed-protocol.json`, runs against the app's routes
@@ -592,7 +607,7 @@ Every check runs from a script in `ci/`, so whatever CI runs, you run with the s
 
 | Tier | Where and when | The command | What |
 |---|---|---|---|
-| Pull request | GitHub, on every pull request, merge-queue group and push to `main` (`.github/workflows/ci.yml`). One required check: `ci-ok`. | `ci/check.sh --pr` (all of it, one step after another); `ci/pr.sh <step>` (one job) | fmt, clippy, the Rust tests in 3 parts (cargo-nextest), the pool's models, the web build, the kernels and every committed `.wasm` (std's `std.wasm` and the packs', `packs/@m2/*/kernels/*.wasm`: `std/build.sh --check`), the browser suites in 2 parts, the 26 renders, licences, actionlint and zizmor, the checks' own cases. RustSec's advisories only when a `Cargo.lock` or `deny.toml` changes. A docs-only change runs the docs job alone. |
+| Pull request | GitHub, on every pull request, merge-queue group and push to `main` (`.github/workflows/ci.yml`). One required check: `ci-ok`. | `ci/check.sh --pr` (all of it, one step after another); `ci/pr.sh <step>` (one job) | fmt, clippy, the Rust tests (built once by `rust-build` into a cargo-nextest archive, then run in 3 parts from it, compiling nothing), the pool's models, the web build, the kernels and every committed `.wasm` (std's `std.wasm` and the packs', `packs/@m2/*/kernels/*.wasm`: `std/build.sh --check`), the browser suites in 2 parts, the 26 renders, licences, actionlint and zizmor, the checks' own cases. RustSec's advisories only when a `Cargo.lock` or `deny.toml` changes. A docs-only change runs the docs job alone. |
 | Nightly | GitHub, every day on `main`, only once the repo is public (`.github/workflows/nightly.yml`) | `ci/check.sh --nightly` | the full check without the timing gates (so every PR-tier check and the advisories too), the browser suites one at a time, the tests tagged nightly; and a Mac: the Rust tests, the pool's models, the browser suites, the renders. A failed or timed-out job opens or comments on one issue, "Nightly failed"; a test or suite that passed only on its retry is named in another, "Flaky tests", with the number of nights it was named on. |
 | Timing gates | a quiet maintainer machine, every night, by cron | `ci/nightly.sh --report` | `ci/check.sh --gates` on a fresh clone of `origin/main`; posts the status `nightly/gates`. It runs as an OS user of its own, with a fine-grained token that can only write commit statuses (docs/maintainers.md, part 5). Not set up yet. |
 | Full check | your machine; the server with `--gates=auto` | `ci/check.sh` | everything, below: every check of the other tiers. |
