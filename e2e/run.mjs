@@ -245,7 +245,7 @@ export const SUITES = [
   // Track web-net: how a page fetches a bundle: its paths, limits, hashes and cache, each refusal in words; no cookie, no referrer (NET-7, WEB-8).
   ["web-net", "web", { expect: 35, s: 20 }],
   // Track web-player: @music2/web's API in a page with the browser's own autoplay rule: open, play from a click, set, stop, seek, loop, the end, render, the MessagePort path, CORS; each refusal in words (WEB-9 to WEB-13).
-  ["web-player", "web", { expect: 46, s: 45 }],
+  ["web-player", "web", { expect: 47, s: 45 }],
   ["web-play", "web", { expect: 8, s: 45, tier: "nightly", why: "speed: starter plays 30 s through the worklet in real time with no underrun; the engine's Worker isn't a real-time thread, so a busy machine underruns with correct code" }],
 ];
 const KINDS = ["proj", "cables", "fix", "attn", "empty", "none", "export", "library", "web"];

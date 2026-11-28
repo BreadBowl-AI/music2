@@ -156,17 +156,19 @@ async function page(at) {
   });
   return p;
 }
-/** Click the page's button, whose handler calls `song.play()`: its answer, "" when it played. */
-async function click(p, song = "song") {
-  await ev(p, (song) => {
+/** Click the page's button, whose handler calls `song.play()` (`twice`, two at once): its answer,
+ * "" when it played. */
+async function click(p, song = "song", twice = false) {
+  await ev(p, (song, twice) => {
     globalThis.played = null;
     document.querySelector("#go").onclick = () => {
-      globalThis.played = globalThis[song].play().then(
+      const s = globalThis[song];
+      globalThis.played = Promise.all(twice ? [s.play(), s.play()] : [s.play()]).then(
         () => "",
         (e) => String(e?.message ?? e),
       );
     };
-  }, song);
+  }, song, twice);
   await p.click("#go");
   return ev(p, () => globalThis.until(() => globalThis.played, 5000).then(() => globalThis.played));
 }
@@ -489,7 +491,8 @@ try {
     globalThis.plain = await globalThis.tap(globalThis.song).stream({ from: 0, frames: 2 * 48000 });
     return { isolated: globalThis.crossOriginIsolated, sab: typeof SharedArrayBuffer };
   });
-  const portPlayed = await click(plain);
+  // Two play() calls at once, the stream not started yet: both play.
+  const portPlayed = await click(plain, "song", true);
   const portGot = await ev(plain, async (differ) => {
     const d = eval(differ);
     const [left, right] = await globalThis.first;
@@ -500,7 +503,8 @@ try {
     return { same: d([left, right], globalThis.plain, left.length), times: times.length, last: times.at(-1) };
   }, differ);
   check(port.isolated === false && port.sab === "undefined", `the second page isn't cross-origin isolated: ${JSON.stringify(port)}`);
-  check(portPlayed === "" && portGot.last?.isolated === false && portGot.last.seconds > 1, `it plays through a MessagePort, the state saying isolated: false: ${JSON.stringify(portGot.last)}`);
+  check(portPlayed === "", `two play() calls from one click, before the stream has started, both play${portPlayed ? `: ${portPlayed}` : ""}`);
+  check(portGot.last?.isolated === false && portGot.last.seconds > 1, `it plays through a MessagePort, the state saying isolated: false: ${JSON.stringify(portGot.last)}`);
   check(portGot.same === -1, `the same frames: its stream's first 2 s are the offline render's${portGot.same === -1 ? "" : `: frame ${portGot.same} differs`}`);
 
   // A bundle on another origin: opened with CORS headers, refused in words without.
