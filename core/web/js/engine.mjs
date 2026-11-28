@@ -6,6 +6,8 @@
 // page or a Worker. Not on an AudioWorklet's thread, which flushes subnormals (decision 1).
 //
 //   const engine = await load(bytes)         the engine module's bytes
+//   engine.reads()                           { format, ir, abi }: the bundle format, IR version
+//                                            and kernel ABI it reads (WEB-8)
 //   engine.give(path, bytes)                 a file of a bundle, by its path ("/song/ir.json")
 //   engine.forget()                          every file given, and the song
 //   const song = engine.open(root)           the bundle whose files are under `root`
@@ -157,6 +159,10 @@ export async function load(bytes) {
   };
 
   return {
+    reads() {
+      const [format, ir, abi] = new Uint32Array(engine.memory.buffer, engine.m2_reads(), 3);
+      return { format, ir, abi };
+    },
     give(path, bytes) {
       const p = utf8.encode(path);
       const pAt = put(p);

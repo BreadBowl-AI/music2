@@ -16,7 +16,7 @@
 //                      packs in fixtures/library, served over http on this computer while the run lasts
 //                      (M2_REGISTRY names it); a path prefix written in <root>/library/drip is
 //                      answered half, then held until that file is gone
-//              web     no server: the suite serves the web engine itself (web-renders, web-play)
+//              web     no server: the suite serves the web engine itself (web-renders, web-net, web-play)
 //                                                      node suite <root> <home> <m2 cli> <engine>
 //   --repo <dir>   the checkout examples/first-song is copied from (the <root>/proj of every kind),
 //                  passed on as E2E_REPO to the suites that copy an example themselves (live3b:

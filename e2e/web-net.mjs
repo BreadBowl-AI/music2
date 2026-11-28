@@ -101,9 +101,9 @@ const server = http.createServer((req, res) => {
   if (v.endless === at) {
     // As much as it is let send: the page must stop it soon after its size.
     const sent = (log.at(-1).sent = { bytes: 0, closed: false });
+    sent.ended = new Promise((r) => res.on("close", () => r((sent.closed = true))));
     res.writeHead(200, { ...isolated, "Content-Type": type });
     const chunk = Buffer.alloc(65536, 32);
-    res.on("close", () => (sent.closed = true));
     const more = () => {
       while (!sent.closed && sent.bytes < 256 << 20) {
         sent.bytes += chunk.length;
@@ -215,7 +215,7 @@ try {
     check(got.error === words && got.asked.length === 1, `a path ${JSON.stringify(p)} is refused in words before any file is fetched: ${said(got)}, ${got.asked.length} requests`);
   }
   got = await opening(`${BASE}/b/odd/`, { cache: false });
-  const odd = got.asked.map((a) => a.raw).filter((r) => r.includes("odd"));
+  const odd = got.asked.map((a) => a.raw).filter((r) => r.startsWith("/b/odd/assets/"));
   check(got.song && odd.join() === "/b/odd/assets/odd%20%231%3F%25.txt", `a name with a space, #, ? and % is fetched with each encoded: ${said(got)}, ${odd.join(" ")}`);
 
   // WEB-8 step 4: the limits.
@@ -225,6 +225,8 @@ try {
   check(got.error === "ir.json is bigger than the bundle says.", `a file a byte over its size is refused in words: ${said(got)}`);
   got = await opening(`${BASE}/b/endless/`, { cache: false });
   const sent = got.asked.find((a) => a.sent)?.sent;
+  // The page has stopped reading by now; the server hears it close a moment later (5 s at most).
+  if (sent) await Promise.race([sent.ended, new Promise((r) => setTimeout(r, 5000))]);
   check(got.error === "ir.json is bigger than the bundle says." && sent?.closed && sent.bytes < 16 << 20, `a file that never ends is refused in words, and stopped soon: ${said(got)}, ${sent ? `${sent.bytes} bytes sent, ${sent.closed ? "closed" : "still open"}` : "not asked"}`);
   got = await opening(`${BASE}/b/shorter/`, { cache: false });
   check(got.error === "ir.json is smaller than the bundle says: the host cut it short, or a copy is half written. Export it again.", `a file a byte short is refused in words: ${said(got)}`);

@@ -14,8 +14,10 @@
 //! it worked and 1 with the words why not; `m2_out` and `m2_out_len` (what the last of those gave:
 //! a WAV's bytes, or the words); `m2_play` (the song from a time, as a stream: WEB-7) and
 //! `m2_next` (its next frames, planar `f32` at `m2_played`: the lefts, then the rights), each 0 or
-//! 1 as `m2_open` is; and `m2_asset_read` and `m2_scratch`, which serve a kernel's
-//! `m2.asset_read` while a call into it runs (`host::web::asset_read`).
+//! 1 as `m2_open` is; `m2_asset_read` and `m2_scratch`, which serve a kernel's
+//! `m2.asset_read` while a call into it runs (`host::web::asset_read`); and `m2_reads`, the
+//! bundle format, IR version and kernel ABI this engine reads, which the page's loader holds a
+//! manifest to before it fetches anything else (WEB-8).
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -250,6 +252,16 @@ pub extern "C" fn m2_asset_read(handle: u32, channel: u32, frame: u32, dst: u32,
         Ok(got) => got as i32,
         Err(_) => -1,
     })
+}
+
+/// What this engine reads: the bundle's `format`, the IR's version and the kernel ABI's, three
+/// `u32`s (WEB-2's `format`, `ir` and `abi`).
+static READS: [u32; 3] = [crate::FORMAT as u32, m2_ir::IR_VERSION, m2_runtime::packages::KERNEL_ABI];
+
+/// Where [`READS`] is: the page reads the format, IR version and ABI this engine reads there.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_reads() -> *const u32 {
+    READS.as_ptr()
 }
 
 /// Where the last [`m2_asset_read`] put its frames.

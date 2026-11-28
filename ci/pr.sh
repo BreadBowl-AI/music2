@@ -511,7 +511,7 @@ case $STEP in
       tier="$tier --late-sleeps"
       late_sleeps "$(sleeps_runs) (e2e/run.mjs's sleeps tags)"
     fi
-    # The web kind's runs (web-renders, web-play) load the web engine: built only for a part that has one.
+    # The web kind's runs (web-renders, web-net, web-play) load the web engine: built only for a part that has one.
     if plugins && check "web build" web.log web &&
        check build build.log build &&
        { ! node e2e/run.mjs all $tier --shard "$PART" --list | grep -q -- '-web$' ||

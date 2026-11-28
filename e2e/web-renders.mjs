@@ -97,13 +97,14 @@ try {
 
   const changed = await page.evaluate(async () => {
     try {
-      await globalThis.p.open("/changed/templates-starter/");
+      // Not from the cache, which holds the starter's true ir.json by its hash (WEB-8).
+      await globalThis.p.open("/changed/templates-starter/", { cache: false });
       return "it opened";
     } catch (e) {
       return String(e?.message ?? e);
     }
   });
-  check(/ir\.json/.test(changed) && /SHA-256/.test(changed), `a bundle with a changed byte is refused in words: "${changed}"`);
+  check(changed === "ir.json isn't the file the bundle names: its hash differs. The host changed it, or a copy is half written. Export it again.", `a bundle with a changed byte is refused in words: "${changed}"`);
 
   // The worklet's copy on its own thread: a ring holding subnormals, every bit pattern of a few,
   // and ordinary samples, played by an OfflineAudioContext through the worklet; what reaches the
