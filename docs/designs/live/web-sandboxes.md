@@ -6,7 +6,7 @@
 - **The owner's choice, 2026-11-28** ("Okay just do the web only"). Sharing in the app would cost two things. Speed: the app plays kernels on several cores at once, and one sandbox is entered by one thread at a time. Isolation: one crash would silence every state of that package. The web runs on one thread anyway (the web engine note, decision 5).
 - **How:** the kernel host decides. The web's host (the Cargo feature `web-host`) hands each box its own *share* of the plan's one instance for its package. A share keeps the box's own seal, its birth cap and its fault, so the runtime's layout code (boxes, moves, drops) doesn't change. wasmtime's host shares nothing.
 - **The same bits:** a state's results depend only on its own bytes, its inputs and the module's sandbox-wide data, all of which ABI-5 already makes the same in any sandbox. One thing had to change for that: the web keeps one asset table per instance, not per box, because a kernel may key its sandbox-wide data by an asset's handle (`@m2/wavetable`'s shelf does).
-- Status: **proposed, 2026-11-28**, after the owner's yes to the direction. Its tracks are below.
+- Status: **built, 2026-11-28** (track `web-share`), after the owner's yes to the direction. Measured, sandboxes once a song plays, the app's against the web's: `examples/sounds` 139 against 4, `templates/starter` 37 against 3, `examples/first-song` 26 against 2; every one of the 13 songs holds no more than its modules. All 26 renders keep their bits in Node and in a Chrome Worker, and `starter` plays 30 s in real time with no underrun. What is left is for the day the web swaps plans ([the table](#4-the-build-in-small-tracks)).
 
 ## Words used here
 
@@ -51,7 +51,7 @@ The reasons are the app's:
 | What | The app (wasmtime) | The web |
 |---|---|---|
 | Sandboxes a plan holds | one per box: a kernel outside an instrument, or a pool's package | one per package |
-| `sounds` / `starter` / `first-song` | 139 / 37 / 26 | the packages whose kernels each plays (measured in track `web-share`) |
+| `sounds` / `starter` / `first-song` | 139 / 37 / 26 | 4 / 3 / 2: the packages whose kernels each plays (measured) |
 | A box's states | in its own sandbox | in the plan's sandbox for its package |
 | Assets' table | one per sandbox | one per instance, for all its shares |
 | Threads that enter one sandbox | one at a time; boxes on several threads | one at a time; the web has one thread |
@@ -121,5 +121,5 @@ The web makes no plan swap today. When it does, this layout gives the rule witho
 
 | Track | What | Its test |
 |---|---|---|
-| `web-share` | `KernelHost::Share`; the builder holds one per plan; the web's host gives a share of the plan's instance for each package, its seal and birth cap per share, one asset table per instance, the instance's record behind a lock; `Renderer::sandboxes` counts memories; the glue's words when a browser makes no more memories; the contract (RENDER-32, RENDER-33, PLAT-4, WEB-7) and gap #64 | the four above |
+| `web-share` | **Built, 2026-11-28.** `KernelHost::Share`; the builder holds one per plan; the web's host gives a share of the plan's instance for each package, its seal and birth cap per share, one asset table per instance, the instance's record behind a lock; `Renderer::sandboxes` counts memories; the glue's words when a browser makes no more memories; the contract (RENDER-32, RENDER-33, PLAT-4, WEB-7) and gap #64. Departures: the runtime's `Sandbox::new` stays a sandbox of its own (offline kernels and tests), and a plan's builder calls `Sandbox::in_plan` with its `Share`; the count is by the page's instances in `web_host.rs`'s stand-in, and by the glue's (`held()`) in Node, against the modules it compiled; the trap rule waits for live plans, as planned | the four above, each seen failing first: 11 sandboxes where 3 were wanted, and 3 instances where 2; with a table of assets per share (tried, then undone), both hashes differ; in Node every song held more instances than modules (`sounds` 139 of 4); in Chrome `sounds` was refused in words |
 | later, with plan swaps on the web | a trap stops every box of its instance; the bound on instances kept by old plans | its own note |
