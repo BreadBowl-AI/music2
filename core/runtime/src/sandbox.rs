@@ -323,8 +323,7 @@ impl Sandbox {
         debug_assert_eq!(channels.len(), n);
         // Each asset's handle: its place in the sandbox's table, shared by every state that reads
         // the same audio. A missing one has none, and reads silence.
-        let handles: Vec<u32> =
-            sb.assets(|table| spec.assets.iter().map(|a| a.as_ref().map_or(u32::MAX, |a| table.handle(a))).collect());
+        let handles: Vec<u32> = sb.assets(|table| spec.assets.iter().map(|a| a.as_ref().map_or(u32::MAX, |a| table.handle(a))).collect());
         // The block: the port buffers, then the settings, the channel list, the values, the
         // assets, the time map and the port table.
         let map = spec.offline.unwrap_or_default();
