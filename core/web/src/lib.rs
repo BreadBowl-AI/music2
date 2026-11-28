@@ -10,7 +10,8 @@
 //!   with the browser's own `WebAssembly`. `js/render-node.mjs` renders the 26 renders in Node.
 //! - `js/worker.mjs`, `ring.mjs`, `worklet.mjs` and `player.mjs`: the engine in a dedicated
 //!   Worker, streaming the song into a `SharedArrayBuffer` ring that an AudioWorklet copies to the
-//!   speakers (WEB-7); `js/bundle.mjs` fetches a web bundle and checks each file's hash.
+//!   speakers (WEB-7); `js/bundle.mjs` fetches a web bundle and checks it: its paths, sizes and
+//!   hashes, the page's `integrity`, kept in Cache Storage by hash (WEB-8, NET-7).
 
 mod song;
 

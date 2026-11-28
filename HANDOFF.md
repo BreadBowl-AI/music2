@@ -15,6 +15,17 @@ design for whatever you pick up. Older versions of this page, with each track's 
   8.7 to 9.5 min (their tests 7.7 to 8.4), the first job's start to ci-ok's end 17.9 min; main's run before:
   parts 14.5 to 19.5 min, 20.2 min. A fourth part might cut about 2 minutes more (not tried).
 
+- **A page fetches a web bundle, checked (track `web-net`, 2026-11-28).** `core/web/js/bundle.mjs`'s `fetchBundle`,
+  which the engine's Worker runs (`player.open(url, { integrity, maxBytes, cache })`), is `@music2/web`'s loader
+  (WEB-8, NET-7): https only (or http to this computer); the manifest held to the page's `integrity` and to the
+  format, IR and ABI the engine reads (`m2_reads`); every path plain and each name fetched encoded; 1 MiB for the
+  manifest, 256 MB for the bundle unless the page says; each file counted on its decoded bytes as they come and
+  hashed by `crypto.subtle`; each request a GET with no cookie, no referrer and no redirect. Checked files are kept
+  in Cache Storage by hash: a second open fetches only `m2web.json`, and nothing with `integrity`. The engine opens a
+  bundle's std only when it is std as music2 ships it (WEB-4, `core/web/src/song.rs`). Each refusal is in words; the
+  browser suite `web-net` (PR tier) checks each. Departures: the note's `web-net` row. Next: `web-player` (the API,
+  the package, `signal` and `progress` through the Worker, the `MessagePort` path).
+
 - **The web bundle (track `bundle`, 2026-11-28).** `m2 export <song> --web <folder>` writes what a web page needs
   to play a song (the IR, `controls.json`, the song's data files and samples as they are, std's and music2's own
   packs' kernels), with `m2web.json` listing every file's size and hash, the same bytes on any computer; it

@@ -827,7 +827,7 @@ if [ ! -x "$CHROME" ]; then
   (cd e2e && node_modules/.bin/browsers install chrome-headless-shell@133.0.6943.141 --path "$HOME/.cache/puppeteer") \
     >> "$OUT/e2e-npm.log" 2>&1
 fi
-# The web kind's runs (web-renders, web-play) load the web engine, built as step 10b builds it.
+# The web kind's runs (web-renders, web-net, web-play) load the web engine, built as step 10b builds it.
 quiet web-engine.log cargo build --locked --release --target wasm32-unknown-unknown -p m2-web
 quiet e2e.log suites all --jobs "$JOBS" --out "$OUT/e2e"
 st=$?

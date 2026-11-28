@@ -4,8 +4,10 @@
 // API `@music2/web` gives a page is track `web-player`'s (web-player.md); this is what it builds on.
 //
 //   const p = await player({ engine })        the engine module's URL; the Worker loads it
-//   const song = await p.open(url)            a web bundle, fetched and checked in the Worker: the
-//                                             manifest's `song` ({ name, sample_rate, seconds })
+//   const song = await p.open(url, options)   a web bundle, fetched and checked in the Worker
+//                                             (bundle.mjs, WEB-8; options: integrity, maxBytes,
+//                                             cache): the manifest's `song` ({ name, sample_rate,
+//                                             seconds })
 //   const wav = await p.render({ from, seconds })  a WAV's bytes, as `m2 render` writes it
 //   const [left, right] = await p.stream({ from, frames, block })  the stream's frames (tests)
 //   await p.play({ context, from, frames })   plays through `context` (an AudioContext at the
@@ -60,9 +62,10 @@ export async function player({ engine }) {
   let playing = null;
 
   return {
-    async open(url) {
+    async open(url, { integrity, maxBytes, cache } = {}) {
       if (playing) await this.stop();
-      song = (await ask({ op: "open", bundle: new URL(url, globalThis.location?.href).href })).song;
+      song = null;
+      song = (await ask({ op: "open", bundle: new URL(url, globalThis.location?.href).href, integrity, maxBytes, cache })).song;
       return song;
     },
     async render({ from = 0, seconds } = {}) {

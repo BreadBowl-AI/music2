@@ -4,8 +4,9 @@
 // messages, each with an `id` its answer carries back ({ id, ... }, or { id, error } in words):
 //
 //   { op: "load", engine }               the engine module, fetched from its URL
-//   { op: "open", bundle }               a web bundle, fetched and checked (bundle.mjs), given to the
-//                                        engine and opened: answers { song } (the manifest's)
+//   { op: "open", bundle, integrity, maxBytes, cache }
+//                                        a web bundle, fetched and checked (bundle.mjs, WEB-8), given
+//                                        to the engine and opened: answers { song } (the manifest's)
 //   { op: "render", from, seconds }      a WAV, as song.render: answers { wav } (transferred)
 //   { op: "stream", from, frames, block } the stream of `frames` frames from `from`, pulled `block`
 //                                        frames at a time, as the worklet pulls them: answers
@@ -33,9 +34,9 @@ const ops = {
     engine = await load(await answer.arrayBuffer());
     return {};
   },
-  async open({ bundle }) {
+  async open({ bundle, integrity, maxBytes, cache }) {
     song = null;
-    const { manifest, files } = await fetchBundle(bundle);
+    const { manifest, files } = await fetchBundle(bundle, { reads: engine.reads(), integrity, maxBytes, cache });
     engine.forget();
     for (const [path, bytes] of files) engine.give(`${ROOT}/${path}`, bytes);
     song = engine.open(ROOT);
