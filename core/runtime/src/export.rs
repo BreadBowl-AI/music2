@@ -10,6 +10,8 @@
 //! [`Export`] is the render the web makes (the web engine note, track `runtime-web`): exact, on the
 //! caller's thread alone, with no pool, reading every file from where its [`PackageSet`] reads them
 //! ([`PackageSet::with_files`]). It reads no clock: the engine's time is the frames it renders.
+//! [`Export::next`] streams the same frames, a block at a time, as the web plays them (track
+//! `web-chrome`).
 
 use std::io::{Seek, Write};
 
@@ -289,6 +291,14 @@ impl Export {
         let mut runner = Runner::one();
         renderer.seek_on(span.0, &mut runner)?;
         Ok(Export { renderer, runner, sample_rate, span, length })
+    }
+
+    /// Render its next frames into `frames`, any number at a time: the stream a player plays (the
+    /// web's, WEB-7). Pulled in blocks of any sizes, the frames are those [`Export::write`] writes,
+    /// the same `f32` bits (RENDER-33), up to where its file would end; past it, the song goes on
+    /// (its tail, then silence), with no fade.
+    pub fn next(&mut self, frames: &mut [[f32; 2]]) -> Result<()> {
+        self.renderer.process_on(frames, &mut self.runner)
     }
 
     /// Render it as a 24-bit stereo WAV into `to`. `progress` is told how far along it is (0..1)

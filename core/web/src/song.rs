@@ -92,6 +92,13 @@ impl Song {
         Export::new(&self.flat, &self.data, &self.packages.viewing(&self.view), self.sample_rate, from, length)?.write(&mut wav, |_| {})?;
         Ok(wav.into_inner())
     }
+
+    /// Play it from `from` seconds (replaying up to there first): the stream whose
+    /// [`Export::next`] gives its frames, block after block, with the offline render's bits
+    /// (RENDER-33, WEB-7). Past where its file would end it goes on, into silence.
+    pub fn play(&self, from: f64) -> Result<Export> {
+        Export::new(&self.flat, &self.data, &self.packages.viewing(&self.view), self.sample_rate, from, Length::Song)
+    }
 }
 
 /// `what`, then each of `problems` as `m2 check` says it.

@@ -511,8 +511,11 @@ case $STEP in
       tier="$tier --late-sleeps"
       late_sleeps "$(sleeps_runs) (e2e/run.mjs's sleeps tags)"
     fi
+    # The web kind's runs (web-renders, web-play) load the web engine: built only for a part that has one.
     if plugins && check "web build" web.log web &&
        check build build.log build &&
+       { ! node e2e/run.mjs all $tier --shard "$PART" --list | grep -q -- '-web$' ||
+         check "web engine" web-engine.log cargo build --locked --release --target wasm32-unknown-unknown -p m2-web; } &&
        check "e2e npm" e2e-npm.log sh -c 'cd e2e && npm ci --no-audit --no-fund' &&
        { [ -x "$CHROME" ] || check chrome chrome.log sh -c "cd e2e && node_modules/.bin/browsers install chrome-headless-shell@$CHROME_VERSION --path \"\$HOME/.cache/puppeteer\""; }; then
       # $tier: no option, or any of "--tier pr", "--no-clap", "--late-sleeps": split into words on purpose.
