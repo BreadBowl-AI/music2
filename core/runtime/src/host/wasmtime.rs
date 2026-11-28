@@ -74,6 +74,9 @@ static ENGINES: [OnceLock<Engine>; 2] = [OnceLock::new(), OnceLock::new()];
 impl KernelHost for Wasmtime {
     type Module = wasmtime::Module;
     type Sandbox = Sandbox;
+    /// Nothing: every sandbox is a store of its own, a box's alone (RENDER-32), so the app's boxes
+    /// play on several threads at once and a fault stops its box alone.
+    type Share = ();
 
     fn compile(bytes: &[u8], checked: bool) -> Result<wasmtime::Module> {
         Ok(wasmtime::Module::new(&engine(checked), bytes)?)
@@ -86,7 +89,7 @@ impl KernelHost for Wasmtime {
 
     /// A store and an instance of `module` in it, on its module's engine, with its limits, its
     /// imports (each `m2.asset_read`: the module passed ABI-3's checks) and its memory.
-    fn instantiate(module: &wasmtime::Module, limit: Duration) -> Result<Sandbox> {
+    fn instantiate(module: &wasmtime::Module, limit: Duration, _share: Option<&mut ()>) -> Result<Sandbox> {
         let host = Host { sealed: false, refused: false, memory: None, assets: Assets::default(), deadline: 0 };
         let mut store = Store::new(module.engine(), host);
         store.limiter(|l| l);
@@ -314,8 +317,8 @@ impl crate::host::Sandbox for Sandbox {
         self.ticks = limit::ticks(limit);
     }
 
-    fn assets(&mut self) -> &mut Assets {
-        &mut self.store.data_mut().assets
+    fn assets<R>(&mut self, f: impl FnOnce(&mut Assets) -> R) -> R {
+        f(&mut self.store.data_mut().assets)
     }
 
     fn seal(&mut self) -> Result<()> {
@@ -337,6 +340,11 @@ impl crate::host::Sandbox for Sandbox {
 
     fn size(&self) -> usize {
         self.memory.data_size(&self.store)
+    }
+
+    /// Where its memory is: a memory never moves (RENDER-32), and no two live at one address.
+    fn memory_id(&self) -> usize {
+        self.base.as_ptr() as usize
     }
 
     #[inline]

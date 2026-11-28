@@ -74,9 +74,10 @@ design for whatever you pick up. Older versions of this page, with each track's 
   `bundle.mjs` fetches a bundle and checks each hash. Browser suites of a new kind, `web` (no headless server):
   `web-renders` (PR tier) and `web-play` (nightly: `starter` 30 s in a real-time AudioContext, underruns counted).
   `core/session/tests/stream_bytes.rs` checks the stream's bits natively for all 26. **Found:** a Chrome 133 tab holds
-  about 125 WebAssembly memories, one per sandbox of kernels, so `examples/sounds` (139) can't play in Chrome:
-  24 of the 26 renders there, its two refused in words (gap 64; the fix is fewer sandboxes on the web, a RENDER-32
-  change for its own note). Still left: the `MessagePort` path for a page that isn't isolated; `Project::data`
+  about 125 WebAssembly memories, one per sandbox of kernels, so `examples/sounds` (139) couldn't play in Chrome.
+  **Fixed by track `web-share`** ([web-sandboxes.md](docs/designs/live/web-sandboxes.md), RENDER-32): on the web
+  a plan's boxes of one package share one sandbox (`KernelHost::Share`; the app keeps one a box), so `sounds` holds
+  4 there, `starter` 3, and all 26 renders and 13 streams give their bits in a Chrome Worker. Still left: the `MessagePort` path for a page that isn't isolated; `Project::data`
   reads a pack's own files from the disk (no song of the 26 needs it). Next: Part 3, `web-net` and `web-player`.
 - **`feed/1` (track `feed-protocol`, 2026-11-28).** The feed routes' bodies, answers and refusal words, written up
   as a protocol a web page's player will speak too: [The feed protocol](docs/guide/feed-protocol.md), FEED-8. Its
