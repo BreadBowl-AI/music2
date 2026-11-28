@@ -44,10 +44,10 @@
 #                               every night
 #   ci/pr.sh clippy             clippy on every target, every warning an error, the runtime built
 #                               without its CLAP host (HOST-1: the web's build), and the wasm32 step
-#   ci/pr.sh wasm32             the crates the web engine runs (m2-ir, m2-os, m2-pool, m2-song),
-#                               built and linted for wasm32-unknown-unknown (PLAT-1): the web engine
-#                               note's tracks add theirs. Their libraries only: their tests run on
-#                               this machine
+#   ci/pr.sh wasm32             the crates the web engine runs (m2-ir, m2-os, m2-pool, m2-song, and
+#                               m2-runtime with neither wasmtime nor its CLAP host), built and linted
+#                               for wasm32-unknown-unknown (PLAT-1): the web engine note's tracks add
+#                               theirs. Their libraries only: their tests run on this machine
 #   ci/pr.sh rust [<i>/<n>] [--archive <file>]
 #                               the Rust tests of the PR tier, part i of n (cargo-nextest's hash
 #                               partitions, so a new test lands in one part and the parts stay even);
@@ -254,7 +254,7 @@ FILTER_OWN="binary(=main_thread) | binary(=app_main_thread) | binary(=frame_rate
 own_main_build() {
   rm -rf "$TARGET/own-main" && mkdir -p "$TARGET/own-main" || return 1
   { cargo test --locked --workspace --no-run --message-format json-render-diagnostics --test main_thread --test app_main_thread --test frame_rate &&
-    cargo test --locked -p m2-runtime --no-default-features --no-run --message-format json-render-diagnostics --test no_plugins
+    cargo test --locked -p m2-runtime --no-default-features --features wasmtime --no-run --message-format json-render-diagnostics --test no_plugins
   } > "$OUT/own-main.json" || return 1
   node ci/own-main.mjs "$OUT/own-main.json" "$ROOT" "$TARGET/own-main" $OWN_MAIN no_plugins
 }
@@ -362,10 +362,15 @@ models() {
 }
 # wasm32: the crates the web engine runs, for wasm32-unknown-unknown (rust-toolchain.toml installs
 # the target): built, then linted, every warning an error. Libraries only: a test can't run there.
+# The runtime is built as the web will build it: no kernel host yet (RENDER-32) and no CLAP host
+# (HOST-1), so with none of its features.
 wasm32() {
   set -- -p m2-ir -p m2-os -p m2-pool -p m2-song
+  runtime="-p m2-runtime --no-default-features"
   cargo build --locked --target wasm32-unknown-unknown "$@" &&
-    cargo clippy --locked --target wasm32-unknown-unknown "$@" -- -D warnings
+    cargo clippy --locked --target wasm32-unknown-unknown "$@" -- -D warnings &&
+    cargo build --locked --target wasm32-unknown-unknown $runtime &&
+    cargo clippy --locked --target wasm32-unknown-unknown $runtime -- -D warnings
 }
 
 # toolchain: the one rust-toolchain.toml names, installed if missing (rustup 1.28 and later take
@@ -410,7 +415,7 @@ case $STEP in
     check "web build" web.log web &&
       check clippy clippy.log cargo clippy --locked --workspace --all-targets -- -D warnings
     # HOST-1: the runtime without its CLAP host, as the web builds it (its unit tests need the host).
-    check "no plugins lint" no-plugins-lint.log cargo clippy --locked -p m2-runtime --no-default-features --lib --test no_plugins -- -D warnings
+    check "no plugins lint" no-plugins-lint.log cargo clippy --locked -p m2-runtime --no-default-features --features wasmtime --lib --test no_plugins -- -D warnings
     check "wasm32 crates" wasm32.log wasm32 ;;
 
   wasm32)
@@ -465,7 +470,7 @@ case $STEP in
         else
           check "own-main tests" main-thread.log env HOME="$OUT/home" cargo test --locked --workspace --test main_thread --test app_main_thread --test frame_rate
           # HOST-1: the runtime built without its CLAP host tells a plugin song in words.
-          check "no plugins" no-plugins.log env HOME="$OUT/home" cargo test --locked -p m2-runtime --no-default-features --test no_plugins
+          check "no plugins" no-plugins.log env HOME="$OUT/home" cargo test --locked -p m2-runtime --no-default-features --features wasmtime --test no_plugins
         fi
         # Every line of ci/nightly-tests.txt names a test that is there, so a renamed test can't
         # slip back into the PR tier unseen (Linux: some names are Linux's own modules).

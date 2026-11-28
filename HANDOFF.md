@@ -42,7 +42,10 @@ design for whatever you pick up. Older versions of this page, with each track's 
   the web, `wasm32-unknown-unknown`, is a third platform (PLAT-1, PLAT-2, PLAT-3, RENDER-2a). `m2-os` has a `web/`
   folder: no files (`Unsupported`, in words), no folders, one thread and one core, and the float mode measured, not
   set. `m2-ir`, `m2-os`, `m2-pool` and `m2-song` build and lint for it (`ci/pr.sh wasm32`, in the clippy job).
-  Nothing runs there yet: next is `kernel-host`, then `plugins-off` and `runtime-web`.
+  Nothing runs there yet. Then track `kernel-host`: the runtime reaches its kernels through one trait,
+  `KernelHost` (`core/runtime/src/host.rs`), with wasmtime behind the default feature `wasmtime`, and ABI-3's checks
+  read from a module's bytes (`abi.rs`); without it (and without `plugins`) it builds and lints for `wasm32` too (`ci/pr.sh wasm32`), and refuses every kernel in words.
+  Next: `runtime-web`.
 - **`feed/1` (track `feed-protocol`, 2026-11-28).** The feed routes' bodies, answers and refusal words, written up
   as a protocol a web page's player will speak too: [The feed protocol](docs/guide/feed-protocol.md), FEED-8. Its
   fixture, `crates/server/tests/fixtures/feed-protocol.json`, runs against the app's routes
@@ -414,6 +417,9 @@ Seen, not fixed. Linux timings are information only (PLAT-1): the gates are judg
 | `camera-fix` | the beat grid's step after "a kit made with ⌘T" stopped at `No element found for selector: [data-module-tab="kick-2"]`: the `until(… drum_kits === 1 …)` before `show("kick-2")` carries on silently when it times out | once in 6 runs (review R of track `canvas-clips`, 2026-11-14), on a build that only moved a lane's canvas 3 px down; its rerun reached the end; cause not found |
 | `from_the_library_is_capped_and_made_once_a_catalog` (`m2-server`, `registry_tests.rs`) | "made once for the catalog, never a keystroke": `offers_made` 1 against 0, both tries | once, in track `canvas-clips`' check at load 11 (2026-11-14; no Rust changed there); alone 3 of 3 pass. Likely the count is read before the catalog's offers are made, the same kind of race as LIB-5. Not looked into yet |
 | `notes-fix` | "⌘Z waits at most 2 s…": the delete it starts never reached the held request, then "no console errors" (409s) | once in 27 runs, in track `live-zoom` (2026-11-14), and 8 of 8 on main's page after; the check is about undo, not the camera. Not looked into |
+| `tune-fix` | "its words": Tune's picture still said Robot's glide ("moves it onto the note at once") just after ⌘Z put Natural's back | twice in `ci/check.sh --pr` here (2026-11-28, load over 30); passed on its retry. Fixed 2026-11-28: the check read the words once, as soon as the file was back and the svg (drawn before, at Robot's) was there; the server draws the picture again at the values put back a moment later (CARD-68). It waits for the words now. With the server on one CPU beside a busy loop, the old check failed 6 of 6, the new one passed 6 of 6 |
+| `measure-fix` | "an agent reads the measured curve: undefined numbers", then a `TypeError` that ended the suite | twice in `ci/check.sh --pr` here (2026-11-28) and once on a Mac nightly (run 46121367800); passed on its retry. Fixed 2026-11-28: the suite read the server's state as soon as the cutoff's release was on disk. The server writes the file before it publishes the revision, and its engine already has the new code, so the agent's ask by the revision before was refused ("the song's code changed since revision 2", CARD-67). It waits for the server to publish now (`caughtUp`). With the server on one CPU beside a busy loop, the old suite failed 4 of 6 (each refused that way), the new one passed 8 of 8 |
+| `every_std_item_with_a_preview_renders_one` (`m2-editor`) | ran past nextest's 3 minutes (TIMEOUT), then passed on its retry in 71 to 73 s | 3 of about 50 `ci/check.sh --pr` runs here (2026-11-28), and SLOW (past 60 s) in nearly all of them. Not a race: 71 previews rendered one after another, 68 to 75 s of one core alone on 4 cores, each on a thread at nice 10 (a preview yields to playback), so beside 32 busy tests it got a part of a core. About 0.6 s of each preview is compiling every pack again (gaps.md, Sounds). Fixed 2026-11-28: it renders one preview a CPU at a time (8 at most), each in a folder of its own, judged in the same order with the same bounds: 12.8 s on 4 cores. With 4 threads among the other tests it still took 79 s at load 40 (its threads at nice 10 against theirs at 0), so nextest runs it alone (`threads-required = "num-cpus"`) |
 
 **GitHub's Mac (macos-15), the first nightly (run 40296575023, `07cd88b`):** its sleeps last about four times what
 they ask, as its logs show: the meters' 33 ms tick came 8 or 9 times a second, and the capture's 10.7 ms clock
@@ -470,7 +476,7 @@ whether it is one of these or a real failure, and fixes the real ones (most were
    - wires that show their level (a note of its own: it needs a tap on a wire);
 4. **The owner's own items**, open:
    - **The registry, live**: the Cloudflare R2 bucket and its address (D10), then the repo
-     `BreadBowlAI/music2-registry` from `registry/` (`registry/README.md`, "Setting it up"). Then a release with
+     `BreadBowl-AI/music2-registry` from `registry/` (`registry/README.md`, "Setting it up"). Then a release with
      `DEFAULT_REGISTRY` set, `@m2/grand-piano` listed, then the `@m2/` packs.
    - **An Apple Developer ID** (gap #43): the repo's Apple secrets turn on signing and notarizing; the hardened
      runtime's entitlements have never been tried on a Mac.
