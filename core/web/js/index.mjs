@@ -51,6 +51,8 @@ function song(p, given) {
   /** The song ended, and no seek since: the next play() is from beat 0 (WEB-11). */
   let ended = false;
   let lastSet = null;
+  /** The stream's start, while it starts: a second play() waits for it. */
+  let starting = null;
   p.on(({ event, state, fault }) => {
     if (event === "state") {
       if (state.why === "ended") ended = true;
@@ -86,11 +88,18 @@ function song(p, given) {
       const resumed = running ? null : context.resume();
       const fromStart = ended;
       ended = false;
-      if (p.streaming) {
+      if (p.streaming || starting) {
+        // The stream runs, or is starting: its next block line plays.
+        await starting;
         if (fromStart) cmd("seek", { beat: 0 });
         cmd("play");
       } else {
-        await p.start({ context, play: true, seek: fromStart ? 0 : undefined });
+        starting = p.start({ context, play: true, seek: fromStart ? 0 : undefined });
+        try {
+          await starting;
+        } finally {
+          starting = null;
+        }
       }
       await resumed;
     },
@@ -141,6 +150,7 @@ function song(p, given) {
     async close() {
       if (closed) return;
       closed = true;
+      await starting?.catch(() => {});
       if (p.streaming) await p.stop();
       p.close();
       if (made) await context.close();
