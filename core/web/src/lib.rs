@@ -2,12 +2,15 @@
 //! music2's engine built for `wasm32-unknown-unknown` is this crate's module, `m2_web.wasm`: a page
 //! gives it a web bundle's files as bytes, and it renders the song with the same bits as the app.
 //!
-//! - [`Song`]: a song from a bundle's bytes, checked and read as the app reads it, and rendered
-//!   (plain Rust, on any platform).
+//! - [`Song`]: a song from a bundle's bytes, checked and read as the app reads it, and rendered,
+//!   or played as a stream with the render's bits (plain Rust, on any platform).
 //! - `page` (built for the web alone): the module's exports, and its imports from the page's
 //!   JavaScript, which are the runtime's web kernel host (`m2_runtime::host::web`).
 //! - `js/engine.mjs`: the page's side, hand-written: it loads the module, and runs each kernel
 //!   with the browser's own `WebAssembly`. `js/render-node.mjs` renders the 26 renders in Node.
+//! - `js/worker.mjs`, `ring.mjs`, `worklet.mjs` and `player.mjs`: the engine in a dedicated
+//!   Worker, streaming the song into a `SharedArrayBuffer` ring that an AudioWorklet copies to the
+//!   speakers (WEB-7); `js/bundle.mjs` fetches a web bundle and checks each file's hash.
 
 mod song;
 

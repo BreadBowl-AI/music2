@@ -22,7 +22,7 @@ design for whatever you pick up. Older versions of this page, with each track's 
   licences with each credit (WEB-1 to WEB-6). std's hashes are recorded now, in `packs/versions.toml` (PACK-17a).
   Code: `crates/editor/src/web.rs`; tests `apps/m2/tests/export.rs`. Guide: [songs.md](docs/guide/songs.md#export-for-a-web-page).
   Departures from [the note](docs/designs/live/web-player.md): its build table's `bundle` row. Next on the web:
-  `web-net`, now that Part 2's `web-node` is in.
+  `web-net`, now that Part 2 is done (`web-chrome`).
 
 - **The CLAP host is a feature (track `plugins-off`, 2026-11-28).** The web engine's first runtime track
   ([the note](docs/designs/live/web-engine.md)): `m2-runtime`'s default feature `plugins` turns on `m2-plugins`'
@@ -56,9 +56,17 @@ design for whatever you pick up. Older versions of this page, with each track's 
   `js/engine.mjs` runs each kernel in the JavaScript engine's own `WebAssembly`. `core/web/renders.sh` exports the
   13 songs' bundles and renders the 26 renders in Node 24: all match `e2e/renders.sha256` (`ci/pr.sh renders`'s
   "web renders" row). `core/runtime/tests/web_host.rs` drives the host natively (`ci/pr.sh rust`, part 1). The
-  kernel kit's allocator was the engine's on wasm32: the kit's feature `host` leaves it out. Next: `web-chrome`
-  (the engine in a Chrome Worker, the ring, the worklet). Still left: `Project::data` reads a pack's own files from
-  the disk (no song of the 26 needs it).
+  kernel kit's allocator was the engine's on wasm32: the kit's feature `host` leaves it out. Then track `web-chrome`, the last of
+  Part 2 (WEB-7): the engine in a dedicated Chrome Worker (`core/web/js/worker.mjs`) streams the song (`Export::next`,
+  the module's `m2_play` and `m2_next`, planar `f32`) into a SharedArrayBuffer ring (`ring.mjs`, counts by `Atomics`),
+  and the AudioWorklet (`worklet.mjs`) only copies blocks out with `set`; `player.mjs` is the page's side,
+  `bundle.mjs` fetches a bundle and checks each hash. Browser suites of a new kind, `web` (no headless server):
+  `web-renders` (PR tier) and `web-play` (nightly: `starter` 30 s in a real-time AudioContext, underruns counted).
+  `core/session/tests/stream_bytes.rs` checks the stream's bits natively for all 26. **Found:** a Chrome 133 tab holds
+  about 125 WebAssembly memories, one per sandbox of kernels, so `examples/sounds` (139) can't play in Chrome:
+  24 of the 26 renders there, its two refused in words (gap 64; the fix is fewer sandboxes on the web, a RENDER-32
+  change for its own note). Still left: the `MessagePort` path for a page that isn't isolated; `Project::data`
+  reads a pack's own files from the disk (no song of the 26 needs it). Next: Part 3, `web-net` and `web-player`.
 - **`feed/1` (track `feed-protocol`, 2026-11-28).** The feed routes' bodies, answers and refusal words, written up
   as a protocol a web page's player will speak too: [The feed protocol](docs/guide/feed-protocol.md), FEED-8. Its
   fixture, `crates/server/tests/fixtures/feed-protocol.json`, runs against the app's routes
