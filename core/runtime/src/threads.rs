@@ -32,6 +32,25 @@ pub fn setup(background: bool) -> m2_pool::Setup {
     m2_pool::Setup { start: Some(Arc::new(start)), ..m2_pool::Setup::plain() }
 }
 
+/// Threads the runtime started in this process ([`spawn`]): never more than its live caches'
+/// stretch threads and the kernels' ticker. An offline render starts none, and on the web, where a
+/// thread can't start, none is ever asked for (the web engine note).
+static SPAWNED: AtomicUsize = AtomicUsize::new(0);
+
+/// Start a thread of the runtime's own, named `name`: the one place it starts one, so they are
+/// counted ([`spawned`]). A pool's workers are the pool's ([`m2_pool::Pool::new`]).
+pub(crate) fn spawn<T: Send + 'static>(name: &str, f: impl FnOnce() -> T + Send + 'static) -> std::io::Result<std::thread::JoinHandle<T>> {
+    SPAWNED.fetch_add(1, Ordering::SeqCst);
+    std::thread::Builder::new().name(name.into()).spawn(f)
+}
+
+/// How many threads the runtime has started in this process ([`spawn`]): tests check that a
+/// render starts none.
+#[doc(hidden)]
+pub fn spawned() -> usize {
+    SPAWNED.load(Ordering::SeqCst)
+}
+
 /// Whether any worker was refused the background priority (the gates say so).
 pub fn background_refused() -> bool {
     REFUSED.load(Ordering::Relaxed)

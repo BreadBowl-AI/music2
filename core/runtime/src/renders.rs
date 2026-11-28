@@ -95,7 +95,7 @@ impl Stretcher {
     fn queue(&mut self, job: Job, first: bool) {
         if self.thread.is_none() {
             let shared = self.shared.clone();
-            match std::thread::Builder::new().name("m2-stretch".into()).spawn(move || work(&shared)) {
+            match crate::threads::spawn("m2-stretch", move || work(&shared)) {
                 Ok(t) => self.thread = Some(t),
                 Err(e) => {
                     eprintln!("music2: no stretch thread ({e}): warped clips play silence");

@@ -35,35 +35,8 @@ use m2_song::DataSet;
 
 use crate::faults::Namer;
 pub use crate::faults::{Faulted, Parts, Song};
-
-/// The longest render. A WAV file's sizes are 32-bit, so it can't hold much over 4 hours of
-/// 24-bit stereo at 48 kHz; and a song this long is most likely a clip put far past the rest.
-pub const MAX_SECONDS: f64 = 3.0 * 3600.0;
-/// After the last clip the song plays on (reverb, releases) until it has been silent
-/// for this long, which the file keeps…
-pub const TAIL_SILENCE: f64 = 0.5;
-/// …or for this long at most.
-pub const TAIL_MAX: f64 = 10.0;
-/// How long a render stopped by [`TAIL_MAX`], its sound still playing, fades out at its end, so
-/// the file ends at 0 rather than on a click (RENDER-1).
-pub const FADE: f64 = 0.05;
-/// Silent: quieter than -90 dBFS, about the quietest step a 16-bit file can hold.
-pub(crate) const SILENT: f32 = 3.2e-5;
-/// Frames rendered between progress reports.
-const CHUNK: usize = 4096;
-/// Of the progress bar, the share the song takes before its tail.
-const SONG_SHARE: f64 = 0.9;
-
-/// How much to render.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Length {
-    /// To the end of the last clip, then on while it still sounds: until it has been
-    /// silent for [`TAIL_SILENCE`], or [`TAIL_MAX`] past the end at most, its last [`FADE`] then
-    /// faded out.
-    Song,
-    /// Exactly this many seconds.
-    Seconds(f64),
-}
+use m2_runtime::export::{CHUNK, Out, bounds};
+pub use m2_runtime::export::{FADE, Length, MAX_SECONDS, SILENT, TAIL_MAX, TAIL_SILENCE};
 
 /// How many threads a render uses (8a). The same bits on any number (RENDER-2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,40 +154,6 @@ impl Rendered {
 /// Whether `flat` renders the same bits every time: it plays no hosted plugin (RENDER-2).
 pub(crate) fn pure(flat: &Flat) -> bool {
     !flat.order.iter().any(|&i| matches!(flat.nodes[i].op, FOp::Plugin { .. }))
-}
-
-/// Where a render from `from` seconds starts and where the song's last clip ends, in frames;
-/// refused when it can't be rendered.
-fn bounds(data: &DataSet, sample_rate: u32, from: f64, length: Length) -> Result<(u64, u64)> {
-    if !(from >= 0.0 && from.is_finite()) {
-        bail!("can't start rendering at {from} seconds");
-    }
-    if let Length::Seconds(s) = length
-        && !(s > 0.0 && s.is_finite())
-    {
-        bail!("can't render {s} seconds");
-    }
-    let tempo = data.tempo();
-    let last = data.end();
-    let end = (tempo.seconds_at(last) * sample_rate as f64).round() as u64;
-    let first = (from * sample_rate as f64).round() as u64;
-    match length {
-        Length::Seconds(s) if s > MAX_SECONDS => bail!("can't render {s} seconds: {} is the most music2 renders", hours(MAX_SECONDS)),
-        Length::Song if end.saturating_sub(first) as f64 / sample_rate as f64 + TAIL_MAX > MAX_SECONDS => {
-            // The bar the last clip ends in: one ending on a bar line ends the bar before it.
-            let bar = match data.arrangement.bar_at(last) {
-                (b, at) if at == 0.0 && b > 0 => b,
-                (b, _) => b + 1,
-            };
-            bail!(
-                "its last clip ends in bar {bar}, {} in, past the {} music2 can export. Is a clip far past the rest?",
-                hours(end as f64 / sample_rate as f64),
-                hours(MAX_SECONDS)
-            );
-        }
-        _ => {}
-    }
-    Ok((first, end))
 }
 
 /// `packages` seeing what `song` was built with (PACK-9), so a render of a revision runs that
@@ -466,67 +405,27 @@ impl Render {
 
     /// Write the WAV to `part`. Returns the part's lock, held until it is named.
     fn write_to(&mut self, part: &Path, progress: &mut dyn FnMut(f64)) -> Result<(File, Rendered)> {
-        let spec = match self.float {
-            true => hound::WavSpec {
-                channels: 2,
-                sample_rate: self.sample_rate,
-                bits_per_sample: 32,
-                sample_format: hound::SampleFormat::Float,
-            },
-            false => {
-                hound::WavSpec { channels: 2, sample_rate: self.sample_rate, bits_per_sample: 24, sample_format: hound::SampleFormat::Int }
-            }
-        };
         let file = File::create(part)?;
         // A second handle on the same open file keeps the lock after the writer closes its own.
         // A disk that can't lock just goes unswept.
         let lock = file.try_clone()?;
         let _ = m2_os::fs::try_lock(&lock);
-        let mut out = Out::new(hound::WavWriter::new(BufWriter::new(file), spec)?, self.float, self.sample_rate, self.measure);
-        let mut chunk = vec![[0.0f32; 2]; CHUNK];
-        let start = self.first;
-        match self.length {
-            Length::Seconds(s) => {
-                let total = (s * self.sample_rate as f64).round() as u64;
-                self.stream(&mut out, &mut chunk, total, &mut |done| progress(done as f64 / total as f64))?;
-            }
-            Length::Song => {
-                let song = self.end.saturating_sub(start);
-                self.stream(&mut out, &mut chunk, song, &mut |done| progress(SONG_SHARE * done as f64 / song as f64))?;
-                // The tail is held back until it's clear where it ends.
-                let room = (TAIL_MAX * self.sample_rate as f64).round() as usize;
-                let quiet = (TAIL_SILENCE * self.sample_rate as f64).round() as usize;
-                let mut tail: Vec<[f32; 2]> = Vec::with_capacity(room.min(CHUNK * 16));
-                // Up to and including the tail's last sample that isn't silent.
-                let mut sounding = 0;
-                while tail.len() < (sounding + quiet).min(room) {
-                    let n = CHUNK.min(room - tail.len());
-                    self.process(&mut chunk[..n])?;
-                    if let Some(last) = chunk[..n].iter().rposition(|f| f[0].abs() > SILENT || f[1].abs() > SILENT) {
-                        sounding = tail.len() + last + 1;
-                    }
-                    tail.extend_from_slice(&chunk[..n]);
-                    progress(SONG_SHARE + (1.0 - SONG_SHARE) * tail.len() as f64 / room as f64);
-                }
-                let end = (sounding + quiet).min(room);
-                // Stopped by the limit before half a second of silence: the sound still plays, so it
-                // fades out rather than end on whatever sample it has, a click.
-                if sounding + quiet > room {
-                    fade_out(&mut tail[..end], (FADE * self.sample_rate as f64).round() as usize);
-                }
-                out.push(&tail[..end])?;
-            }
-        }
+        let mut meter = self.measure.then(|| crate::listen::Meter::new(self.sample_rate, crate::listen::Wants::default()));
+        let mut listen = meter.as_mut().map(|m| move |l: &[f32], r: &[f32]| m.push(l, r));
+        let listen = listen.as_mut().map(|f| f as &mut dyn FnMut(&[f32], &[f32]));
+        let mut out = Out::new(BufWriter::new(file), self.sample_rate, self.float, listen)?;
+        let span = (self.first, self.end);
+        let (length, sample_rate) = (self.length, self.sample_rate);
+        m2_runtime::export::write(&mut out, length, span, sample_rate, &mut |f| self.process(f), progress)?;
         // No block follows soon: the workers sleep now.
         self.runner.rest();
-        let lufs = out.meter.as_ref().and_then(|m| m.measures().lufs);
-        let Out { wav, frames, peak, sounding, .. } = out;
-        wav.finalize()?;
+        let written = out.finish()?;
+        let lufs = meter.as_ref().and_then(|m| m.measures().lufs);
         progress(1.0);
         let rendered = Rendered {
-            frames,
+            frames: written.frames,
             sample_rate: self.sample_rate,
-            peak_db: 20.0 * (peak.max(1e-9) as f64).log10(),
+            peak_db: 20.0 * (written.peak.max(1e-9) as f64).log10(),
             lufs,
             non_finite: self.renderer.non_finite(),
             latency_changed: self.renderer.latency_moved().len(),
@@ -534,7 +433,7 @@ impl Render {
             reproducible: self.reproducible,
             threads: self.runner.threads(),
             hosts_plugins: self.renderer.hosts_plugins(),
-            sounding,
+            sounding: written.sounding,
         };
         Ok((lock, rendered))
     }
@@ -545,71 +444,6 @@ impl Render {
             bail!("the render was stopped");
         }
         self.renderer.process_on(frames, &mut self.runner).map_err(|e| self.namer.faulted(e))
-    }
-
-    /// Render `frames` frames straight into the file.
-    fn stream(&mut self, out: &mut Out, chunk: &mut [[f32; 2]], frames: u64, progress: &mut dyn FnMut(u64)) -> Result<()> {
-        let mut done = 0;
-        while done < frames {
-            let n = (frames - done).min(chunk.len() as u64) as usize;
-            self.process(&mut chunk[..n])?;
-            out.push(&chunk[..n])?;
-            done += n as u64;
-            progress(done);
-        }
-        Ok(())
-    }
-}
-
-struct Out {
-    wav: hound::WavWriter<BufWriter<File>>,
-    frames: u64,
-    peak: f32,
-    /// Frames up to and including the last one that isn't silent, as written.
-    sounding: u64,
-    /// 32-bit float as rendered; else 24-bit, clipped at 0 dBFS.
-    float: bool,
-    /// The file's loudness, measured as it is written when asked (TAP-7), and each side of the
-    /// frames it reads next.
-    meter: Option<crate::listen::Meter>,
-    sides: [Vec<f32>; 2],
-}
-
-impl Out {
-    fn new(wav: hound::WavWriter<BufWriter<File>>, float: bool, rate: u32, measure: bool) -> Out {
-        let meter = measure.then(|| crate::listen::Meter::new(rate, crate::listen::Wants::default()));
-        Out { wav, frames: 0, peak: 0.0, sounding: 0, float, meter, sides: [vec![], vec![]] }
-    }
-
-    fn push(&mut self, frames: &[[f32; 2]]) -> Result<()> {
-        let [l, r] = &mut self.sides;
-        l.clear();
-        r.clear();
-        for f in frames {
-            for &s in f {
-                self.peak = self.peak.max(s.abs());
-                match self.float {
-                    true => self.wav.write_sample(s)?,
-                    false => self.wav.write_sample((s.clamp(-1.0, 1.0) * 8_388_607.0).round() as i32)?,
-                }
-            }
-            // What the file holds: clipped at 0 dBFS unless it is float.
-            if self.meter.is_some() {
-                let held = |s: f32| if self.float { s } else { s.clamp(-1.0, 1.0) };
-                l.push(held(f[0]));
-                r.push(held(f[1]));
-            }
-        }
-        if let Some(m) = &mut self.meter {
-            m.push(l, r);
-        }
-        // As the file holds it: clipped at 0 dBFS unless it is float, which never makes a loud
-        // sample silent.
-        if let Some(last) = frames.iter().rposition(|f| f[0].abs() > SILENT || f[1].abs() > SILENT) {
-            self.sounding = self.frames + last as u64 + 1;
-        }
-        self.frames += frames.len() as u64;
-        Ok(())
     }
 }
 
@@ -634,19 +468,6 @@ pub fn rooted(ir: &m2_ir::Ir, track: &str, export: &str) -> Result<m2_ir::Ir> {
 /// How long `m2 bounce` renders a song by default, and a stem: to 2 s past where its last clip ends.
 pub fn bounce_seconds(data: &DataSet) -> f64 {
     data.tempo().seconds_at(data.end()) + 2.0
-}
-
-/// Fade the last `n` of `frames` out to silence (RENDER-1): each is turned down by
-/// `1 − 3t² + 2t³`, `t` going from 0 before them to 1 at the last, a curve flat at both ends, so
-/// the last frame is 0. Only `+`, `−` and `×`, which round alike on every OS (PLAT-4).
-fn fade_out(frames: &mut [[f32; 2]], n: usize) {
-    let start = frames.len() - n.min(frames.len());
-    let n = frames.len() - start;
-    for (i, f) in frames[start..].iter_mut().enumerate() {
-        let t = (i + 1) as f64 / n as f64;
-        let g = (1.0 - t * t * (3.0 - 2.0 * t)) as f32;
-        *f = [f[0] * g, f[1] * g];
-    }
 }
 
 /// Refuse to write a render that isn't exact into the project at `project`'s `assets/`
@@ -746,19 +567,9 @@ pub(crate) fn name_new(part: &Path, path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// `3 hours`, `4 h 10 min`, `25 min`.
-fn hours(seconds: f64) -> String {
-    let minutes = (seconds / 60.0).round() as u64;
-    match (minutes / 60, minutes % 60) {
-        (0, m) => format!("{m} min"),
-        (1, 0) => "1 hour".into(),
-        (h, 0) => format!("{h} hours"),
-        (h, m) => format!("{h} h {m} min"),
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use m2_runtime::export::hours;
     use m2_song::Project;
 
     use super::*;

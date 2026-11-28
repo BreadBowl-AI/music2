@@ -17,6 +17,7 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 
 use crate::audio::Asset;
+use crate::files::{Opened, Reads};
 
 /// What a file's first bytes say it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,10 +52,20 @@ fn id3v2_len(head: &[u8]) -> Option<u64> {
 
 /// [`kind`] of the open file `f`, from its first bytes: a FLAC behind an ID3v2 tag is a FLAC.
 pub fn kind_of_file(f: &std::fs::File) -> std::io::Result<Option<Kind>> {
+    kind_by(|buf, at, piece| m2_os::fs::read_full_at(f, buf, at, piece))
+}
+
+/// [`kind_of_file`] of a file on the disk or given as bytes ([`crate::files`]).
+pub(crate) fn kind_of_opened(f: &Opened) -> std::io::Result<Option<Kind>> {
+    kind_by(|buf, at, piece| f.read_full_at(buf, at, piece))
+}
+
+/// [`kind`] of what `read_full_at` reads (a file's bytes from an offset, in pieces of a size).
+fn kind_by(read_full_at: impl Fn(&mut [u8], u64, usize) -> std::io::Result<usize>) -> std::io::Result<Option<Kind>> {
     let mut head = [0u8; HEAD];
-    let n = m2_os::fs::read_full_at(f, &mut head, 0, HEAD)?;
+    let n = read_full_at(&mut head, 0, HEAD)?;
     let Some(tag) = id3v2_len(&head[..n]) else { return Ok(kind(&head[..n])) };
-    let n = m2_os::fs::read_full_at(f, &mut head[..4], tag, 4)?;
+    let n = read_full_at(&mut head[..4], tag, 4)?;
     Ok((n == 4 && &head[..4] == b"fLaC").then_some(Kind::Flac))
 }
 
@@ -185,14 +196,28 @@ pub fn finite(x: f32) -> f32 {
 /// a sample is decoded ([`TooLong`]).
 pub fn load(path: &Path) -> Result<Asset> {
     match kind_of(path).with_context(|| format!("opening {}", path.display()))? {
-        Some(Kind::Wav) => load_wav(path),
+        Some(Kind::Wav) => load_wav(hound::WavReader::open(path).with_context(|| format!("opening {}", path.display()))?, path),
         Some(Kind::Flac) => load_flac(path),
         None => bail!("{} isn't a WAV or FLAC file", path.display()),
     }
 }
 
-fn load_wav(path: &Path) -> Result<Asset> {
-    let mut r = hound::WavReader::open(path).with_context(|| format!("opening {}", path.display()))?;
+/// [`load`] of the file at `path` as `reads` reads it: from the disk, or from the bytes given
+/// ([`crate::files`]), decoded by the same code to the same bits.
+pub(crate) fn load_from(reads: &Reads, path: &Path) -> Result<Asset> {
+    let Some(bytes) = reads.bytes(path) else { return load(path) };
+    let bytes = bytes.with_context(|| format!("opening {}", path.display()))?;
+    match kind_of_opened(&Opened::Bytes(bytes.clone())).with_context(|| format!("opening {}", path.display()))? {
+        Some(Kind::Wav) => {
+            load_wav(hound::WavReader::new(Cursor::new(bytes)).with_context(|| format!("opening {}", path.display()))?, path)
+        }
+        Some(Kind::Flac) => flac_whole(Cursor::new(bytes), path),
+        None => bail!("{} isn't a WAV or FLAC file", path.display()),
+    }
+}
+
+/// The WAV `r` reads, the file at `path`, decoded whole (see [`load`]).
+fn load_wav<R: Read>(mut r: hound::WavReader<R>, path: &Path) -> Result<Asset> {
     let spec = r.spec();
     let ch = spec.channels.max(1) as usize;
     let frames = r.len() as u64 / ch as u64;
@@ -355,7 +380,12 @@ impl<R: Read> Flac<R> {
 
 fn load_flac(path: &Path) -> Result<Asset> {
     let file = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
-    let mut f = Flac::new(file).with_context(|| format!("reading {}", path.display()))?;
+    flac_whole(file, path)
+}
+
+/// The FLAC `r` reads, the file at `path`, decoded whole (see [`load`]).
+fn flac_whole<R: Read>(r: R, path: &Path) -> Result<Asset> {
+    let mut f = Flac::new(r).with_context(|| format!("reading {}", path.display()))?;
     budget(&f.header()).with_context(|| format!("reading {}", path.display()))?;
     let (keep, scale) = ((f.channels as usize).min(2), scale(f.bits));
     // Grown as it decodes, never reserved on the header's word alone.
