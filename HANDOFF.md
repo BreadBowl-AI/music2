@@ -83,6 +83,11 @@ design for whatever you pick up. Older versions of this page, with each track's 
   fixture, `crates/server/tests/fixtures/feed-protocol.json`, runs against the app's routes
   (`crates/server/src/feed_protocol_tests.rs`); track `web-feeds` runs it through the page's relay. A body that
   doesn't read is now `{"error"}` on the feed routes. Departures: [the web player note](docs/designs/live/web-player.md#the-build-in-small-tracks).
+- **The feed's logic in a core crate (track `feed-core`, 2026-11-28).** `core/feed` (`m2-feed`): each feed's notes,
+  the lock, `late`, the limits, what played, low, empty and jump, the state's JSON and the refusal words, with the time
+  and the transport from its caller (FEED-1), so a page can run it on its own thread. It builds and lints for `wasm32`
+  (`ci/pr.sh wasm32`). The server keeps the glue (`crates/server/src/graph/feeds.rs`): the control plane, the sends,
+  the routes, the `music2-feeds` thread, Keep. Next for feeds on the web: `web-feeds`.
 - **A clip's versions (track `versions`, 2026-11-21).** A notes clip can hold several versions of its notes: one
   plays, and its notes are the clip's; the others wait in the clip and are never heard or rendered (rules VER-1 to
   VER-5, [the design](docs/designs/versions/design.md)). Built: the lane format's optional `versions` (`format`
