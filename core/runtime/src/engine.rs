@@ -251,6 +251,17 @@ impl Engine {
         e
     }
 
+    /// [`Engine::with`], for an engine with no disk thread that runs on no sound thread: the web's,
+    /// in a Worker (WEB-11). Its renderer fills its audio lanes' rings itself before each block, as
+    /// an offline render does (D10), where a player's disk thread fills them (RENDER-30).
+    pub fn filling(renderer: Box<Renderer>) -> Engine {
+        let mut e = Engine::with(renderer);
+        if let Some(r) = &mut e.current {
+            r.disk = false;
+        }
+        e
+    }
+
     pub fn rate(&self) -> u32 {
         self.rate as u32
     }

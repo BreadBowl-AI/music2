@@ -1,31 +1,121 @@
 // In short: the web engine in a dedicated Worker (WEB-7; the web engine note, decision 1 and track
 // `web-chrome`). A Worker's floats are WebAssembly's own, so the engine gives the app's bits here,
-// where the AudioWorklet's thread would flush subnormals. player.mjs starts it and sends it
-// messages, each with an `id` its answer carries back ({ id, ... }, or { id, error } in words):
+// where the AudioWorklet's thread would flush subnormals. The song plays as the app plays it, by
+// its live engine (WEB-11): transport commands at the next block line, a control's cells written
+// as a SetCell (WEB-13). player.mjs starts it and sends it messages, each with an `id` its answer
+// carries back ({ id, ... }, or { id, error } in words):
 //
 //   { op: "load", engine }               the engine module, fetched from its URL
 //   { op: "open", bundle, integrity, maxBytes, cache }
 //                                        a web bundle, fetched and checked (bundle.mjs, WEB-8), given
-//                                        to the engine and opened: answers { song } (the manifest's)
+//                                        to the engine and opened, ready to play: answers { song,
+//                                        manifest, controls }. Meanwhile { id, progress: [done,
+//                                        total] }, in bytes, as they come
+//   { op: "abort", of }                  stops the open `of`: "Opening the song was stopped."
 //   { op: "render", from, seconds }      a WAV, as song.render: answers { wav } (transferred)
-//   { op: "stream", from, frames, block } the stream of `frames` frames from `from`, pulled `block`
-//                                        frames at a time, as the worklet pulls them: answers
+//   { op: "stream", from, frames, block } the offline render's stream of `frames` frames from
+//                                        `from` s, pulled `block` frames at a time: answers
 //                                        { left, right } (transferred; for tests)
-//   { op: "play", from, ring }           the song from `from` into the ring (a SharedArrayBuffer,
-//                                        ring.mjs), a block at a time, waiting on the worklet's
-//                                        count while the ring is full, until the ring is stopped.
-//                                        Answers { filled } once the ring has first filled, then
-//                                        { stopped, written, busy } (busy: ms spent in the engine)
+//   { op: "play", ring | port, frames, play, seek, from }
+//                                        the song as it plays, into the ring (a SharedArrayBuffer,
+//                                        ring.mjs) or a MessagePort to the worklet, `frames` long,
+//                                        a block at a time, waiting on the worklet while it is
+//                                        full, until "end"; `seek` (a beat, or `from` seconds) and
+//                                        `play` are its first block's commands. Answers { filled } once the ring
+//                                        has first filled, then, at the end, { stopped, written,
+//                                        busy } (busy: ms spent in the engine)
+//   { op: "end" }                        ends the play: the ring stopped
+//   { op: "cmd", cmd, beat, start, end } a transport command ("play", "stop", "seek", "loop"; a
+//                                        loop without `start` is none), at the next block line;
+//                                        with no play running, applied at once, by a block
+//                                        rendered while stopped. Answers {}
+//   { op: "set", origin, value }         a control's cells: answers { at }, the frame of the play
+//                                        (its ring's count) whose block line it is heard from
+//   { op: "capture", frames }            the next `frames` frames the play makes, as they go into
+//                                        the ring: answers { left, right, from }, `from` the
+//                                        play's frame it starts at (for tests)
 //
-// While it plays the Worker runs nothing else: the ring's state is how it is told to stop.
+// And, unasked: { event: "state", state } for each command applied (`why`: play, stop, seek,
+// loop), the song's end (ended) and, while it plays, once every 100 ms of song heard (time);
+// { event: "fault", fault } for each sound that stopped (WEB-12).
 import { fetchBundle } from "./bundle.mjs";
 import { load } from "./engine.mjs";
-import { BLOCK, READ, Ring } from "./ring.mjs";
+import { BLOCK, PortWriter, Shared } from "./ring.mjs";
 
 /** The root every bundle's files are given under. */
 const ROOT = "/song";
+const CMDS = { play: 0, stop: 1, seek: 2, loop: 3 };
 let engine = null;
 let song = null;
+let live = null;
+let rate = 48000;
+/** The opens under way, by id: what stops each. */
+const opening = new Map();
+/** The play running: its ring's writer. */
+let playing = null;
+/** Frames the play running has made (its ring's count), and the commands given since the last
+ * block. */
+let made = 0;
+let given = [];
+/** The last blocks made, [end, heard after it, playing, loop], to place what the worklet reads. */
+const history = [];
+let told = 0;
+let underruns = 0;
+let capture = null;
+
+/** A state, as WEB-12 says it, at transport frame `frame`. */
+function state(why, frame, s) {
+  const { beat, bar, seconds } = live.at(frame);
+  return { why, playing: s.playing, beat, bar, seconds, loop: s.loop, underruns };
+}
+
+/** One block of the song: into the ring and the capture, and the states it gives. */
+function block(writer) {
+  const s = live.step();
+  for (const why of given) postMessage({ event: "state", state: state(why, s.line, s) });
+  given = [];
+  if (s.ended) postMessage({ event: "state", state: state("ended", s.line, s) });
+  // A block rendered while no play runs goes nowhere, and counts as no frame of a play.
+  if (!writer) return;
+  writer.write(s.left, s.right);
+  if (capture) {
+    const n = Math.min(BLOCK, capture.left.length - capture.at);
+    capture.left.set(s.left.subarray(0, n), capture.at);
+    capture.right.set(s.right.subarray(0, n), capture.at);
+    capture.at += n;
+    if (capture.at === capture.left.length) {
+      const { id, left, right, from } = capture;
+      capture = null;
+      postMessage({ id, left, right, from }, [left.buffer, right.buffer]);
+    }
+  }
+  made += BLOCK;
+  history.push([made, s.heard, s.playing, s.loop]);
+  if (history.length > 1024) history.splice(0, history.length - 1024);
+  if (made % (16 * BLOCK) === 0) for (const fault of live.faults()) postMessage({ event: "fault", fault });
+}
+
+/** While it plays, where the worklet is: a `time` state once every 100 ms of song it has read. */
+function look(read) {
+  if (read - told < rate / 10) return;
+  told = read;
+  const h = history.find(([end]) => end > read);
+  if (!h || !h[2]) return;
+  const [end, heard, , loop] = h;
+  postMessage({ event: "state", state: state("time", Math.max(0, heard - (end - read)), { playing: true, loop }) });
+}
+
+/** A transport command for the next block line, told once applied. */
+function command({ cmd, beat, start, end }) {
+  if (cmd === "loop" && start === undefined) live.cmd(4);
+  else live.cmd(CMDS[cmd], cmd === "seek" ? beat : start, end);
+  given.push(cmd);
+}
+
+function opened() {
+  if (!song) throw new Error("No song is open");
+  return song;
+}
 
 const ops = {
   async load({ engine: url }) {
@@ -34,66 +124,110 @@ const ops = {
     engine = await load(await answer.arrayBuffer());
     return {};
   },
-  async open({ bundle, integrity, maxBytes, cache }) {
+  async open({ id, bundle, integrity, maxBytes, cache }) {
+    if (playing) throw new Error("A song is playing: end it first");
     song = null;
-    const { manifest, files } = await fetchBundle(bundle, { reads: engine.reads(), integrity, maxBytes, cache });
-    engine.forget();
-    for (const [path, bytes] of files) engine.give(`${ROOT}/${path}`, bytes);
-    song = engine.open(ROOT);
-    return { song: manifest.song };
+    live = null;
+    const stop = new AbortController();
+    opening.set(id, stop);
+    try {
+      const progress = (done, total) => postMessage({ id, progress: [done, total] });
+      const { manifest, files } = await fetchBundle(bundle, { reads: engine.reads(), integrity, maxBytes, cache, signal: stop.signal, progress });
+      engine.forget();
+      for (const [path, bytes] of files) engine.give(`${ROOT}/${path}`, bytes);
+      song = engine.open(ROOT);
+      live = song.live();
+      rate = manifest.song.sample_rate;
+      [made, given, told, underruns, capture] = [0, [], 0, 0, null];
+      history.length = 0;
+      const controls = files.find(([p]) => p === "controls.json")?.[1];
+      return { song: manifest.song, manifest, controls: controls ? JSON.parse(new TextDecoder().decode(controls)) : { controls: [] } };
+    } finally {
+      opening.delete(id);
+    }
+  },
+  abort({ of }) {
+    opening.get(of)?.abort();
+    return {};
   },
   render({ from, seconds }) {
     const wav = opened().render({ from, seconds });
     return [{ wav }, [wav.buffer]];
   },
-  stream({ from, frames, block }) {
+  stream({ from, frames, block: size }) {
     const s = opened().play({ from });
     const left = new Float32Array(frames);
     const right = new Float32Array(frames);
-    for (let at = 0; at < frames; at += block) {
-      const [l, r] = s.next(Math.min(block, frames - at));
+    for (let at = 0; at < frames; at += size) {
+      const [l, r] = s.next(Math.min(size, frames - at));
       left.set(l, at);
       right.set(r, at);
     }
     return [{ left, right }, [left.buffer, right.buffer]];
   },
-  play({ id, from, ring }) {
-    const r = new Ring(ring);
+  async play({ id, ring, port, frames, play, seek, from }) {
+    opened();
+    if (playing) throw new Error("The song is playing already");
+    const writer = ring ? new Shared(ring) : new PortWriter(port, frames);
+    playing = writer;
+    [made, told] = [0, 0];
+    history.length = 0;
+    if (capture?.at === 0) capture.from = 0;
+    if (Number.isFinite(from) && from > 0) seek = live.at(Math.round(from * rate)).beat;
+    if (Number.isFinite(seek)) command({ cmd: "seek", beat: seek });
+    if (play) command({ cmd: "play" });
     let busy = 0;
     let filled = false;
     try {
-      const s = opened().play({ from });
       for (;;) {
-        const now = r.counts();
+        const now = writer.counts();
         if (now.stopped) break;
+        underruns = now.underruns;
+        look(now.read);
         if (now.filled && !filled) {
           filled = true;
           postMessage({ id, filled: true });
         }
-        if (r.room() < BLOCK) {
-          // Full: wait for the worklet to read (it notifies READ), or to be stopped (stop()
-          // notifies it too). The time limit only looks again; it is no clock of the play.
-          Atomics.wait(r.counts32, READ, now.read | 0, 1000);
+        if (writer.room() < BLOCK) {
+          // Full: wait for the worklet to read, or to be stopped. Messages are heard meanwhile.
+          await writer.wait();
           continue;
         }
         const t0 = performance.now();
-        const [left, right] = s.next(BLOCK);
-        r.write(left, right);
+        block(writer);
         busy += performance.now() - t0;
       }
     } catch (e) {
       // The worklet plays silence from here, and counts nothing.
-      r.stop();
+      writer.stop();
       throw e;
+    } finally {
+      playing = null;
     }
-    return { stopped: true, written: r.counts().written, busy };
+    return { stopped: true, written: writer.counts().written, busy };
+  },
+  end() {
+    playing?.stop();
+    return {};
+  },
+  cmd(m) {
+    opened();
+    command(m);
+    // No play running: the engine runs a block while stopped, so the command is applied now.
+    if (!playing) block(null);
+    return {};
+  },
+  set({ origin, value }) {
+    opened();
+    live.set(origin, value);
+    return { at: made };
+  },
+  capture({ id, frames }) {
+    opened();
+    capture = { id, left: new Float32Array(frames), right: new Float32Array(frames), at: 0, from: made };
+    return null;
   },
 };
-
-function opened() {
-  if (!song) throw new Error("No song is open");
-  return song;
-}
 
 onmessage = async ({ data }) => {
   const { id, op } = data;
@@ -101,6 +235,8 @@ onmessage = async ({ data }) => {
     if (!ops[op]) throw new Error(`no such message: ${op}`);
     if (op !== "load" && !engine) throw new Error("The engine isn't loaded");
     const got = await ops[op](data);
+    // A capture answers once it is full.
+    if (got === null) return;
     const [answer, transfer] = Array.isArray(got) ? got : [got, []];
     postMessage({ id, ...answer }, transfer);
   } catch (e) {

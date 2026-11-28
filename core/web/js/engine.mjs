@@ -18,6 +18,17 @@
 //                                            memory: copy them out before the engine's next call.
 //                                            The offline render's bits (RENDER-33, WEB-7), the
 //                                            song going on into silence past its end
+//   const live = song.live()                 the song as the app plays it, by its live engine,
+//                                            stopped at its start (WEB-11):
+//     live.cmd(kind, a, b)                   a transport command at the next block line: 0 play,
+//                                            1 stop, 2 seek to beat a, 3 loop from beat a to b,
+//                                            4 no loop
+//     live.set(origin, value)                a control's cells, by its IR origin (WEB-13)
+//     live.step()                            the next block: { left, right } (128 frames each,
+//                                            over the engine's memory: copy them out), line and
+//                                            heard (transport frames), playing, ended, loop
+//     live.at(frame)                         { beat, bar, seconds } of a song frame
+//     live.faults()                          the sounds that stopped: [{ code, words }]
 //
 // A failure throws an Error in the engine's words. Bytes move only by TypedArray copies
 // (`Uint8Array.prototype.set`), never a float at a time (decision 1's reason).
@@ -180,6 +191,40 @@ export async function load(bytes) {
         render({ from = 0, seconds } = {}) {
           check(engine.m2_render(from, seconds ?? -1));
           return given();
+        },
+        live() {
+          check(engine.m2_live());
+          return {
+            cmd(kind, a = 0, b = 0) {
+              check(engine.m2_cmd(kind, a, b));
+            },
+            set(origin, value) {
+              const o = utf8.encode(JSON.stringify(origin));
+              check(engine.m2_set(put(o), o.length, value));
+            },
+            step() {
+              check(engine.m2_step());
+              const memory = engine.memory.buffer;
+              const at = engine.m2_played();
+              const [line, heard, playing, ended, start, end] = new Float64Array(memory, engine.m2_stepped(), 6);
+              return {
+                left: new Float32Array(memory, at, 128),
+                right: new Float32Array(memory, at + 4 * 128, 128),
+                line,
+                heard,
+                playing: playing === 1,
+                ended: ended === 1,
+                loop: Number.isNaN(start) ? null : { start, end },
+              };
+            },
+            at(frame) {
+              const [beat, bar, seconds] = new Float64Array(engine.memory.buffer, engine.m2_at(frame), 3);
+              return { beat, bar, seconds };
+            },
+            faults() {
+              return engine.m2_faults() ? JSON.parse(text.decode(given())) : [];
+            },
+          };
         },
         play({ from = 0 } = {}) {
           check(engine.m2_play(from));

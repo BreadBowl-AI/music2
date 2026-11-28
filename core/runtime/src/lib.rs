@@ -3856,6 +3856,12 @@ impl Renderer {
         swapped
     }
 
+    /// The ring its plan reports faults to: what the live engine stopped alone (RENDER-25), for
+    /// whoever plays it to read and tell (the web's Worker, WEB-12).
+    pub fn faults(&self) -> &Arc<fault::Faults> {
+        self.plan.report.faults()
+    }
+
     /// Its cells' slots: where values for its cells go while it plays, from any thread
     /// (RENDER-28). They live as long as the renderer, and longer while anyone holds them.
     pub fn cell_slots(&self) -> Arc<CellSlots> {

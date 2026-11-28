@@ -33,6 +33,21 @@ fn refused(o: Output) -> String {
     said(&o)
 }
 
+/// Every setting of the cards in `v` (`m2 graph --json`), by id: its slot and label.
+fn cards(v: &Value, out: &mut BTreeMap<String, (String, String)>) {
+    match v {
+        Value::Object(o) => {
+            for s in o.get("settings").and_then(Value::as_array).into_iter().flatten() {
+                let text = |k: &str| s[k].as_str().unwrap_or_default().to_string();
+                out.insert(text("id"), (text("slot"), text("label")));
+            }
+            o.values().for_each(|v| cards(v, out));
+        }
+        Value::Array(a) => a.iter().for_each(|v| cards(v, out)),
+        _ => {}
+    }
+}
+
 /// Every file under `dir`, by its path there, `/`-separated, with its bytes.
 fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     let mut out = BTreeMap::new();
@@ -158,6 +173,20 @@ fn the_starters_bundle_is_its_layout_with_each_hash_right() {
     let bundled: Vec<&str> = controls["controls"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
     assert!(!bundled.is_empty() && bundled == ids, "{bundled:?} against {ids:?}");
     assert!(controls["controls"].as_array().unwrap().iter().all(|c| c["origin"]["site"].is_u64() && c["value"].is_f64()), "{controls:#}");
+    // Beside them, every setting a card shows (`m2 graph --json`'s cards), by id, slot and label: a
+    // page refuses a change to one in words (WEB-3, WEB-13).
+    let graph: Value = serde_json::from_slice(&m2(&["graph", song.to_str().unwrap(), "--json"]).stdout).unwrap();
+    let mut shown = BTreeMap::new();
+    cards(&graph, &mut shown);
+    let settings: BTreeMap<String, (String, String)> = controls["settings"]
+        .as_array()
+        .unwrap_or_else(|| panic!("controls.json has no settings: {controls:#}"))
+        .iter()
+        .map(|s| {
+            (s["id"].as_str().unwrap().to_string(), (s["slot"].as_str().unwrap().to_string(), s["label"].as_str().unwrap().to_string()))
+        })
+        .collect();
+    assert!(settings.contains_key("tracks/bass.ts#1/@voices") && settings == shown, "{settings:?} against {shown:?}");
 
     // The manifest's own hash, for a page's `integrity`.
     let integrity =

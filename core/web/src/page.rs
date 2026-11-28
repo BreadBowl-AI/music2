@@ -14,7 +14,10 @@
 //! it worked and 1 with the words why not; `m2_out` and `m2_out_len` (what the last of those gave:
 //! a WAV's bytes, or the words); `m2_play` (the song from a time, as a stream: WEB-7) and
 //! `m2_next` (its next frames, planar `f32` at `m2_played`: the lefts, then the rights), each 0 or
-//! 1 as `m2_open` is; `m2_asset_read` and `m2_scratch`, which serve a kernel's
+//! 1 as `m2_open` is; `m2_live` (the song ready to play as the app plays it: WEB-11), `m2_cmd` (a
+//! transport command), `m2_set` (a control's cells, WEB-13), `m2_step` (its next block, at
+//! `m2_played`, and what it did at `m2_stepped`), `m2_at` (a frame's beat, bar and seconds) and
+//! `m2_faults` (the sounds that stopped, WEB-12); `m2_asset_read` and `m2_scratch`, which serve a kernel's
 //! `m2.asset_read` while a call into it runs (`host::web::asset_read`); and `m2_reads`, the
 //! bundle format, IR version and kernel ABI this engine reads, which the page's loader holds a
 //! manifest to before it fetches anything else (WEB-8).
@@ -28,6 +31,7 @@ use m2_runtime::files::Files;
 use m2_runtime::host::web::{self, Called, WebHost};
 
 use crate::Song;
+use crate::play::Live;
 
 #[link(wasm_import_module = "m2host")]
 unsafe extern "C" {
@@ -105,6 +109,10 @@ thread_local! {
     static PLAYED: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static SCRATCH: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// The song as the app plays it (WEB-11), and what its last block and its last look said.
+    static LIVE: RefCell<Option<Live>> = const { RefCell::new(None) };
+    static STEP: RefCell<[f64; 6]> = const { RefCell::new([0.0; 6]) };
+    static AT: RefCell<[f64; 3]> = const { RefCell::new([0.0; 3]) };
 }
 
 /// A buffer of `len` bytes for the page to fill, to be given back with [`m2_free`], or to a call
@@ -145,6 +153,7 @@ pub unsafe extern "C" fn m2_give(path: *mut u8, path_len: usize, bytes: *mut u8,
 /// Forget every file given, and the song.
 #[unsafe(no_mangle)]
 pub extern "C" fn m2_forget() {
+    LIVE.set(None);
     PLAYING.set(None);
     SONG.set(None);
     FILES.set(Files::new());
@@ -159,6 +168,7 @@ pub extern "C" fn m2_forget() {
 pub unsafe extern "C" fn m2_open(root: *mut u8, len: usize) -> u32 {
     start();
     let root = String::from_utf8_lossy(&unsafe { taken(root, len) }).into_owned();
+    LIVE.set(None);
     PLAYING.set(None);
     SONG.set(None);
     let files = Arc::new(FILES.with_borrow(Files::clone));
@@ -215,7 +225,120 @@ pub extern "C" fn m2_next(frames: usize) -> u32 {
     }
 }
 
-/// Where the last [`m2_next`] put its frames.
+/// Make the song opened ready to play as the app plays it, stopped at its start (WEB-11): 0, or 1
+/// with the words why not in [`m2_out`]. [`m2_cmd`], [`m2_set`] and [`m2_step`] then play it.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_live() -> u32 {
+    start();
+    LIVE.set(None);
+    out(SONG.with_borrow(|s| match s {
+        Some(s) => s.live().map(|l| LIVE.set(Some(l))).map(|()| vec![]),
+        None => Err(anyhow::anyhow!("no song is open")),
+    }))
+}
+
+/// A transport command for the song playing, at its next block line (RENDER-9): `kind` 0 play,
+/// 1 stop, 2 seek to beat `a`, 3 loop from beat `a` to beat `b`, 4 no loop. 0, or 1 when nothing
+/// is ready to play.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_cmd(kind: u32, a: f64, b: f64) -> u32 {
+    use m2_runtime::Cmd;
+    let cmd = match kind {
+        0 => Cmd::Play,
+        1 => Cmd::Stop,
+        2 => Cmd::Seek(a),
+        3 => Cmd::Loop(Some((a, b))),
+        _ => Cmd::Loop(None),
+    };
+    let done = LIVE.with_borrow_mut(|l| match l {
+        Some(l) => {
+            l.cmd(cmd);
+            Ok(())
+        }
+        None => Err(anyhow::anyhow!("nothing is ready to play")),
+    });
+    out(done.map(|()| vec![]))
+}
+
+/// Write `value` to the cells of the control whose IR origin is the JSON in `origin` (an
+/// [`m2_alloc`] buffer, which this takes), as the app writes a `SetCell` (WEB-13): 0, or 1 with
+/// the words why not in [`m2_out`].
+///
+/// # Safety
+/// `origin` is from `m2_alloc(len)`, filled, and not given back already.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn m2_set(origin: *mut u8, len: usize, value: f64) -> u32 {
+    let text = unsafe { taken(origin, len) };
+    let done = serde_json::from_slice::<m2_ir::Origin>(&text).map_err(anyhow::Error::from).and_then(|o| {
+        LIVE.with_borrow_mut(|l| match l {
+            Some(l) => l.set(&o, value),
+            None => Err(anyhow::anyhow!("nothing is ready to play")),
+        })
+    });
+    out(done.map(|()| vec![]))
+}
+
+/// The song's next block, as the app's engine plays it: 0, its frames at [`m2_played`] (planar,
+/// 128 lefts then 128 rights) and what it did at [`m2_stepped`]; or 1 with the words in
+/// [`m2_out`].
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_step() -> u32 {
+    let done = LIVE.with_borrow_mut(|l| {
+        let Some(l) = l else { anyhow::bail!("nothing is ready to play") };
+        let (frames, step) = l.step();
+        PLAYED.with_borrow_mut(|out| {
+            out.resize(2 * frames.len(), 0.0);
+            let (left, right) = out.split_at_mut(frames.len());
+            for ((l, r), [a, b]) in left.iter_mut().zip(right.iter_mut()).zip(frames.iter()) {
+                (*l, *r) = (*a, *b);
+            }
+        });
+        let (start, end) = step.looping.unwrap_or((f64::NAN, f64::NAN));
+        STEP.set([step.line as f64, step.heard as f64, f64::from(u8::from(step.playing)), f64::from(u8::from(step.ended)), start, end]);
+        Ok(())
+    });
+    match done {
+        Ok(()) => 0,
+        Err(e) => out(Err(e)),
+    }
+}
+
+/// What the last [`m2_step`] did, six `f64`s: the transport's frame at its block line, the frame
+/// heard after it, playing (1 or 0), stopped at the song's end (1 or 0), and the loop's start and
+/// end beats (NaN for none).
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_stepped() -> *const f64 {
+    STEP.with_borrow(|s| s.as_ptr())
+}
+
+/// The beat, the bar (from 1) and the seconds of the song's frame `frame`, three `f64`s; NaN when
+/// nothing is ready to play.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_at(frame: f64) -> *const f64 {
+    let at = LIVE.with_borrow(|l| match l {
+        Some(l) => {
+            let (beat, bar, seconds) = l.at(frame.max(0.0) as u64);
+            [beat, bar as f64, seconds]
+        }
+        None => [f64::NAN; 3],
+    });
+    AT.set(at);
+    AT.with_borrow(|a| a.as_ptr())
+}
+
+/// The sounds that stopped since the last call (WEB-12), as JSON in [`m2_out`]: a list of
+/// `{"code", "words"}`. Their number.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_faults() -> u32 {
+    let faults = LIVE.with_borrow(|l| l.as_ref().map(Live::faults).unwrap_or_default());
+    let n = faults.len() as u32;
+    let list: Vec<serde_json::Value> =
+        faults.into_iter().map(|(code, words)| serde_json::json!({ "code": code, "words": words })).collect();
+    OUT.set(serde_json::to_vec(&list).unwrap_or_default());
+    n
+}
+
+/// Where the last [`m2_next`] or [`m2_step`] put its frames.
 #[unsafe(no_mangle)]
 pub extern "C" fn m2_played() -> *const f32 {
     PLAYED.with_borrow(|p| p.as_ptr())

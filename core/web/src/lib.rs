@@ -4,6 +4,8 @@
 //!
 //! - [`Song`]: a song from a bundle's bytes, checked and read as the app reads it, and rendered,
 //!   or played as a stream with the render's bits (plain Rust, on any platform).
+//! - [`Live`]: the song played as the app plays it, by its live engine: transport commands, cell
+//!   writes, the song's end and the sounds that stopped (WEB-11 to WEB-13; plain Rust too).
 //! - `page` (built for the web alone): the module's exports, and its imports from the page's
 //!   JavaScript, which are the runtime's web kernel host (`m2_runtime::host::web`).
 //! - `js/engine.mjs`: the page's side, hand-written: it loads the module, and runs each kernel
@@ -13,8 +15,10 @@
 //!   speakers (WEB-7); `js/bundle.mjs` fetches a web bundle and checks it: its paths, sizes and
 //!   hashes, the page's `integrity`, kept in Cache Storage by hash (WEB-8, NET-7).
 
+mod play;
 mod song;
 
+pub use play::{Live, Step};
 pub use song::{FORMAT, Song};
 
 #[cfg(target_arch = "wasm32")]
