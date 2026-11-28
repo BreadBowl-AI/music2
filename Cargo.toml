@@ -24,6 +24,7 @@ m2-plugins = { path = "core/plugins" }
 m2-play = { path = "core/play" }
 m2-os = { path = "core/os" }
 m2-pool = { path = "core/pool" }
+m2-feed = { path = "core/feed" }
 
 anyhow = "1"
 serde = { version = "1", features = ["derive", "rc"] }

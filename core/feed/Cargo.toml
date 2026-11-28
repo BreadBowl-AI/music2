@@ -1,0 +1,16 @@
+[package]
+name = "m2-feed"
+description = "A feed's logic (FEED-1 to FEED-8): a track's notes written ahead of the playhead, the lock, what played, low, empty and jump, with the time and the transport from its caller"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+m2-song.workspace = true
+# Only `NotesData`, `FEED` and `Caps` (the scheduler's feed half, FEED-2): with no kernel host and
+# no CLAP host, as the web builds it, so the crate builds for wasm32-unknown-unknown.
+m2-runtime = { path = "../runtime", default-features = false }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
