@@ -98,7 +98,7 @@ for (const name of readdirSync(bundles).sort()) {
     const { modules, kernels } = engine.held();
     const ok = kernels <= modules;
     if (!ok) crowded.push(name);
-    console.log(`${ok ? "OK      " : "CROWDED "} ${name}: ${kernels} sandboxes of kernels, of ${modules} modules`);
+    console.log(`${ok ? "OK      " : "CROWDED "} ${name}: sandboxes of kernels ${kernels}, modules ${modules}`);
   } catch (e) {
     crowded.push(name);
     console.log(`FAILED   ${name} played: ${e.message}`);

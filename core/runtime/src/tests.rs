@@ -432,7 +432,7 @@ fn ports_of(sig: &m2_ir::KernelSig, channels: u8) -> Vec<Kind> {
 }
 
 fn plain_kernel(pk: &PackageSet, n: &FNode, id: &str, channels: u8, inputs: &[Input], sample_rate: f64) -> Result<KernelInst> {
-    KernelInst::new(pk, n, &Kernel { id, channels, inputs, values: &[], assets: &[], sample_rate, notes: &[] }, 0, pk.limits.of(false))
+    KernelInst::new(pk, n, &Kernel { id, channels, inputs, values: &[], assets: &[], sample_rate, notes: &[] }, 0, pk.limits.of(false), &mut ())
 }
 
 /// A std kernel `id` as a node of its own, its inputs at their defaults, stereo.

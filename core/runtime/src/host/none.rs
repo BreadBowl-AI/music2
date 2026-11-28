@@ -26,6 +26,7 @@ pub(crate) enum NoExport {}
 impl KernelHost for NoHost {
     type Module = NoModule;
     type Sandbox = NoSandbox;
+    type Share = ();
 
     fn compile(_bytes: &[u8], _checked: bool) -> Result<NoModule> {
         bail!(
@@ -37,7 +38,7 @@ impl KernelHost for NoHost {
         match *module {}
     }
 
-    fn instantiate(module: &NoModule, _limit: Duration) -> Result<NoSandbox> {
+    fn instantiate(module: &NoModule, _limit: Duration, _share: Option<&mut ()>) -> Result<NoSandbox> {
         match *module {}
     }
 }
@@ -57,7 +58,7 @@ impl crate::host::Sandbox for NoSandbox {
         match *self {}
     }
 
-    fn assets(&mut self) -> &mut Assets {
+    fn assets<R>(&mut self, _f: impl FnOnce(&mut Assets) -> R) -> R {
         match *self {}
     }
 
@@ -66,6 +67,10 @@ impl crate::host::Sandbox for NoSandbox {
     }
 
     fn size(&self) -> usize {
+        match *self {}
+    }
+
+    fn memory_id(&self) -> usize {
         match *self {}
     }
 

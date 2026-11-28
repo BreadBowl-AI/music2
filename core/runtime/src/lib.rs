@@ -353,12 +353,20 @@ fn port_channels(sig: &m2_ir::KernelSig, n: &FNode, channels: u8, inputs: &[Inpu
 }
 
 impl KernelInst {
-    /// Kernel `k` for node `n` outside an instrument, in a sandbox of its own: born, and sealed.
-    /// Each call into it may run as `deadline` says (ABI-6).
-    fn new(packages: &PackageSet, n: &FNode, k: &Kernel, shape: u64, deadline: limit::Deadline) -> Result<KernelInst> {
+    /// Kernel `k` for node `n` outside an instrument, in a sandbox of its own (on the web, a share of
+    /// its plan's sandbox for its package, from `share`, RENDER-32): born, and sealed. Each call
+    /// into it may run as `deadline` says (ABI-6).
+    fn new(
+        packages: &PackageSet,
+        n: &FNode,
+        k: &Kernel,
+        shape: u64,
+        deadline: limit::Deadline,
+        share: &mut host::Share,
+    ) -> Result<KernelInst> {
         let id = k.id;
         let (module, prefix, _) = packages.module_for(id).with_context(|| format!("{}: kernel `{id}` is not loaded", n.name))?;
-        let mut sandbox = Sandbox::new(module, deadline).with_context(|| format!("{}: `{id}`", n.name))?;
+        let mut sandbox = Sandbox::in_plan(module, deadline, share).with_context(|| format!("{}: `{id}`", n.name))?;
         let mut k = KernelInst::born(&mut sandbox, 0, prefix, packages, n, k, shape)?;
         sandbox.seal().with_context(|| n.name.clone())?;
         k.own = Some(sandbox);
@@ -1372,6 +1380,9 @@ struct Builder<'a> {
     made: HashMap<usize, Arc<PluginInstance>>,
     /// While a voice pool is built: its sandboxes so far, by package (RENDER-32).
     pool: Vec<(String, Sandbox)>,
+    /// This plan's sandboxes as the host shares them (RENDER-32): nothing in the app; on the web,
+    /// the plan's instance of each package, which every box of that package gets a share of.
+    share: host::Share,
     /// The assets its kernels read, decoded and shared.
     assets: &'a audio::KernelAssets,
 }
@@ -1491,7 +1502,7 @@ impl Builder<'_> {
                     Make::New(shape) if in_voice => Some(Box::new(self.in_pool(n, &k, shape)?)),
                     Make::New(shape) => {
                         self.unstuck(shape)?;
-                        Some(Box::new(KernelInst::new(self.packages, n, &k, shape, self.deadline())?))
+                        Some(Box::new(KernelInst::new(self.packages, n, &k, shape, self.deadline(), &mut self.share)?))
                     }
                     _ => None,
                 };
@@ -1640,7 +1651,7 @@ impl Builder<'_> {
                 let rooms = [(notes, room_in), (inputs.len(), guard.room())];
                 let k =
                     Kernel { id: kernel, channels: *channels, inputs, values, assets: &read, sample_rate: self.sample_rate, notes: &rooms };
-                let mut inst = KernelInst::new(self.packages, n, &k, shape, self.deadline())?;
+                let mut inst = KernelInst::new(self.packages, n, &k, shape, self.deadline(), &mut self.share)?;
                 inst.prewarm(&mut [])?;
                 Some(notefx::Held::new(inst, guard))
             }
@@ -1657,7 +1668,7 @@ impl Builder<'_> {
         let at = match self.pool.iter().position(|(p, _)| p == package) {
             Some(at) => at,
             None => {
-                let sb = Sandbox::new(module, self.deadline()).with_context(|| format!("{}: `{id}`", n.name))?;
+                let sb = Sandbox::in_plan(module, self.deadline(), &mut self.share).with_context(|| format!("{}: `{id}`", n.name))?;
                 self.pool.push((package.to_string(), sb));
                 self.pool.len() - 1
             }
@@ -2412,28 +2423,30 @@ impl Graph {
 
     /// The kernel sandboxes it holds, in voices too (RENDER-32).
     fn sandboxes(&self) -> usize {
-        self.exec
-            .iter()
-            .map(|e| match e {
-                Exec::Kernel(KernelNode { inst: Some(k), .. }) => k.own.is_some() as usize,
-                Exec::Poly(p) => {
-                    p.pool.iter().map(|pool| pool.sandboxes.len() + pool.voices.iter().map(|v| v.graph.sandboxes()).sum::<usize>()).sum()
-                }
-                _ => 0,
-            })
-            .sum()
+        self.memories().len()
     }
 
-    /// The memory every kernel instance holds, in bytes.
+    /// The memory every kernel instance holds, in bytes: each sandbox's once, however many boxes
+    /// share it (the web's, RENDER-32).
     fn kernel_memory(&self) -> usize {
-        self.exec
-            .iter()
-            .map(|e| match e {
-                Exec::Kernel(KernelNode { inst: Some(k), .. }) => k.own.as_ref().map_or(0, Sandbox::size),
-                Exec::Poly(p) => p.pool.iter().flat_map(|pool| &pool.sandboxes).map(Sandbox::size).sum(),
-                _ => 0,
-            })
-            .sum()
+        self.memories().iter().map(|(_, size)| size).sum()
+    }
+
+    /// Each sandbox it holds, by its memory, and that memory's size: boxes that share one (the
+    /// web's, RENDER-32) count once. Off the audio thread only: it allocates.
+    fn memories(&self) -> Vec<(usize, usize)> {
+        let mut all: Vec<(usize, usize)> = vec![];
+        let mut add = |sb: &Sandbox| all.push((sb.memory_id(), sb.size()));
+        for e in &self.exec {
+            match e {
+                Exec::Kernel(KernelNode { inst: Some(k), .. }) => k.own.iter().for_each(&mut add),
+                Exec::Poly(p) => p.pool.iter().flat_map(|pool| &pool.sandboxes).for_each(&mut add),
+                _ => {}
+            }
+        }
+        all.sort_unstable();
+        all.dedup_by_key(|m| m.0);
+        all
     }
 
     /// Write a cell's new value into constant `node`'s buffer. A step gives it a new version, so
@@ -3052,6 +3065,7 @@ impl Renderer {
             offsets: &l.offset,
             made,
             pool: vec![],
+            share: host::Share::default(),
             assets: &assets,
         };
         let boxed = |i: usize| match (w.kept[i], lent.and_then(|l| l.get(&i))) {

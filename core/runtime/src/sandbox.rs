@@ -28,7 +28,7 @@ use anyhow::{Result, bail};
 
 use crate::abi::Call;
 use crate::audio::Asset;
-use crate::host::{self, Fault, Host, KernelHost, Module, Sandbox as _};
+use crate::host::{self, Fault, Host, KernelHost, Module, Sandbox as _, Share};
 use crate::limit::{Deadline, TooSlow};
 use crate::stream::Wav;
 use crate::{BLOCK, EVENT_BYTES, NOTES_HEAD, PORT_BYTES};
@@ -258,10 +258,21 @@ pub(crate) struct State {
 }
 
 impl Sandbox {
-    /// A sandbox of `module`, to be born: states may be made in it until it is sealed. Each call
-    /// into it may run as `deadline` says when the module has the time checks (ABI-6).
+    /// A sandbox of `module`, to be born, an instance of its own: states may be made in it until it
+    /// is sealed. Each call into it may run as `deadline` says when the module has the time checks
+    /// (ABI-6).
     pub(crate) fn new(module: &Module, deadline: Deadline) -> Result<Sandbox> {
-        let mut sb = Host::instantiate(module, deadline.born)?;
+        Sandbox::made(module, deadline, None)
+    }
+
+    /// [`Sandbox::new`] for a box of a plan, whose build holds `share`: the host may make it a
+    /// share of the instance the plan made of `module` before (the web's, RENDER-32).
+    pub(crate) fn in_plan(module: &Module, deadline: Deadline, share: &mut Share) -> Result<Sandbox> {
+        Sandbox::made(module, deadline, Some(share))
+    }
+
+    fn made(module: &Module, deadline: Deadline, share: Option<&mut Share>) -> Result<Sandbox> {
+        let mut sb = Host::instantiate(module, deadline.born, share)?;
         let alloc = sb.export("m2_alloc", Call::Alloc)?;
         let limit = deadline.born;
         let deadline = Host::checked(module).then_some(deadline);
@@ -312,8 +323,8 @@ impl Sandbox {
         debug_assert_eq!(channels.len(), n);
         // Each asset's handle: its place in the sandbox's table, shared by every state that reads
         // the same audio. A missing one has none, and reads silence.
-        let table = sb.assets();
-        let handles: Vec<u32> = spec.assets.iter().map(|a| a.as_ref().map_or(u32::MAX, |a| table.handle(a))).collect();
+        let handles: Vec<u32> =
+            sb.assets(|table| spec.assets.iter().map(|a| a.as_ref().map_or(u32::MAX, |a| table.handle(a))).collect());
         // The block: the port buffers, then the settings, the channel list, the values, the
         // assets, the time map and the port table.
         let map = spec.offline.unwrap_or_default();
@@ -424,6 +435,12 @@ impl Sandbox {
     /// The memory it holds, in bytes.
     pub(crate) fn size(&self) -> usize {
         self.sb.size()
+    }
+
+    /// Which memory it is: the same for two sandboxes that share one instance (the web's,
+    /// RENDER-32).
+    pub(crate) fn memory_id(&self) -> usize {
+        self.sb.memory_id()
     }
 
     /// Where its memory is now, as its store says, and where it kept it (tests).
