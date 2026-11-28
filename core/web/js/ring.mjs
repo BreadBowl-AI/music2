@@ -17,6 +17,18 @@
 // The ring fills before it plays: until it has first held `frames` frames, the reader plays
 // silence and counts nothing. After, a block it needs and the ring doesn't hold is an underrun:
 // silence, counted.
+//
+// A page that isn't cross-origin isolated has no SharedArrayBuffer (WEB-10): the same ring is then
+// a MessagePort between the Worker and the worklet. The writer sends each block's frames,
+// transferred; the reader holds them, copies them out with `set` as above, and sends back what it
+// has read and its underruns, so the writer is never more than `frames` ahead:
+//
+//   const w = new PortWriter(port, frames)   the Worker's side: room(), write(left, right),
+//                                            wait() (until the reader tells more, or a second),
+//                                            stop(), counts()
+//   const r = new PortReader(port, frames)   the worklet's side: read(left, right) → boolean
+//   new Shared(sab)                          the SharedArrayBuffer ring as a writer of the same
+//                                            shape: room(), write(), wait(), stop(), counts()
 
 /** The frames of a block of the Web Audio API (a render quantum). */
 export const BLOCK = 128;
@@ -114,4 +126,150 @@ function take(to, from, at, frames) {
   const first = Math.min(to.length, frames - i);
   to.set(from.subarray(i, i + first), 0);
   if (first < to.length) to.set(from.subarray(0, to.length - first), first);
+}
+
+/** The writer's side of a ring in a SharedArrayBuffer, in the shape of a PortWriter. */
+export class Shared {
+  constructor(sab) {
+    this.ring = new Ring(sab);
+  }
+
+  room() {
+    return this.ring.room();
+  }
+
+  write(left, right) {
+    this.ring.write(left, right);
+  }
+
+  /** Until the reader reads (it notifies READ) or the ring is stopped, or a second at most: the
+   * limit only looks again, it is no clock of the play. Async, so the Worker hears its messages
+   * meanwhile; where Atomics.waitAsync isn't, a millisecond's timer. */
+  wait() {
+    const c = this.ring.counts32;
+    if (typeof Atomics.waitAsync === "function") {
+      const w = Atomics.waitAsync(c, READ, Atomics.load(c, READ), 1000);
+      return w.async ? w.value : Promise.resolve();
+    }
+    return new Promise((r) => setTimeout(r, 1));
+  }
+
+  stop() {
+    this.ring.stop();
+  }
+
+  counts() {
+    return this.ring.counts();
+  }
+}
+
+/** The Worker's side of a ring that is a MessagePort. */
+export class PortWriter {
+  constructor(port, frames) {
+    this.port = port;
+    this.frames = frames;
+    this.written = 0;
+    this.read = 0;
+    this.underruns = 0;
+    this.filled = false;
+    this.stopped = false;
+    this.waiting = [];
+    port.onmessage = ({ data }) => {
+      this.read = data.read;
+      this.underruns = data.underruns;
+      this.wake();
+    };
+  }
+
+  wake() {
+    const w = this.waiting;
+    this.waiting = [];
+    for (const f of w) f();
+  }
+
+  room() {
+    return this.frames - (this.written - this.read);
+  }
+
+  write(left, right) {
+    const l = left.slice();
+    const r = right.slice();
+    this.port.postMessage({ left: l, right: r }, [l.buffer, r.buffer]);
+    this.written += left.length;
+    if (this.room() < BLOCK) this.filled = true;
+  }
+
+  wait() {
+    return new Promise((r) => {
+      const t = setTimeout(r, 1000);
+      this.waiting.push(() => {
+        clearTimeout(t);
+        r();
+      });
+    });
+  }
+
+  stop() {
+    this.stopped = true;
+    this.port.postMessage({ stop: true });
+    this.wake();
+  }
+
+  counts() {
+    return { written: this.written, read: this.read, underruns: this.underruns, filled: this.filled, stopped: this.stopped };
+  }
+}
+
+/** The worklet's side of a ring that is a MessagePort. */
+export class PortReader {
+  constructor(port, frames) {
+    this.port = port;
+    this.frames = frames;
+    /** The blocks given, each [left, right], and how far into the first one has been read. */
+    this.blocks = [];
+    this.into = 0;
+    this.held = 0;
+    this.state = FILLING;
+    this.done = 0;
+    this.underruns = 0;
+    port.onmessage = ({ data }) => {
+      if (data.stop) {
+        this.state = STOPPED;
+        return;
+      }
+      this.blocks.push([data.left, data.right]);
+      this.held += data.left.length;
+      if (this.state === FILLING && this.held >= this.frames) this.state = PLAYING;
+    };
+  }
+
+  read(left, right) {
+    const n = left.length;
+    if (this.state !== PLAYING || this.held < n) {
+      left.fill(0);
+      right.fill(0);
+      if (this.state === PLAYING) {
+        this.underruns++;
+        this.port.postMessage({ read: this.done, underruns: this.underruns });
+      }
+      return this.state !== STOPPED;
+    }
+    let at = 0;
+    while (at < n) {
+      const [l, r] = this.blocks[0];
+      const take = Math.min(n - at, l.length - this.into);
+      left.set(l.subarray(this.into, this.into + take), at);
+      right.set(r.subarray(this.into, this.into + take), at);
+      at += take;
+      this.into += take;
+      if (this.into === l.length) {
+        this.blocks.shift();
+        this.into = 0;
+      }
+    }
+    this.held -= n;
+    this.done += n;
+    this.port.postMessage({ read: this.done, underruns: this.underruns });
+    return true;
+  }
 }

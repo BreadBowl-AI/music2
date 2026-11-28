@@ -1,0 +1,24 @@
+{
+  "name": "@music2/web",
+  "description": "A music2 song in a web page: open a song's web bundle, play, stop, seek, loop, set a knob, render. The engine, not the app.",
+  "license": "MIT OR Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./js/index.d.ts",
+      "default": "./js/index.mjs"
+    }
+  },
+  "files": [
+    "js/index.mjs",
+    "js/index.d.ts",
+    "js/player.mjs",
+    "js/worker.mjs",
+    "js/worklet.mjs",
+    "js/ring.mjs",
+    "js/engine.mjs",
+    "js/bundle.mjs",
+    "js/engine.wasm"
+  ]
+}

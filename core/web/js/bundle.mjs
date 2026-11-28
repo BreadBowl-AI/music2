@@ -132,7 +132,17 @@ export async function fetchBundle(url, { reads, integrity, maxBytes = MAX_BYTES,
   const stop = new AbortController();
   const stopped = () => refused("Opening the song was stopped.");
   if (signal?.aborted) throw stopped();
-  signal?.addEventListener("abort", () => stop.abort(), { once: true });
+  const abort = () => stop.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  try {
+    return await fetchAll({ base, host, want, maxBytes, cache, reads, signal, progress, stop, stopped });
+  } finally {
+    signal?.removeEventListener("abort", abort);
+  }
+}
+
+/** Steps 2 to 6, once the address is checked: the downloads `stop` stops. */
+async function fetchAll({ base, host, want, maxBytes, cache, reads, signal, progress, stop, stopped }) {
 
   let store = null;
   if (cache && globalThis.caches) {

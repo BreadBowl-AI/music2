@@ -20,11 +20,11 @@ pub const FORMAT: u64 = 1;
 
 /// A song, ready to render: its graph, its data and the packages it plays.
 pub struct Song {
-    flat: Flat,
-    data: DataSet,
-    packages: PackageSet,
-    view: Arc<View>,
-    sample_rate: u32,
+    pub(crate) flat: Flat,
+    pub(crate) data: DataSet,
+    pub(crate) packages: PackageSet,
+    pub(crate) view: Arc<View>,
+    pub(crate) sample_rate: u32,
 }
 
 impl Song {
