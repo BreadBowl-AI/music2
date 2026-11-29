@@ -2,9 +2,9 @@
 
 **In short**
 - `feed/1` is the set of messages an agent uses to play a track live: four acts (**open**, **put**, **status**, **close**) and one event, the feed's state.
-- The app speaks it over HTTP (`/api/feed/…`, [Playing live](live.md)). A web page that plays a song with `@music2/web` will speak it through its own relay. The messages are the same; only the way they travel differs.
+- The app speaks it over HTTP (`/api/feed/…`, [Playing live](live.md)). A web page that plays a song with `@music2/web` speaks it through its own relay, `song.feeds` ([Let an agent play](web-page.md#let-an-agent-play)). The messages are the same; only the way they travel differs.
 - This page is for anyone who writes a player or an agent: each body, each answer field with its meaning, the timing rules, the limits, and each refusal's exact words.
-- A fixture checks it: `crates/server/tests/fixtures/feed-protocol.json` lists the acts and what each answer must hold, and a test runs it against the app's routes. A change to a body, an answer or a refusal's words is a change to `feed/1`, said here.
+- A fixture checks it: `crates/server/tests/fixtures/feed-protocol.json` lists the acts and what each answer must hold, and a test runs it against the app's routes; the browser suite `web-feeds` runs it through a page's relay. A change to a body, an answer or a refusal's words is a change to `feed/1`, said here.
 
 ## The words
 
@@ -37,7 +37,7 @@ A field with `?` may be left out.
 | `track` | the track to open a feed on: its key, as `m2 check` lists it. At most one feed a track |
 | `lane` | which notes lane, when the track has more than one. Left out: its only one |
 | `low_bars` | the low mark, in bars: above 0, at most 64. Left out: 4 |
-| `as` | the agent's name, shown on the track's Live mark: the name of whoever opened it or put last. Send it on every put. Left out, the app uses the name in the request's `x-m2-as` header, else `agent` |
+| `as` | the agent's name, shown on the track's Live mark: the name of whoever opened it or put last. Send it on every put. Left out, the app uses the name in the request's `x-m2-as` header, else `agent`; a page's relay uses none (`writer` is `null`) |
 | `feed` | the feed, named by its track |
 | `from`, `to` | the beats the put writes: from `from` up to, not including, `to`. `from` is 0 or more, `to` is after it |
 | `notes` | the notes from `from` to `to`: a list, empty for a rest. Left out: empty |
@@ -127,7 +127,7 @@ The player looks at its feeds every 50 ms, so `low`, `empty` and `jump` come wit
 
 | Rule | What it means |
 |---|---|
-| The lock | while playing, the lock is the playhead plus a margin: two of the sound card's buffers, but at least 50 ms. Stopped, it is the playhead |
+| The lock | while playing, the lock is the playhead plus a margin: two of the sound card's buffers, but at least 50 ms (in a page, two of the engine's ring: 0.17 s at 48 kHz). Stopped, it is the playhead |
 | Before the lock | a put's note that starts before the lock is left out and counted in `late`. A note the feed holds there stays. A note already sounding is never cut |
 | Inside a loop | the lock goes round the loop's end: notes just after the loop's start are late too. Notes before the playhead in the loop are written for the next time round |
 | Past the lock | a put replaces every note the feed holds that starts in `[from, to)` past the lock |
@@ -177,6 +177,14 @@ A refusal is answered `{"error": "<words>"}`, in the app with the status 400. No
 | any | no song is open | `no project is open` |
 
 The app's envelope adds one: a `session` that isn't the open song's is refused with `the open song changed: read the state again (session <session> isn't open)`.
+
+A page's relay adds three, as `{"error"}` too:
+
+| When | The words |
+|---|---|
+| the act is `keep` | `Keep is the app's, not feed/1's: a page keeps what played with feed.played().` |
+| any other act | ``feed/1 has no act `<act>`: its acts are open, put, status and close.`` |
+| the song is closed | `This song is closed.` |
 
 When a feed is too dense for the tempo, `silent` says: `too many notes at once at this tempo: a feed plays at most 128 sounding together and 64 starting within 128 samples. Write them again, fewer.`
 

@@ -247,6 +247,8 @@ export const SUITES = [
   ["web-net", "web", { expect: 35, s: 20 }],
   // Track web-player: @music2/web's API in a page with the browser's own autoplay rule: open, play from a click, set, stop, seek, loop, the end, render, the MessagePort path, CORS; each refusal in words (WEB-9 to WEB-13).
   ["web-player", "web", { expect: 47, s: 45 }],
+  // Track web-feeds: feeds in a page: the feed/1 fixture through song.feeds, the relay; low, empty and jump once each; a put while playing lands on its beats, bit for bit (FEED-8, WEB-14).
+  ["web-feeds", "web", { expect: 47, s: 40 }],
   // Track web-bits: the 13 songs' bundles through @music2/web: render() is the record's 26; play() from beat 0 is the render's f32 bits for 10 s, shifted by the song's latency, isolated and through a MessagePort (RENDER-33).
   ["web-bits", "web", { expect: 69, s: 110 }],
   ["web-play", "web", { expect: 8, s: 45, tier: "nightly", why: "speed: starter plays 30 s through the worklet in real time with no underrun; the engine's Worker isn't a real-time thread, so a busy machine underruns with correct code" }],

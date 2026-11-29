@@ -2776,6 +2776,7 @@ name = "m2-web"
 version = "0.3.0"
 dependencies = [
  "anyhow",
+ "m2-feed",
  "m2-ir",
  "m2-runtime",
  "m2-song",

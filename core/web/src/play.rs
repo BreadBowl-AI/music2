@@ -2,20 +2,21 @@
 //! ([`m2_runtime::Engine`]) on the caller's thread, the web's Worker. Transport commands are its
 //! messages, applied at the next block line (RENDER-9); a control's value is written to its cells
 //! as the app writes a `SetCell` (RENDER-22); a sound that fails stops alone and is told
-//! (RENDER-25). A song with no loop ends where `m2 render` ends it. Plain Rust, as [`crate::Song`]
+//! (RENDER-25); a feed's notes are swapped in as the app's server sends them (FEED-2, WEB-14). A
+//! song with no loop ends where `m2 render` ends it. Plain Rust, as [`crate::Song`]
 //! is: it runs on any platform, with any kernel host.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
 
 use anyhow::{Result, bail};
-use m2_ir::{Flat, Origin};
+use m2_ir::{Flat, Kind, Origin};
 use m2_runtime::engine::Status;
 use m2_runtime::export::{SILENT, TAIL_MAX, TAIL_SILENCE};
 use m2_runtime::fault::{Code, Fault, Faults, Subject};
 use m2_runtime::transport::frame_of;
-use m2_runtime::{BLOCK, CallbackStamp, CellMap, CellSlots, Cmd, Engine, Envelope, Msg, Renderer};
-use m2_song::{Arrangement, TempoMap};
+use m2_runtime::{BLOCK, CallbackStamp, CellMap, CellSlots, Cmd, Engine, Envelope, LaneSwap, Msg, Renderer};
+use m2_song::{Arrangement, Note, TempoMap};
 
 use crate::Song;
 
@@ -116,6 +117,23 @@ impl Live {
         self.cell_seq += 1;
         self.slots.set(cells, value as f32, self.cell_seq);
         Ok(())
+    }
+
+    /// Play `notes` (song beats) as the feed of `module`'s notes lane `lane` from the next block
+    /// line (FEED-2, WEB-14): the lane's feed half, built here and swapped in by the engine as the
+    /// app's server sends it (`LaneSwap::Feed`, to the renderer that plays, by its slot). Whether
+    /// the lane plays here, and the words why the notes play nothing when they are too dense for
+    /// the song's tempo (they are sent empty then, as the app's are).
+    pub fn feed(&mut self, module: &str, lane: &str, notes: &[Note]) -> (bool, Option<String>) {
+        let r = self.engine.current().expect("a song's engine plays its renderer");
+        let notes_lane = |l: &&m2_runtime::LaneRef| l.module == module && l.lane == lane && matches!(l.kind, Kind::Events(_));
+        let Some(slot) = r.lane_slots().iter().position(|l| notes_lane(&l)) else { return (false, None) };
+        let generation = r.generation();
+        let (data, silent) = m2_feed::engine_data(notes, &self.tempo, self.rate, None);
+        self.seq += 1;
+        let msg = Msg::SwapLane { generation, slot: slot as u32, data: LaneSwap::Feed(Arc::new(data)) };
+        self.inbox.push_back(Envelope { seq: self.seq, msg });
+        (true, silent)
     }
 
     /// Render the next block: its frames, and what it did.
