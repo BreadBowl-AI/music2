@@ -32,7 +32,8 @@
 //                  long clip's canvas bounded around what shows at 192 px a beat, drawn again only
 //                  past it; a click's scroll taken in; agents' `seen` follows; a swipe, a key's scroll
 //                  and a write to `scrollLeft` pause Follow, a swipe straight down doesn't, and Follow
-//                  never takes a swipe back to the playhead; a drag holds the camera and Follow; the
+//                  never takes a swipe back to the playhead, nor comes back for a late poll's step
+//                  back inside the view's edge; a drag holds the camera and Follow; the
 //                  camera's own glide with Linux's flag, stopped by an edge, and none after a mouse's
 //                  notches
 //     notes        a diagonal swipe 1:1; no more notes than the view and its margins show; 120 events
@@ -50,7 +51,7 @@ import { drawings, rgb } from "./drawlib.mjs";
 import { expand } from "./graphlib.mjs";
 
 // At 2 device px a px, as the owner's Mac draws: the canvases' checks read the screen's own pixels (VIEW-12).
-const { browser, page, errors, posts, api, state, key, box, show, view } = await open(1440, 900, { dpr: 2 });
+const { browser, page, errors, posts, api, state, caughtUp, hold, key, box, show, view } = await open(1440, 900, { dpr: 2 });
 
 const near = (a, b, d = 1) => Math.abs(a - b) <= d;
 const json = (o) => JSON.stringify(o);
@@ -2470,6 +2471,44 @@ const post = (p, body) => api(p, { method: "POST", body: json(body) });
     await sleep(600);
     check(Math.abs((await scroll(tl)).x - kept) < 2, `a swipe of 200 px with the playhead in view keeps Follow paused: past 85% it doesn't page (${kept} → ${(await scroll(tl)).x})`);
   }
+  // A poll's answer that comes late puts the playhead back by the time it was on its way: just past
+  // the view's right edge, it shows inside again, past 85%. That is the clock's, not the playhead
+  // coming back into view (Q11): Follow stays paused, its page never taking the view from the hand.
+  await key("Space");
+  await until(async () => !(await status()).playing);
+  await key("Space");
+  await until(async () => (await status()).playing);
+  await pages((beatTo += 20));
+  {
+    await feed(at.x, at.y, swipe(10, -20, 0));
+    await frames();
+    await sleep(100);
+    const c = await arr();
+    const kept = (await scroll(tl)).x;
+    const w = c.view.w - c.margins.left;
+    const place = (beat) => beat * c.zoom - c.x;
+    await post("/seek", { beat: (c.x + w * 0.86) / c.zoom });
+    // The answer the page hears late: the server's now, the playhead in view past 85%.
+    const late = await status();
+    let release, caught = false;
+    const released = new Promise((r) => (release = r));
+    const off = await hold((r) => {
+      if (caught || r.method() !== "GET" || new URL(r.url()).pathname !== "/api/graph/status" || r.headers()["x-e2e"]) return 0;
+      caught = true;
+      return { until: released, answer: { status: 200, contentType: "application/json", body: json(late) } };
+    });
+    // The page's next poll held, and the playhead past the view's right edge by 40 px, as the page draws it.
+    const out = await until(async () => caught && place((await status()).beat) > w + 40, 3000);
+    await frames(3);
+    release();
+    await off();
+    await frames(3);
+    const was = place(late.beat);
+    check(
+      out && was > w * 0.85 && was < w && Math.abs((await scroll(tl)).x - kept) < 2,
+      `a poll that comes late, the playhead past the view's right edge (${out}), puts it back in view past 85% (${Math.round(was)} of ${w} px): Follow stays paused, the view at ${kept} (${(await scroll(tl)).x})`,
+    );
+  }
   // A drag holds the camera: a swipe and Follow move nothing until it is let go.
   await key("Space");
   await until(async () => !(await status()).playing);
@@ -2873,6 +2912,9 @@ const openBass = async (clip) => {
   await page.mouse.up();
   const dropped = await until(() => JSON.parse(fs.readFileSync(notesFile, "utf8")).clips.some((x) => x.start === 10), 8000);
   await until(async () => !!(await page.$('[data-lane="bass.notes"] [data-clip][data-start="10"]')), 8000);
+  // The page drawn at the drop's revision, not only the clip it moved itself (and the next check's
+  // counts start after it).
+  await caughtUp();
   await sleep(300);
   await frames(3);
   const d1 = await covered("bass.notes", 4, 10);
@@ -2888,6 +2930,8 @@ const openBass = async (clip) => {
   fs.writeFileSync(kickFile, JSON.stringify(kick));
   const want = kick.clips[0].notes[3].velocity;
   const heard = await until(async () => (await state()).timeline.tracks.find((t) => t.module === "kick")?.lanes.find((x) => x.key === "hits")?.clips[0].notes[3].velocity === want, 10000);
+  // The server has it before the page reads it: the page shows its revision.
+  await caughtUp();
   await sleep(500);
   await frames(3);
   const nz = await drawnN();
