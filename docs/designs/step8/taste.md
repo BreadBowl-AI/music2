@@ -1263,16 +1263,19 @@ itself (Tab bringing a focused bar into view, a key's scroll, a click's, a scrol
 taken in: on the box's `scroll`, a position more than 1 px from what the camera last wrote is the
 browser's. Follow pauses on a move across that isn't the app's own (the hand's or the browser's; a
 move straight down the tracks isn't one), until play starts again or the playhead comes back into
-view after being out of it (Q11): a hand that scrolls with the playhead in view is never undone by
-Follow's next page. Follow never comes back while the hand still moves the view (a swipe's events
-less than G apart, or its glide), and its page drops no swipe still arriving.
+view after being out of it, left of Follow's 85% (Q11): a hand that scrolls with the playhead in view
+is never undone by Follow's next page, nor is one whose playhead shows just inside the right edge
+again because a poll's answer came late (the clock's own step back). Follow never comes back while
+the hand still moves the view (a swipe's events less than G apart, or its glide), and its page drops
+no swipe still arriving.
 - *Why:* WebKit keeps scroll positions in whole pixels while the camera keeps fractions, so the
   camera compares the box only with what it wrote (the note's §4, C6, C8).
 - *Today:* since track `camera`: `useCamera`'s writer; the app's moves in `SongTimeline.tsx`,
   `NodeGraph.tsx`, `PictureView.tsx`, `NoteView.tsx` and `lib/pointer.ts`, none of which calls
   `scrollIntoView` or writes `scrollLeft`. Tested by `camera` (a swipe, a key's scroll and a write to
   `scrollLeft` while playing each pausing Follow; a swipe straight down not pausing it; a swipe back
-  to the playhead moving 1:1 to its end; tracks made shorter at the foot stopping the camera, moved
+  to the playhead moving 1:1 to its end; a poll that comes late, putting the playhead back inside the
+  right edge past 85%, leaving Follow paused; tracks made shorter at the foot stopping the camera, moved
   by `clamp`; agents' `seen` following the camera; Tab to an
   off-screen bar and a test's click taken in) and `pl-zoom` (Follow).
 
