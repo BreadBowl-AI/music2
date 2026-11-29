@@ -15,6 +15,20 @@ design for whatever you pick up. Older versions of this page, with each track's 
   8.7 to 9.5 min (their tests 7.7 to 8.4), the first job's start to ci-ok's end 17.9 min; main's run before:
   parts 14.5 to 19.5 min, 20.2 min. A fourth part might cut about 2 minutes more (not tried).
 
+- **The web's watchdog, and anyone's pack in a page (track `web-watchdog`, 2026-11-29).** `m2 export --web` no
+  longer refuses a stranger's pack (WEB-4): it goes in, and `controls.json`'s new `sounds` names each sound that
+  runs its code as ABI-7's words do (`Namer::slow_sound`). A page plays it only when cross-origin isolated, and
+  refuses it in words elsewhere. There the watchdog (WEB-15): the runtime's web host gives the page each call into
+  a stranger's module with its box and ABI-6's limit (live 100 ms, offline 5 s; the web's live plan is now
+  prepared for live, `Renderer::new_live`), the glue writes them in a shared mark, and the page's thread looks
+  every 10 ms; a call past its limit stops the Worker (`terminate()`), and a new one opens the bundle again with
+  that box left out (`Renderer::leave_out`), is sent the controls set, the loop, a seek to where the song was, the
+  feeds' notes and Play, and `fault` says it once. `render()` that reaches it is refused after 5 s; the song plays
+  on. Suite `web-watchdog` (PR tier, 18 checks, with the fixture pack `@test/spin`): stopped 110 ms after the page
+  saw the call, the new Worker playing 51 ms later, its frames bit for bit the song's without that note; the
+  page's event loop at most 11 ms late. Guide: [When a sound takes too long](docs/guide/web-page.md#when-a-sound-takes-too-long).
+  Departures: the note's `web-watchdog` row. Left (gap 64): a birth too slow has no suite in a page.
+
 - **Feeds in a web page (track `web-feeds`, 2026-11-29).** An agent plays a track of a song in a page through
   `feed/1`, the app's feed messages (WEB-14): `song.feeds` is the relay (`handle(act, body)` gives the app's
   answers, refusals as `{error}`; `on(f)` the events), `song.feed(track, { lowBars, writer })` a `Feed` (`put`,

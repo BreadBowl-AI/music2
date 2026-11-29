@@ -262,7 +262,7 @@ On the web there are no epochs, and nothing can stop a call on the AudioWorklet'
 4. **Part 2 renders from the IR; song code in a page is Part 3, in QuickJS built to WebAssembly.**
    - *Why:* V8's `Math` gives other bits (measured), and the rest of the build (sites, source places) is QuickJS's. The same `m2-script` gives the same IR by construction.
 5. **One core in Part 2.** Threads wait for a song that needs them, and for the choice of nightly `build-std` or another target.
-6. **No time limit in Part 2**, since only std and music2's own packs play. Anyone's pack on the web (Part 3) gets the Worker watchdog first.
+6. **No time limit in Part 2**, since only std and music2's own packs play. Anyone's pack on the web (Part 3) gets the Worker watchdog first. Built in the web player note's track `web-watchdog` ([WEB-15](../../architecture.md#the-web)): the page stops a Worker stuck in a stranger's call past ABI-6's limit, and a new one plays on without that sound.
 
 ## Risks
 
