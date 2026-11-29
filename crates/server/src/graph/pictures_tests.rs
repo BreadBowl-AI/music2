@@ -532,8 +532,8 @@ fn a_sound_greyed_at_rest_stays_greyed_through_a_drag() {
 
 // CARD-67: a stop for a song no longer open (the window's card goes as the song closes, or as
 // another opens) ends nothing, since its asks ended with the song, and is answered `{}`, never
-// refused: a window that lets go of its picture as the song closes is not told off for it. An ask
-// for it is refused, saying to refresh.
+// refused: a window that lets go of its picture as the song closes is not told off for it. An
+// agent's ask for it is refused, saying to refresh.
 #[test]
 fn a_stop_for_a_song_no_longer_open_is_answered() {
     let rig = Rig::new();
@@ -541,6 +541,21 @@ fn a_stop_for_a_song_no_longer_open_is_answered() {
     rig.ask("w1", "curve", true);
     let _ = rig.graph.close();
     assert_eq!(rig.graph.picture(token, rev, "w1", ("lead", &node, "curve"), false).unwrap(), json!({}));
-    let e = rig.graph.picture(token, rev, "w1", ("lead", &node, "curve"), true).unwrap_err();
+    let agent = crate::caller::Caller::agent(Some("claude"), None);
+    let e = crate::caller::as_caller(agent, || rig.graph.picture(token, rev, "agent:claude", ("lead", &node, "curve"), true)).unwrap_err();
     assert!(e.to_string().contains("refresh it first"), "{e}");
+}
+
+// CARD-67: a window asks again every few seconds, so its ask can reach the server after another
+// song opens and before the window hears of it (the export suite's 400 on the Mac's nightly). It
+// is answered `{}`, drawing nothing; the window then asks by the song it shows. Refused, it was an
+// error in the page's console. Here the song closes; `routes_8b_tests.rs` opens another, over HTTP.
+#[test]
+fn a_windows_ask_for_a_song_no_longer_open_is_answered() {
+    let rig = Rig::new();
+    let (token, rev, node) = (rig.token(), rig.revision(), rig.card()["id"].as_str().unwrap().to_string());
+    rig.ask("w1", "curve", true);
+    let _ = rig.graph.close();
+    let asked = rig.graph.picture(token, rev, "w1", ("lead", &node, "curve"), true).map_err(|e| e.to_string());
+    assert_eq!(asked, Ok(json!({})), "the window's ask for the song before");
 }
