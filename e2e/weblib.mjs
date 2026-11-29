@@ -1,11 +1,12 @@
-// What the web engine's suites share (web-renders, web-play; the web engine note, track
+// What the web engine's suites share (web-renders, web-play, web-bits; the web engine note, track
 // `web-chrome`): the songs' web bundles, made by core/web/bundles.sh; a static server on this
 // computer, cross-origin isolated (COOP and COEP), serving the glue (core/web/js), the engine
 // module and the bundles; and headless Chrome on a blank page of it. Node's own modules and
 // puppeteer-core only.
 //
 //   /                  a blank page
-//   /js/<file>         core/web/js
+//   /plain/            a blank page that isn't cross-origin isolated (no COOP, no COEP)
+//   /js/<file>         core/web/js, and /js/engine.wasm, where @music2/web's index.mjs looks for it
 //   /engine.wasm       the engine module (m2-web built for wasm32-unknown-unknown)
 //   /bundles/<name>/   a bundle
 //   /changed/<name>/   the same bundle, the first byte of its ir.json changed (a file that isn't
@@ -49,10 +50,11 @@ export async function serve({ engine, bundles: dir }) {
     const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
     if (url.split("/").includes("..")) return res.writeHead(400, isolated).end();
     if (url === "/") return res.writeHead(200, { ...isolated, "Content-Type": "text/html" }).end("<!doctype html><title>m2 web</title>");
+    if (url === "/plain/") return res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>m2 web</title>");
     let file = null;
     let changed = false;
-    if (url.startsWith("/js/")) file = path.join(REPO, "core/web/js", url.slice(4));
-    else if (url === "/engine.wasm") file = engine;
+    if (url === "/engine.wasm" || url === "/js/engine.wasm") file = engine;
+    else if (url.startsWith("/js/")) file = path.join(REPO, "core/web/js", url.slice(4));
     else if (url.startsWith("/bundles/")) file = path.join(dir, url.slice(9));
     else if (url.startsWith("/changed/")) [file, changed] = [path.join(dir, url.slice(9)), url.endsWith("/ir.json")];
     if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404, isolated).end();
