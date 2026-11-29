@@ -425,9 +425,9 @@ export default function SongTimeline({
   // Follow the playhead while playing (Q11, taste.md §5.1): when it passes 85% of the view, or is
   // out of it, the view pages so it sits at 15%. A move across that isn't the app's own (a swipe, a
   // key's scroll, a scrollbar, a click's: VIEW-9) pauses it until play starts again or the playhead
-  // is back in view; a move straight down the tracks doesn't. A drag holds the view still: Follow
-  // catches up after (VIEW-8). It never comes back while the hand moves the view, and its page
-  // never drops a swipe still arriving.
+  // is back in view, left of 85%; a move straight down the tracks doesn't. A drag holds the view
+  // still: Follow catches up after (VIEW-8). It never comes back while the hand moves the view, and
+  // its page never drops a swipe still arriving.
   const paused = useRef(false);
   useEffect(() => {
     paused.current = false;
@@ -458,7 +458,10 @@ export default function SongTimeline({
           away = true;
           return;
         }
-        if (!away) return;
+        // Back in view is back where Follow keeps it, left of 85%. A playhead put back just inside
+        // the right edge is the clock's: a poll that came late says the beat as it was when it left
+        // (a seek or a loop there too), and Follow's page would take the view from the hand.
+        if (!away || at > w * 0.85) return;
         paused.current = false;
       }
       if (at < 0 || at > w * 0.85) camera.to(b * zoom - w * 0.15, undefined, undefined, { swipe: "keep" });
