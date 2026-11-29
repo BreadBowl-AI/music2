@@ -365,8 +365,12 @@ pub extern "C" fn m2_feed_song() -> u32 {
 pub unsafe extern "C" fn m2_feed(meta: *mut u8, meta_len: usize, notes: *mut u8, len: usize) -> u32 {
     let (meta, notes) = unsafe { (taken(meta, meta_len), taken(notes, len)) };
     let numbers: Vec<f64> = notes.as_chunks::<8>().0.iter().map(|b| f64::from_le_bytes(*b)).collect();
-    let notes: Vec<m2_song::Note> =
-        numbers.as_chunks::<4>().0.iter().map(|&[pitch, start, length, velocity]| m2_song::Note { pitch, start, length, velocity }).collect();
+    let notes: Vec<m2_song::Note> = numbers
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&[pitch, start, length, velocity]| m2_song::Note { pitch, start, length, velocity })
+        .collect();
     let done = serde_json::from_slice::<serde_json::Value>(&meta).map_err(anyhow::Error::from).and_then(|m| {
         let (feed, lane) = (m["feed"].as_str().unwrap_or_default(), m["lane"].as_str().unwrap_or_default());
         LIVE.with_borrow_mut(|l| match l {

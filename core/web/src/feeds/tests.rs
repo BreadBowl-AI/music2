@@ -37,7 +37,10 @@ fn whys(f: &mut Feeds, at: Duration) -> Vec<Value> {
 fn an_open_is_checked_as_the_apps_is() {
     let mut f = feeds();
     let error = |f: &mut Feeds, body: Value| act(f, "open", body, ms(0))["error"].as_str().unwrap_or_default().to_string();
-    assert_eq!(error(&mut f, json!({"track": "song"})), "song isn't a track: a feed plays a track's notes, which shows Live on its header.");
+    assert_eq!(
+        error(&mut f, json!({"track": "song"})),
+        "song isn't a track: a feed plays a track's notes, which shows Live on its header."
+    );
     assert_eq!(error(&mut f, json!({"track": "bus"})), "bus isn't a track: a feed plays a track's notes, which shows Live on its header.");
     assert_eq!(error(&mut f, json!({"track": "drums"})), "The song has no track `drums`: `m2 check` lists its tracks and their lanes.");
     assert_eq!(error(&mut f, json!({"track": "bass", "lane": "cutoff"})), "bass has no notes lane `cutoff`: it has notes.");
