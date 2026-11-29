@@ -6,7 +6,8 @@
 //
 //   /                  a blank page
 //   /js/<file>         core/web/js
-//   /engine.wasm       the engine module (m2-web built for wasm32-unknown-unknown)
+//   /engine.wasm       the engine module (m2-web built for wasm32-unknown-unknown); also at
+//                      /js/engine.wasm, beside the glue, where @music2/web's index.mjs loads it
 //   /bundles/<name>/   a bundle
 //   /changed/<name>/   the same bundle, the first byte of its ir.json changed (a file that isn't
 //                      the one its manifest lists)
@@ -53,6 +54,8 @@ export async function serve({ engine, bundles: dir }) {
     let changed = false;
     if (url.startsWith("/js/")) file = path.join(REPO, "core/web/js", url.slice(4));
     else if (url === "/engine.wasm") file = engine;
+    // Where @music2/web's index.mjs loads it from: beside itself (WEB-9).
+    if (url === "/js/engine.wasm") file = engine;
     else if (url.startsWith("/bundles/")) file = path.join(dir, url.slice(9));
     else if (url.startsWith("/changed/")) [file, changed] = [path.join(dir, url.slice(9)), url.endsWith("/ir.json")];
     if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) return res.writeHead(404, isolated).end();

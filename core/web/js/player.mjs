@@ -23,8 +23,12 @@
 //   await p.set(origin, value)                a control's cells: { at }, the play's frame its
 //                                             block line is
 //   const [left, right, from] = await p.capture(frames)  the next frames the play makes
+//   await p.feedSong()                        what a page's feeds need of the song (WEB-14)
+//   await p.feed(feed, lane, notes)           a feed's notes into its lane's feed half, at the
+//                                             next block line: { heard, silent, at }
 //   p.on(f)                                   f({ event: "state", state } | { event: "fault",
-//                                             fault }) for each the Worker tells; returns the off
+//                                             fault } | { event: "heard", heard }) for each the
+//                                             Worker tells; returns the off
 //   p.state()                                 { written, read, underruns, filled, stopped } of a
 //                                             SharedArrayBuffer ring (null with a MessagePort)
 //   p.isolated, p.context, p.streaming        the play's kind, its context, and whether it runs
@@ -154,6 +158,12 @@ export async function player({ engine }) {
     },
     set(origin, value) {
       return ask({ op: "set", origin, value });
+    },
+    async feedSong() {
+      return (await ask({ op: "feeds" })).song;
+    },
+    feed(feed, lane, notes) {
+      return ask({ op: "feed", feed, lane, notes }, [notes.buffer]);
     },
     async capture(frames) {
       const { left, right, from } = await ask({ op: "capture", frames });

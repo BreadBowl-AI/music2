@@ -29,6 +29,13 @@
 //                                            heard (transport frames), playing, ended, loop
 //     live.at(frame)                         { beat, bar, seconds } of a song frame
 //     live.faults()                          the sounds that stopped: [{ code, words }]
+//     live.feed(feed, lane, notes)           a feed's notes (a Float64Array, four numbers a note:
+//                                            pitch, start, length, velocity) as the lane's feed
+//                                            half from the next block line: { heard, silent }
+//   song.forFeeds()                          what a page's feeds need of the song (WEB-14)
+//   const feeds = engine.feeds(info)         the song's feeds, in an instance on the page's
+//                                            thread (WEB-14; feeds.mjs): feeds.ask(req, at),
+//                                            feeds.sending()
 //
 // A failure throws an Error in the engine's words. Bytes move only by TypedArray copies
 // (`Uint8Array.prototype.set`), never a float at a time (decision 1's reason).
@@ -192,6 +199,10 @@ export async function load(bytes) {
           check(engine.m2_render(from, seconds ?? -1));
           return given();
         },
+        forFeeds() {
+          check(engine.m2_feed_song());
+          return JSON.parse(text.decode(given()));
+        },
         live() {
           check(engine.m2_live());
           return {
@@ -224,6 +235,12 @@ export async function load(bytes) {
             faults() {
               return engine.m2_faults() ? JSON.parse(text.decode(given())) : [];
             },
+            feed(feed, lane, notes) {
+              const m = utf8.encode(JSON.stringify({ feed, lane }));
+              const b = new Uint8Array(notes.buffer, notes.byteOffset, notes.byteLength);
+              check(engine.m2_feed(put(m), m.length, put(b), b.length));
+              return JSON.parse(text.decode(given()));
+            },
           };
         },
         play({ from = 0 } = {}) {
@@ -236,6 +253,24 @@ export async function load(bytes) {
               return [new Float32Array(memory, at, frames), new Float32Array(memory, at + 4 * frames, frames)];
             },
           };
+        },
+      };
+    },
+    /** The song's feeds, in this instance (WEB-14; on the page's thread): `info` is what they
+     * need of the song. `ask(req, at)` one request, at `at` ms on the page's clock: its answer;
+     * `sending()` the notes of the last send, four numbers a note. */
+    feeds(info) {
+      const ask = (req, at) => {
+        const b = utf8.encode(JSON.stringify(req));
+        check(engine.m2_feeds(put(b), b.length, at));
+        return JSON.parse(text.decode(given()));
+      };
+      ask({ ...info, op: "new" }, 0);
+      return {
+        ask,
+        sending() {
+          mine();
+          return new Float64Array(engine.memory.buffer, engine.m2_feeds_sending(), engine.m2_feeds_sending_len()).slice();
         },
       };
     },

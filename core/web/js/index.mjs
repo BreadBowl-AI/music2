@@ -1,17 +1,23 @@
-// In short: @music2/web, a music2 song in a web page (WEB-9 to WEB-13; the web player note,
-// section 1). `open` fetches a song's web bundle (what `m2 export --web` writes) and starts music2's
-// engine in a Worker; the Song it gives plays, stops, seeks, loops, sets a knob and renders, and
-// tells what happened. It loads its own files from beside this one, and the bundle from the URL
-// given; nothing else. Types: index.d.ts.
+// In short: @music2/web, a music2 song in a web page (WEB-9 to WEB-14; the web player note,
+// sections 1 and 6). `open` fetches a song's web bundle (what `m2 export --web` writes) and starts
+// music2's engine in a Worker; the Song it gives plays, stops, seeks, loops, sets a knob and
+// renders, and tells what happened; an agent plays a track live through its feeds (feeds.mjs). It
+// loads its own files from beside this one, and the bundle from the URL given; nothing else.
+// Types: index.d.ts.
 //
 //   import { open } from "@music2/web";
 //   const song = await open("https://example.com/songs/starter/", { integrity: "sha256-…" });
 //   button.onclick = () => song.play();
 //   song.set("song.ts#1/@db", -6);
+import { feedsOf } from "./feeds.mjs";
 import { player } from "./player.mjs";
 
 /** What the suites reach a song's engine by (music2's own, not the API). */
 const TAP = Symbol.for("@music2/web tap");
+/** The ring between the Worker and the worklet, in frames (85 ms at 48 kHz): the feeds' lock is
+ * two of it (WEB-14). */
+const RING = 4096;
+const ENGINE = new URL("./engine.wasm", import.meta.url);
 const fail = (words) => new Error(words);
 
 /** WEB-9: what a browser must have to play a song, the first it lacks. */
@@ -27,7 +33,7 @@ export async function open(url, { integrity, maxBytes, cache, context, signal, p
   const missing = lacking();
   if (missing) throw fail(`This browser can't play music2 songs: it has no ${missing}.`);
   if (signal?.aborted) throw fail("Opening the song was stopped.");
-  const p = await player({ engine: new URL("./engine.wasm", import.meta.url) });
+  const p = await player({ engine: ENGINE });
   try {
     await p.open(url, { integrity, maxBytes, cache, signal, progress });
   } catch (e) {
@@ -53,9 +59,17 @@ function song(p, given) {
   let lastSet = null;
   /** The stream's start, while it starts: a second play() waits for it. */
   let starting = null;
-  p.on(({ event, state, fault }) => {
+  const sampleRate = m.song.sample_rate;
+  const tracks = m.tracks.map(({ key, label, lanes, feed }) => ({ key, label, lanes, feed }));
+  // WEB-14: the song's feeds, on this thread.
+  const feeds = feedsOf({ player: p, engine: ENGINE, tracks, ring: RING / sampleRate });
+  p.on(({ event, state, fault, heard }) => {
+    if (event === "heard") return feeds.heard(heard);
     if (event === "state") {
-      if (state.why === "ended") ended = true;
+      if (state.why === "ended") {
+        ended = true;
+        feeds.moved("ended");
+      }
       const s = { ...state, isolated: p.isolated };
       for (const f of listeners.state) f(s);
     } else if (event === "fault") for (const f of listeners.fault) f(fault);
@@ -66,12 +80,17 @@ function song(p, given) {
   // Once a song is open, its Worker refuses neither: it fails only when it has stopped, which
   // `play` and `render` say.
   const cmd = (c, args) => p.cmd(c, args).catch(() => {});
+  /** A transport command, told to the feeds as it is sent (WEB-14). */
+  const move = (c, args = {}) => {
+    feeds.moved(c, { beat: args.beat, loop: c === "loop" ? (args.start === undefined ? null : args) : undefined });
+    cmd(c, args);
+  };
 
   const s = {
     name: m.song.name,
-    sampleRate: m.song.sample_rate,
+    sampleRate,
     seconds: m.song.seconds,
-    tracks: m.tracks.map(({ key, label, lanes, feed }) => ({ key, label, lanes, feed })),
+    tracks,
     controls,
 
     async play() {
@@ -91,10 +110,12 @@ function song(p, given) {
       if (p.streaming || starting) {
         // The stream runs, or is starting: its next block line plays.
         await starting;
-        if (fromStart) cmd("seek", { beat: 0 });
-        cmd("play");
+        if (fromStart) move("seek", { beat: 0 });
+        move("play");
       } else {
-        starting = p.start({ context, play: true, seek: fromStart ? 0 : undefined });
+        if (fromStart) feeds.moved("seek", { beat: 0 });
+        feeds.moved("play");
+        starting = p.start({ context, frames: RING, play: true, seek: fromStart ? 0 : undefined });
         try {
           await starting;
         } finally {
@@ -105,21 +126,21 @@ function song(p, given) {
     },
     stop() {
       open();
-      cmd("stop");
+      move("stop");
     },
     seek(beat) {
       open();
       if (typeof beat !== "number" || !Number.isFinite(beat) || beat < 0) throw fail(`seek takes a beat: a number, 0 or more, not ${String(beat)}.`);
       ended = false;
-      cmd("seek", { beat });
+      move("seek", { beat });
     },
     loop(range) {
       open();
-      if (range === null) return cmd("loop");
+      if (range === null) return move("loop");
       const { start, end } = range ?? {};
       const beat = (b) => typeof b === "number" && Number.isFinite(b) && b >= 0;
       if (!beat(start) || !beat(end) || !(start < end)) throw fail("A loop is { start, end } in beats, 0 or more, with start before end; or null for none.");
-      cmd("loop", { start, end });
+      move("loop", { start, end });
     },
     set(control, value) {
       open();
@@ -140,6 +161,13 @@ function song(p, given) {
       const [left, right] = samples(bytes);
       return { left, right, wav: () => new Blob([bytes], { type: "audio/wav" }) };
     },
+    /** WEB-14: a feed on `track`, opened by the page: a Feed. */
+    feed(track, options) {
+      if (closed) return Promise.reject(fail("This song is closed."));
+      return feeds.feed(track, options);
+    },
+    /** WEB-14: feed/1 for a relay. */
+    feeds: feeds.relay,
     on(event, f) {
       open();
       const set = listeners[event];
@@ -150,6 +178,7 @@ function song(p, given) {
     async close() {
       if (closed) return;
       closed = true;
+      feeds.close();
       await starting?.catch(() => {});
       if (p.streaming) await p.stop();
       p.close();
