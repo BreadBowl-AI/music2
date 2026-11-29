@@ -1,10 +1,11 @@
-// What the web engine's suites share (web-renders, web-play; the web engine note, track
+// What the web engine's suites share (web-renders, web-play, web-bits; the web engine note, track
 // `web-chrome`): the songs' web bundles, made by core/web/bundles.sh; a static server on this
 // computer, cross-origin isolated (COOP and COEP), serving the glue (core/web/js), the engine
 // module and the bundles; and headless Chrome on a blank page of it. Node's own modules and
 // puppeteer-core only.
 //
 //   /                  a blank page
+//   /plain/            a blank page that isn't cross-origin isolated (no COOP, no COEP)
 //   /js/<file>         core/web/js
 //   /engine.wasm       the engine module (m2-web built for wasm32-unknown-unknown); also at
 //                      /js/engine.wasm, beside the glue, where @music2/web's index.mjs loads it
@@ -50,6 +51,7 @@ export async function serve({ engine, bundles: dir }) {
     const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
     if (url.split("/").includes("..")) return res.writeHead(400, isolated).end();
     if (url === "/") return res.writeHead(200, { ...isolated, "Content-Type": "text/html" }).end("<!doctype html><title>m2 web</title>");
+    if (url === "/plain/") return res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>m2 web</title>");
     let file = null;
     let changed = false;
     if (url.startsWith("/js/")) file = path.join(REPO, "core/web/js", url.slice(4));

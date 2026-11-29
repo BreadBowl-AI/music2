@@ -188,6 +188,12 @@ impl Live {
         (beat, self.arrangement.bar_at(beat).0 + 1, seconds)
     }
 
+    /// How late the song's output is, in frames: its total latency `L` (RENDER-19). A block's
+    /// frames are the song `L` frames before its line.
+    pub fn latency(&self) -> u32 {
+        self.engine.current().map_or(0, Renderer::latency)
+    }
+
     /// The sounds that stopped since the last look, each as its code (DIAG-2) and in words.
     pub fn faults(&self) -> Vec<(&'static str, String)> {
         self.faults.drain().into_iter().map(|f| (f.code.diag(), self.words(&f))).collect()

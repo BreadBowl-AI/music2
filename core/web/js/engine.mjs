@@ -28,6 +28,8 @@
 //                                            over the engine's memory: copy them out), line and
 //                                            heard (transport frames), playing, ended, loop
 //     live.at(frame)                         { beat, bar, seconds } of a song frame
+//     live.latency()                         how late it plays, in frames (RENDER-19's L): a
+//                                            block's frames are the song L frames before its line
 //     live.faults()                          the sounds that stopped: [{ code, words }]
 //     live.feed(feed, lane, notes)           a feed's notes (a Float64Array, four numbers a note:
 //                                            pitch, start, length, velocity) as the lane's feed
@@ -231,6 +233,9 @@ export async function load(bytes) {
             at(frame) {
               const [beat, bar, seconds] = new Float64Array(engine.memory.buffer, engine.m2_at(frame), 3);
               return { beat, bar, seconds };
+            },
+            latency() {
+              return engine.m2_latency();
             },
             faults() {
               return engine.m2_faults() ? JSON.parse(text.decode(given())) : [];

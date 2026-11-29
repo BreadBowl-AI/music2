@@ -9,7 +9,8 @@
 //   { op: "open", bundle, integrity, maxBytes, cache }
 //                                        a web bundle, fetched and checked (bundle.mjs, WEB-8), given
 //                                        to the engine and opened, ready to play: answers { song,
-//                                        manifest, controls }. Meanwhile { id, progress: [done,
+//                                        manifest, controls, latency } (latency: how late it
+//                                        plays, in frames, RENDER-19). Meanwhile { id, progress: [done,
 //                                        total] }, in bytes, as they come
 //   { op: "abort", of }                  stops the open `of`: "Opening the song was stopped."
 //   { op: "render", from, seconds }      a WAV, as song.render: answers { wav } (transferred)
@@ -170,7 +171,7 @@ const ops = {
       [made, given, told, toldFeeds, applied, underruns, capture] = [0, [], 0, 0, 0, 0, null];
       history.length = 0;
       const controls = files.find(([p]) => p === "controls.json")?.[1];
-      return { song: manifest.song, manifest, controls: controls ? JSON.parse(new TextDecoder().decode(controls)) : { controls: [] } };
+      return { song: manifest.song, manifest, controls: controls ? JSON.parse(new TextDecoder().decode(controls)) : { controls: [] }, latency: live.latency() };
     } finally {
       opening.delete(id);
     }

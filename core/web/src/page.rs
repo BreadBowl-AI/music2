@@ -16,8 +16,8 @@
 //! `m2_next` (its next frames, planar `f32` at `m2_played`: the lefts, then the rights), each 0 or
 //! 1 as `m2_open` is; `m2_live` (the song ready to play as the app plays it: WEB-11), `m2_cmd` (a
 //! transport command), `m2_set` (a control's cells, WEB-13), `m2_step` (its next block, at
-//! `m2_played`, and what it did at `m2_stepped`), `m2_at` (a frame's beat, bar and seconds) and
-//! `m2_faults` (the sounds that stopped, WEB-12); `m2_feed_song` (what a page's feeds need of the
+//! `m2_played`, and what it did at `m2_stepped`), `m2_at` (a frame's beat, bar and seconds),
+//! `m2_latency` (how late it plays: RENDER-19's `L`), `m2_faults` (the sounds that stopped, WEB-12); `m2_feed_song` (what a page's feeds need of the
 //! song) and `m2_feed` (a feed's notes, into the lane's feed half: WEB-14); `m2_feeds`, with
 //! `m2_feeds_sending` and `m2_feeds_sending_len`, the song's feeds themselves, in a second
 //! instance of this module on the page's thread (WEB-14); `m2_asset_read` and `m2_scratch`, which serve a kernel's
@@ -329,6 +329,13 @@ pub extern "C" fn m2_at(frame: f64) -> *const f64 {
     });
     AT.set(at);
     AT.with_borrow(|a| a.as_ptr())
+}
+
+/// How late the song ready to play is, in frames: its latency `L` (RENDER-19). 0 when no song is
+/// ready to play.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_latency() -> u32 {
+    LIVE.with_borrow(|l| l.as_ref().map_or(0, Live::latency))
 }
 
 /// The sounds that stopped since the last call (WEB-12), as JSON in [`m2_out`]: a list of
