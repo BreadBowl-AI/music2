@@ -171,7 +171,11 @@ function drawFades(canvas: HTMLCanvasElement, shape: Shape, fadeIn: number, fade
   if (g) paintFades(g, shape, fadeIn, fadeOut, x0, canvas.width, canvas.height, line, window.devicePixelRatio || 1);
 }
 
-/** One tile: drawn once it is on screen, and again when what it shows changes. */
+/**
+ * One tile: drawn once it is on screen, and again when what it shows changes. Its canvas is there
+ * before it is first painted (the observer hears it is on screen a frame or more later), so it says
+ * `data-drawn` once it is: what a test reads its pixels after.
+ */
 function Tile({ x0, width, height, peaks, shape, fades, ink }: { x0: number; width: number; height: number; peaks: Peaks; shape: Shape; fades: [number, number]; ink: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [seen, setSeen] = useState(false);
@@ -188,6 +192,7 @@ function Tile({ x0, width, height, peaks, shape, fades, ink }: { x0: number; wid
     draw(el, peaks, shape, x0, width, height, ink);
     const muted = getComputedStyle(el).getPropertyValue("--color-fg-muted").trim() || "#6b7076";
     drawFades(el, shape, fades[0], fades[1], x0, muted);
+    el.dataset.drawn = "";
   }, [seen, peaks, shape, x0, width, height, ink, fades]);
   return <canvas ref={ref} data-wave-tile={x0 / TILE} className="absolute top-0 h-full" style={{ left: x0, width }} />;
 }
