@@ -15,6 +15,13 @@ design for whatever you pick up. Older versions of this page, with each track's 
   8.7 to 9.5 min (their tests 7.7 to 8.4), the first job's start to ci-ok's end 17.9 min; main's run before:
   parts 14.5 to 19.5 min, 20.2 min. A fourth part might cut about 2 minutes more (not tried).
 
+- **The same bits on the web (track `web-bits`, 2026-11-29).** The suite `web-bits` (PR tier, 69 checks, about
+  2 min) opens each of the 13 songs of `e2e/renders.sha256` from its bundle through `@music2/web`: `render()` is
+  the record's 26 files, and `play()` from beat 0, captured as the Worker writes the ring, is the render's `f32`
+  bits for 10 s, through the shared ring and through a `MessagePort` (RENDER-33). All 13 match. The shift is the
+  song's latency as the engine tells it (`m2_latency`, the tap's `latency`: 92 frames for `clip`). What is proved
+  where: the web player note, section 5.
+
 - **`@music2/web`, a song in a web page (track `web-player`, 2026-11-29).** `core/web` is the package (its
   `package.json` private, no version: publishing is the owner's call; `js/index.mjs`, a hand-written `index.d.ts`):
   `open(url, { integrity, maxBytes, cache, context, signal, progress })` gives a `Song` with `name`, `sampleRate`,
@@ -25,7 +32,7 @@ design for whatever you pick up. Older versions of this page, with each track's 
   outside a click; a page without COOP and COEP plays through a `MessagePort`. `controls.json` gained `settings`, so
   a setting is refused in its own words. Guide: [A song in your web page](docs/guide/web-page.md). Suite
   `web-player` (PR tier, 46 checks, Chrome with its own autoplay rule). Departures: the note's `web-player` row.
-  Next: `web-bits` (the 13 bundles' renders and live from 0 against the record) and `web-feeds`.
+  Next: `web-feeds`.
 
 - **A page fetches a web bundle, checked (track `web-net`, 2026-11-28).** `core/web/js/bundle.mjs`'s `fetchBundle`,
   which the engine's Worker runs (`player.open(url, { integrity, maxBytes, cache })`), is `@music2/web`'s loader

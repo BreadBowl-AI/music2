@@ -329,3 +329,18 @@ All in [probe/](probe/). Run it with `docs/designs/live/probe/run.sh <out dir>`.
 | `run.sh` | all of it, both inputs |
 
 The run that gave the numbers in this note: Rust 1.99.0, wasmtime 50.0.2, Node 24.22.2, Chrome headless shell 133.0.6943.141, on 2026-11-28.
+
+## What is proved where
+
+The web's bits, after Part 2 and the web player note's tracks ([web-player.md](web-player.md), section 5):
+
+| Where | What is proved | By |
+|---|---|---|
+| The app's engine, native | live through the player, from 0, is the export on every pure fixture (the 13 songs), shifted by `L`; the stream from files given as bytes, in blocks of 1 to 4,096 frames, is each of the 26 renders | `core/play/tests/bit_identity.rs`; `the_streams_from_bytes_are_the_renders` (`core/session/tests/stream_bytes.rs`) |
+| Node 24 | the engine built to WebAssembly renders the 26 from the 13 bundles to the record's bits | `core/web/renders.sh` (`ci/pr.sh`'s "web renders" row) |
+| A Chrome Worker, offline | the 26 renders; each song's stream, 6 s from 4 s in, is its render's samples; the worklet copies subnormals unflushed | `web-renders` |
+| A Chrome Worker, live, cross-origin isolated (the shared ring) | `play()` from beat 0, captured as the Worker writes the ring, is each of the 13 songs' render, `f32` bit for bit, for 10 s (or the whole song), shifted by its `L`; `render()` is the record's 26 | `web-bits`; `web-player` for the starter with a `set` |
+| A Chrome Worker, live, not isolated (a `MessagePort`) | the same 13, 10 s each | `web-bits`; `web-player` for the starter, 2 s |
+| Chrome, in real time | 30 s of the starter through the worklet, no underrun | `web-play` (nightly) |
+
+Not proved: Firefox and Safari; what the worklet plays after the ring, in real time, bit for bit (its copy is proved alone, in an `OfflineAudioContext`); the browser's own resampling, which comes after.
