@@ -161,6 +161,9 @@ function song(p, given) {
       stream: (o) => p.stream(o),
       capture: (frames) => p.capture(frames),
       state: () => p.state(),
+      /** How late the song plays, in frames: live from beat 0, its first `latency` frames are
+       * silence, and the render's follow (RENDER-19, RENDER-33). */
+      latency: p.latency,
       get lastSet() {
         return lastSet;
       },
