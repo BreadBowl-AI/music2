@@ -28,6 +28,21 @@ pub struct Song {
     /// Every module of its graph by key, and whether it is a track: what a feed's open checks
     /// (FEED-1, WEB-14).
     pub(crate) modules: Vec<(String, bool)>,
+    /// `controls.json`'s `sounds` (WEB-3): each sound that runs a stranger's code, by its node's
+    /// name, with ABI-7's name of it ("Spin on Spinner, from @test/spin,"): what the watchdog's
+    /// words say (WEB-15).
+    pub(crate) sounds: Vec<(String, String)>,
+}
+
+/// What the Worker was doing when the watchdog stopped it (WEB-15), as the page's mark says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Doing {
+    /// Opening the song: building it, each sandbox's birth.
+    Open,
+    /// An offline render.
+    Render,
+    /// Playing it, live.
+    Play,
 }
 
 impl Song {
@@ -64,7 +79,11 @@ impl Song {
                 false => packs.push((name.to_string(), dir)),
             }
         }
-        let view = packages.view_of(&packs)?;
+        let view = match packages.view_of(&packs) {
+            Ok(view) => view,
+            Err(e) if e.chain().any(|c| c.is::<m2_runtime::host::web::Unwatched>()) => return Err(unwatched(&mut packages, &packs, e)),
+            Err(e) => return Err(e),
+        };
 
         let ir: Ir = serde_json::from_slice(read("ir.json")?).context("reading ir.json")?;
         let flat = m2_ir::check(&ir, &*packages.viewing(&view)).map_err(|e| {
@@ -84,7 +103,27 @@ impl Song {
             return Err(said("The bundle's data has a problem the app's export would have refused", &errors));
         }
         let modules = ir.modules.iter().map(|m| (m.key.clone(), m.track)).collect();
-        Ok(Song { flat, data, packages, view, sample_rate: project.sample_rate(), modules })
+        let sounds = files.get(&root.join("controls.json")).map(sounds_of).unwrap_or_default();
+        Ok(Song { flat, data, packages, view, sample_rate: project.sample_rate(), modules, sounds })
+    }
+
+    /// The words the watchdog says of the call into node `node`'s box it stopped (WEB-15), in
+    /// ABI-7's words, while the Worker was `doing` that; `None` for a call that was no box's (a
+    /// module's check as its package loaded).
+    pub fn slow(&self, node: Option<u32>, doing: Doing) -> String {
+        // ABI-7's subject ends with a comma when it names whose code runs: "Spin on Spinner, from
+        // @test/spin, took too long".
+        let named = node
+            .and_then(|n| self.flat.nodes.get(n as usize))
+            .map(|n| self.sounds.iter().find(|(name, _)| *name == n.name).map_or_else(|| n.name.clone(), |(_, words)| words.clone()));
+        let sound = named.unwrap_or_else(|| "A sound's code".to_string());
+        match doing {
+            Doing::Play => format!(
+                "{sound} took too long and was stopped. It stays silent until the song is opened again. The rest of the song plays on."
+            ),
+            Doing::Render => format!("{sound} took too long and was stopped, so the file wasn't made."),
+            Doing::Open => format!("{sound} took too long to get ready and was stopped, so the song didn't open."),
+        }
     }
 
     /// Its sample rate, in Hz.
@@ -139,6 +178,29 @@ fn shipped(files: &Files, dir: &Path, version: &str) -> Result<()> {
     match listing.files.iter().any(|f| f.path == m2_song::pack::PKG_MANIFEST) && listing.files.iter().all(given) {
         true => Ok(()),
         false => Err(refused()),
+    }
+}
+
+/// `controls.json`'s `sounds` (WEB-3), each `{node, words}`: none when it has none, or doesn't read.
+fn sounds_of(bytes: &[u8]) -> Vec<(String, String)> {
+    let v: serde_json::Value = serde_json::from_slice(bytes).unwrap_or_default();
+    let each = v.get("sounds").and_then(serde_json::Value::as_array).into_iter().flatten();
+    each.filter_map(|s| Some((s.get("node")?.as_str()?.to_string(), s.get("words")?.as_str()?.to_string()))).collect()
+}
+
+/// `e`, a stranger's module refused on a page that can't stop it (WEB-4), in words that name its
+/// pack: the first of `packs` that won't load so.
+fn unwatched(packages: &mut PackageSet, packs: &[(String, PathBuf)], e: anyhow::Error) -> anyhow::Error {
+    let stranger = packs.iter().find(|(name, dir)| {
+        packages.view_of(&[(name.clone(), dir.clone())]).is_err_and(|e| e.chain().any(|c| c.is::<m2_runtime::host::web::Unwatched>()))
+    });
+    match stranger {
+        Some((name, _)) => anyhow!(
+            "This song plays {name}, which isn't one of music2's own packs. A page plays other packs' code only when it can stop a \
+             sound that takes too long, and for that the page must be cross-origin isolated (served with Cross-Origin-Opener-Policy: \
+             same-origin and Cross-Origin-Embedder-Policy: require-corp)."
+        ),
+        None => e,
     }
 }
 

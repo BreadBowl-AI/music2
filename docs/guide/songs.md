@@ -45,7 +45,7 @@ m2 export ~/Music/music2/"My song" --web ~/Desktop/my-song-web
 | `controls.json` | every knob a page can turn, as `m2 controls` lists them |
 | `music2.toml`, `music2.lock`, `data/` | the song's own files, as they are |
 | `assets/` | the samples the song plays, each with its note (where it came from) |
-| `packs/` | the kernels (the compiled sound code) of std and of music2's own packs the song plays |
+| `packs/` | the kernels (the compiled sound code) of the packs the song plays, std's and music2's own and anyone else's |
 
 - No code goes in: a page plays the song, it can't change it. Turning a knob works; changing a setting or the code doesn't.
 - The same song gives the same files, byte for byte, on any computer. `m2 export` prints a hash of `m2web.json`, `integrity sha256-…`: a page can give it to check it got exactly these files.
@@ -56,8 +56,9 @@ It refuses, and writes nothing, when the song:
 | Has | What to do |
 |---|---|
 | a CLAP plugin | A web page can't load plugins. In a copy of the song (**Save As**), bounce the track to audio (the track's menu, **Bounce to audio**), delete the track with the plugin, then export the copy. Bounce to audio alone keeps the track (muted), so its plugin is still there. |
-| a sound from a pack that isn't std or music2's own | A web page can't yet stop another pack's code if it hangs. Use music2's own sounds on that track, or do as for a plugin. |
 | a problem `m2 check` calls an error (a lane file that doesn't read, a sample that is missing) | Fix it first: the page would play something else than the app. |
+
+**Other people's packs.** A pack that isn't std or music2's own goes in too. A page plays it only when the page is served with the two headers for shared memory ([A song in your web page](web-page.md#when-a-sound-takes-too-long)): then the page can stop that pack's sound if it hangs, as the app does.
 
 **Samples' licences.** Anyone who opens the page can download every sample in the bundle. Many sample licences let you use a sample in your music but not hand out the file. So `m2 export` lists each sample with its credit: the pack, its version, its author and its licence, or "no licence on record" for your own recordings and bounces. It doesn't refuse: you decide. `m2web.json` keeps the credits too.
 

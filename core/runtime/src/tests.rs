@@ -439,6 +439,7 @@ fn plain_kernel(pk: &PackageSet, n: &FNode, id: &str, channels: u8, inputs: &[In
         0,
         pk.limits.of(false),
         &mut (),
+        None,
     )
 }
 

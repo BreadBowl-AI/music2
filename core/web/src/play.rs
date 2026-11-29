@@ -61,10 +61,15 @@ pub struct Live {
 
 impl Song {
     /// The song ready to play, stopped at its start: the app's live engine, with a renderer of its
-    /// own, which fills its audio lanes' rings itself (no disk thread here).
-    pub fn live(&self) -> Result<Live> {
+    /// own, which fills its audio lanes' rings itself (no disk thread here), a plan prepared to
+    /// play live (each call into a stranger's kernel has the live limit, ABI-6). Each box of
+    /// `left_out` (a node of the graph) is left out of it: silent, and never called (WEB-15).
+    pub fn live(&self, left_out: &[u32]) -> Result<Live> {
         let packages = self.packages.viewing(&self.view);
-        let mut r = Renderer::new(&self.flat, &self.data, &packages, self.sample_rate)?;
+        let mut r = Renderer::new_live(&self.flat, &self.data, &packages, self.sample_rate)?;
+        for &node in left_out {
+            r.leave_out(node as usize);
+        }
         r.set_strict(false);
         r.set_transport(m2_runtime::Transport::new(0, false));
         let (slots, map, faults) = (r.cell_slots(), r.cell_map(), r.faults().clone());

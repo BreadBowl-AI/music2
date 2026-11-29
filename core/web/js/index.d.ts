@@ -1,11 +1,13 @@
-// In short: the types of @music2/web (index.mjs), written by hand (WEB-9 to WEB-14). A music2 song
+// In short: the types of @music2/web (index.mjs), written by hand (WEB-9 to WEB-15). A music2 song
 // in a web page: open a song's web bundle, play, stop, seek, loop, set a knob, render, and hear
 // what happened; and feeds, an agent playing a track live (`song.feed`, `song.feeds`).
 
 /**
  * Open the song whose web bundle (what `m2 export <song> --web <folder>` writes) is at `url`, a
  * folder: https://, or http:// to this computer for testing. Rejects in words: a browser without
- * WebAssembly, Worker or AudioWorklet; an address, a manifest or a file the bundle check refuses.
+ * WebAssembly, Worker or AudioWorklet; an address, a manifest or a file the bundle check refuses;
+ * a stranger's pack (not std's or music2's own) on a page that isn't cross-origin isolated, which
+ * can't stop its code (WEB-4); a stranger's sound too slow to get ready (WEB-15).
  */
 export function open(url: string, options?: OpenOptions): Promise<Song>;
 
@@ -45,9 +47,13 @@ export interface Song {
    * words for a setting, an id the song hasn't, or a value that isn't a number. */
   set(control: string, value: number): void;
   /** The file `m2 render` writes: the whole song, or `seconds` from `from` seconds. A set doesn't
-   * reach it: it is the song as the bundle has it. */
+   * reach it: it is the song as the bundle has it. Rejects in ABI-7's words when a stranger's sound
+   * takes too long (5 s), and the song plays on (WEB-15). */
   render(range?: { from?: number; seconds?: number }): Promise<Rendered>;
   on(event: "state", f: (s: State) => void): () => void;
+  /** Each sound that stopped while the song plays; and each sound of a stranger's pack the page
+   * stopped as it took too long (WEB-15: the song goes on from where it was, without that sound,
+   * in a new engine Worker), once, "sound.too-slow". */
   on(event: "fault", f: (f: Fault) => void): () => void;
   /** Open a feed on `track`'s notes lane (WEB-14): notes written ahead of the playhead, played as
    * the app plays a feed. `lowBars` is its low mark (4 unless given); `writer` the name its state

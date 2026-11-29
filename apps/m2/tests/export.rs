@@ -187,6 +187,8 @@ fn the_starters_bundle_is_its_layout_with_each_hash_right() {
         })
         .collect();
     assert!(settings.contains_key("tracks/bass.ts#1/@voices") && settings == shown, "{settings:?} against {shown:?}");
+    // It plays only std's and music2's own packs, so no sound a watchdog would name (WEB-3).
+    assert_eq!(controls["sounds"], serde_json::json!([]), "{controls:#}");
 
     // The manifest's own hash, for a page's `integrity`.
     let integrity =
@@ -255,10 +257,12 @@ fn tiny_with_kernel(t: &Temp) -> PathBuf {
     dir
 }
 
-// WEB-4: a song that plays a kernel of a pack that isn't music2's own is refused in the note's
-// words, before anything is written.
+// WEB-4, WEB-3, WEB-15: a song that plays a kernel of a pack that isn't music2's own goes into
+// the bundle, its `m2pkg.toml`, module and listing with it; a page runs it only where its watchdog
+// can stop it. `controls.json`'s `sounds` names each sound that runs its code as ABI-7's words do.
+// Before track `web-watchdog` export refused it.
 #[test]
-fn a_strangers_pack_is_refused_in_words() {
+fn a_strangers_pack_goes_into_the_bundle() {
     let t = Temp::new("export-stranger");
     let home = t.0.join("home");
     let run = |args: &[&str]| app::m2_in(&home, args, &[]);
@@ -276,15 +280,31 @@ fn a_strangers_pack_is_refused_in_words() {
     let o = run(&["pack", "lock", song.to_str().unwrap()]);
     assert!(o.status.success(), "{}", said(&o));
     let out = t.0.join("web");
-    let said = refused(run(&["export", song.to_str().unwrap(), "--web", out.to_str().unwrap()]));
-    assert!(
-        said.contains(
-            "This song plays @test/tiny, which isn't one of music2's own packs. A web bundle can hold only std and music2's own packs \
-             until the web has a time limit for other packs' code."
-        ),
-        "{said}"
-    );
-    assert!(!out.exists(), "nothing is written");
+    let o = run(&["export", song.to_str().unwrap(), "--web", out.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", said(&o));
+    let got = files(&out);
+
+    // The pack as it was installed: its manifest, its module and its listing, each byte for byte.
+    let installed = m2_os::dirs::packs_under(&home).join("@test/tiny/0.2.0");
+    for file in ["m2pkg.toml", "k.wasm", "m2pack.json"] {
+        let at = format!("packs/@test/tiny/0.2.0/{file}");
+        assert_eq!(got.get(&at), Some(&std::fs::read(installed.join(file)).unwrap()), "{at} in {:?}", got.keys());
+    }
+    let m: Value = serde_json::from_slice(&got["m2web.json"]).unwrap();
+    let tiny = m["packs"].as_array().unwrap().iter().find(|p| p["name"] == "@test/tiny").unwrap_or_else(|| panic!("{m:#}"));
+    assert_eq!(tiny["version"], "0.2.0", "{tiny}");
+
+    // Each sound that runs the stranger's code, by its node, named as ABI-7's words name it.
+    let controls: Value = serde_json::from_slice(&got["controls.json"]).unwrap();
+    let sounds: Vec<(&str, &str)> = controls["sounds"]
+        .as_array()
+        .unwrap_or_else(|| panic!("controls.json has no sounds: {controls:#}"))
+        .iter()
+        .map(|s| (s["node"].as_str().unwrap(), s["words"].as_str().unwrap()))
+        .collect();
+    let words: Vec<&str> = sounds.iter().map(|(_, w)| *w).collect();
+    assert_eq!(words, ["Tiny tone on Keys, from @test/tiny,", "Tiny tone on Pluck, from @test/tiny,"], "{sounds:?}");
+    assert!(sounds[0].0.starts_with("keys/") && sounds[1].0.starts_with("pluck/"), "{sounds:?}");
 }
 
 // WEB-4, PACK-17a: a std whose module isn't the one its record holds is refused: a page couldn't

@@ -128,6 +128,15 @@ impl NoteEffect {
         Ok(())
     }
 
+    /// Left out of its plan ([`crate::Renderer::leave_out`], WEB-15): its kernel is called no
+    /// more, as one that ran past its deadline (ABI-7), and its notes end.
+    pub(crate) fn leave_out(&mut self) {
+        let Some((k, guard)) = self.held.as_deref_mut().map(Held::parts) else { return };
+        k.own.iter_mut().for_each(crate::sandbox::Sandbox::stick);
+        k.stopped = true;
+        guard.stop();
+    }
+
     /// A panic (RENDER-10): its kernel reset, its guard's notes forgotten with no Off (the voices
     /// they reach are reset too), its wheels at rest from the next block. One that ran past its
     /// deadline isn't called (ABI-7). Its error, when the reset fails: it stops.

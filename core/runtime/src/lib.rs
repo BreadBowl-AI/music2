@@ -356,6 +356,7 @@ impl KernelInst {
     /// Kernel `k` for node `n` outside an instrument, in a sandbox of its own (on the web, a share of
     /// its plan's sandbox for its package, from `share`, RENDER-32): born, and sealed. Each call
     /// into it may run as `deadline` says (ABI-6).
+    #[allow(clippy::too_many_arguments)]
     fn new(
         packages: &PackageSet,
         n: &FNode,
@@ -363,10 +364,11 @@ impl KernelInst {
         shape: u64,
         deadline: limit::Deadline,
         share: &mut host::Share,
+        node: Option<u32>,
     ) -> Result<KernelInst> {
         let id = k.id;
         let (module, prefix, _) = packages.module_for(id).with_context(|| format!("{}: kernel `{id}` is not loaded", n.name))?;
-        let mut sandbox = Sandbox::in_plan(module, deadline, share).with_context(|| format!("{}: `{id}`", n.name))?;
+        let mut sandbox = Sandbox::in_plan(module, deadline, share, node).with_context(|| format!("{}: `{id}`", n.name))?;
         let mut k = KernelInst::born(&mut sandbox, 0, prefix, packages, n, k, shape)?;
         sandbox.seal().with_context(|| n.name.clone())?;
         k.own = Some(sandbox);
@@ -1374,6 +1376,9 @@ struct Builder<'a> {
     mode: m2_plugins::RenderMode,
     /// The top-level node it is building, if it is one.
     at: Option<usize>,
+    /// The box it is building (ABI-7's: a kernel outside an instrument, or the instrument whose
+    /// voices it builds), by its top-level node: what the web's watchdog names (WEB-15).
+    boxing: Option<u32>,
     /// By top-level node: how late its inputs arrive (RENDER-18).
     offsets: &'a [u32],
     /// Plugin instances made before the graph, to measure their latency, by node (RENDER-17).
@@ -1460,6 +1465,9 @@ impl Builder<'_> {
             let capture = captures;
             captures += matches!(n.op, FOp::Capture(_)) as usize;
             self.at = (!in_voice).then_some(i);
+            if !in_voice {
+                self.boxing = Some(i as u32);
+            }
             let e = match used.contains(&i) {
                 true => self.node(nodes, n, in_voice, boxed(i), false, room.get(&i).copied(), capture)?,
                 false => Exec::Const(0.0),
@@ -1502,7 +1510,7 @@ impl Builder<'_> {
                     Make::New(shape) if in_voice => Some(Box::new(self.in_pool(n, &k, shape)?)),
                     Make::New(shape) => {
                         self.unstuck(shape)?;
-                        Some(Box::new(KernelInst::new(self.packages, n, &k, shape, self.deadline(), &mut self.share)?))
+                        Some(Box::new(KernelInst::new(self.packages, n, &k, shape, self.deadline(), &mut self.share, self.boxing)?))
                     }
                     _ => None,
                 };
@@ -1651,7 +1659,7 @@ impl Builder<'_> {
                 let rooms = [(notes, room_in), (inputs.len(), guard.room())];
                 let k =
                     Kernel { id: kernel, channels: *channels, inputs, values, assets: &read, sample_rate: self.sample_rate, notes: &rooms };
-                let mut inst = KernelInst::new(self.packages, n, &k, shape, self.deadline(), &mut self.share)?;
+                let mut inst = KernelInst::new(self.packages, n, &k, shape, self.deadline(), &mut self.share, Some(i as u32))?;
                 inst.prewarm(&mut [])?;
                 Some(notefx::Held::new(inst, guard))
             }
@@ -1668,7 +1676,8 @@ impl Builder<'_> {
         let at = match self.pool.iter().position(|(p, _)| p == package) {
             Some(at) => at,
             None => {
-                let sb = Sandbox::in_plan(module, self.deadline(), &mut self.share).with_context(|| format!("{}: `{id}`", n.name))?;
+                let sb = Sandbox::in_plan(module, self.deadline(), &mut self.share, self.boxing)
+                    .with_context(|| format!("{}: `{id}`", n.name))?;
                 self.pool.push((package.to_string(), sb));
                 self.pool.len() - 1
             }
@@ -2949,6 +2958,15 @@ impl Renderer {
         Renderer::build(flat, data, packages, sample_rate, cache, owner, basis, m2_plugins::RenderMode::Realtime)
     }
 
+    /// A renderer for the live engine, every instance new, as [`Renderer::new`] makes it (its
+    /// assets decoded for it alone, no plugin kept): a plan prepared to play live, so each call into
+    /// a pack's kernel has the live limit once its box is born (ABI-6). The web's live engine
+    /// (WEB-11), which has no session to share a cache with.
+    pub fn new_live(flat: &Flat, data: &DataSet, packages: &PackageSet, sample_rate: u32) -> Result<Renderer> {
+        let (cache, owner) = (&mut audio::Cache::offline(packages), &m2_plugins::Owner::discard());
+        Renderer::prepare(flat, data, packages, sample_rate, cache, owner, Basis::Fresh)
+    }
+
     /// [`Renderer::prepare`], its new plugin instances set to `mode`: realtime for the live
     /// engine, offline for every other render (RENDER-1).
     #[allow(clippy::too_many_arguments)]
@@ -3062,6 +3080,7 @@ impl Renderer {
             owner,
             mode,
             at: None,
+            boxing: None,
             offsets: &l.offset,
             made,
             pool: vec![],
@@ -4161,6 +4180,30 @@ impl Renderer {
     /// The kernel sandboxes it holds (RENDER-32).
     pub fn sandboxes(&self) -> usize {
         self.plan.graph.sandboxes()
+    }
+
+    /// Leave node `node`'s box out of this plan (WEB-15: the web's watchdog stopped a call into
+    /// it in the Worker before): it plays silence from the next block and is never called again in
+    /// this plan, as a box that ran past its deadline (ABI-7), so Stop All Sound leaves it silent
+    /// too. A kernel outside an instrument, an instrument (its every voice), or a note effect, which
+    /// then gives no notes. Any other node plays as it did. Never allocates.
+    pub fn leave_out(&mut self, node: usize) {
+        let graph = &mut self.plan.graph;
+        if let Some(exec) = graph.exec.get_mut(node) {
+            match exec {
+                Exec::Kernel(KernelNode { inst: Some(k), .. }) => k.own.iter_mut().for_each(Sandbox::stick),
+                Exec::Poly(p) => p.pool.iter_mut().for_each(|p| p.sandboxes.iter_mut().for_each(Sandbox::stick)),
+                _ => {}
+            }
+            graph.stop(node);
+        }
+        for slot in &mut self.lanes.slots {
+            if let LaneSlot::Effect(Some(fx)) = slot
+                && fx.node == node
+            {
+                fx.leave_out();
+            }
+        }
     }
 
     /// The memory every kernel instance holds: unchanged by playing, or a reset grew it on the

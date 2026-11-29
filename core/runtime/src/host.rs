@@ -70,7 +70,10 @@ pub(crate) trait KernelHost: 'static {
     /// may run for `limit` when the module has the time checks. It may grow its memory up to
     /// [`crate::KERNEL_MEMORY`] until it is sealed. With `share`, a plan's: the host may make it a
     /// share of an instance the plan made of `module` before, its seal and birth cap its own.
-    fn instantiate(module: &Self::Module, limit: Duration, share: Option<&mut Self::Share>) -> Result<Self::Sandbox>;
+    /// `node`: the box it is for, by its node in the plan's graph (ABI-7's box: a kernel outside an
+    /// instrument, or the instrument), none outside a plan; the web's host tells its page, whose
+    /// watchdog names it (WEB-15).
+    fn instantiate(module: &Self::Module, limit: Duration, share: Option<&mut Self::Share>, node: Option<u32>) -> Result<Self::Sandbox>;
 
     /// What a thread that calls kernels does first (wasmtime: makes its per-thread state).
     fn thread_start() {}

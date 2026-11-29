@@ -14,7 +14,8 @@
 //! it worked and 1 with the words why not; `m2_out` and `m2_out_len` (what the last of those gave:
 //! a WAV's bytes, or the words); `m2_play` (the song from a time, as a stream: WEB-7) and
 //! `m2_next` (its next frames, planar `f32` at `m2_played`: the lefts, then the rights), each 0 or
-//! 1 as `m2_open` is; `m2_live` (the song ready to play as the app plays it: WEB-11), `m2_cmd` (a
+//! 1 as `m2_open` is; `m2_live` (the song ready to play as the app plays it: WEB-11, with the
+//! boxes the watchdog stopped left out: WEB-15), `m2_cmd` (a
 //! transport command), `m2_set` (a control's cells, WEB-13), `m2_step` (its next block, at
 //! `m2_played`, and what it did at `m2_stepped`), `m2_at` (a frame's beat, bar and seconds),
 //! `m2_latency` (how late it plays: RENDER-19's `L`), `m2_faults` (the sounds that stopped, WEB-12); `m2_feed_song` (what a page's feeds need of the
@@ -23,7 +24,10 @@
 //! instance of this module on the page's thread (WEB-14); `m2_asset_read` and `m2_scratch`, which serve a kernel's
 //! `m2.asset_read` while a call into it runs (`host::web::asset_read`); and `m2_reads`, the
 //! bundle format, IR version and kernel ABI this engine reads, which the page's loader holds a
-//! manifest to before it fetches anything else (WEB-8).
+//! manifest to before it fetches anything else (WEB-8); `m2_watch` (the page can stop a stranger's
+//! call, so one may be compiled) and `m2_slow` (the words of a call it stopped), the watchdog's
+//! (WEB-15). `call` and `instantiate` take the call's mark for a stranger's module: its box and
+//! its limit, which the page writes where its watchdog looks.
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -31,17 +35,17 @@ use std::sync::{Arc, Once};
 
 use m2_runtime::export::{Export, Length};
 use m2_runtime::files::Files;
-use m2_runtime::host::web::{self, Called, WebHost};
+use m2_runtime::host::web::{self, Called, Mark, WebHost};
 
 use crate::play::Live;
-use crate::{Feeds, Song};
+use crate::{Doing, Feeds, Song};
 
 #[link(wasm_import_module = "m2host")]
 unsafe extern "C" {
     fn compile(bytes: *const u8, len: usize) -> i32;
-    fn instantiate(module: u32) -> i32;
+    fn instantiate(module: u32, node: i32, limit_ms: u32) -> i32;
     fn export(instance: u32, name: *const u8, len: usize) -> i32;
-    fn call(instance: u32, export: u32, a: u32, b: u32, c: u32, d: u32, out: *mut u32) -> i32;
+    fn call(instance: u32, export: u32, a: u32, b: u32, c: u32, d: u32, out: *mut u32, node: i32, limit_ms: u32) -> i32;
     fn size(instance: u32) -> u32;
     fn write(instance: u32, at: usize, bytes: *const u8, len: usize);
     fn read(instance: u32, at: usize, out: *mut u8, len: usize);
@@ -69,16 +73,29 @@ fn bytes(pages: u32) -> usize {
     (pages as usize).saturating_mul(65536)
 }
 
+/// A call's mark as the page takes it (WEB-15): its box's node, -1 for none, and its limit in
+/// milliseconds, 0 for a call that isn't marked (std's, music2's own packs').
+fn marked(mark: Option<Mark>) -> (i32, u32) {
+    match mark {
+        Some(m) => (m.node.map_or(-1, |n| n as i32), (m.limit.as_millis() as u32).max(1)),
+        None => (-1, 0),
+    }
+}
+
 /// The page's functions, as the runtime's web host takes them.
 const PAGE: WebHost = WebHost {
     // SAFETY (each): the page reads and writes only the bytes it is told, in this module's memory,
     // during the call; the numbers are its own.
     compile: |b| id(unsafe { compile(b.as_ptr(), b.len()) }),
-    instantiate: |m| id(unsafe { instantiate(m) }),
+    instantiate: |m, mark| {
+        let (node, limit) = marked(mark);
+        id(unsafe { instantiate(m, node, limit) })
+    },
     export: |i, name| id(unsafe { export(i, name.as_ptr(), name.len()) }),
-    call: |i, f, [a, b, c, d]| {
+    call: |i, f, [a, b, c, d], mark| {
         let mut out = [0u32; 2];
-        match unsafe { call(i, f, a, b, c, d, out.as_mut_ptr()) } {
+        let (node, limit) = marked(mark);
+        match unsafe { call(i, f, a, b, c, d, out.as_mut_ptr(), node, limit) } {
             0 => Ok(Called { result: out[0], size: bytes(out[1]) }),
             _ => Err(said()),
         }
@@ -230,14 +247,46 @@ pub extern "C" fn m2_next(frames: usize) -> u32 {
     }
 }
 
-/// Make the song opened ready to play as the app plays it, stopped at its start (WEB-11): 0, or 1
-/// with the words why not in [`m2_out`]. [`m2_cmd`], [`m2_set`] and [`m2_step`] then play it.
+/// Make the song opened ready to play as the app plays it, stopped at its start (WEB-11), each box
+/// of the `len` nodes at `left_out` (`u32`s, an [`m2_alloc`] buffer of `4 * len` bytes, which this
+/// takes) left out (WEB-15): 0, or 1 with the words why not in [`m2_out`]. [`m2_cmd`], [`m2_set`]
+/// and [`m2_step`] then play it.
+///
+/// # Safety
+/// `left_out` is from `m2_alloc(4 * len)`, filled, and not given back already.
 #[unsafe(no_mangle)]
-pub extern "C" fn m2_live() -> u32 {
+pub unsafe extern "C" fn m2_live(left_out: *mut u8, len: usize) -> u32 {
     start();
     LIVE.set(None);
+    let bytes = unsafe { taken(left_out, 4 * len) };
+    let nodes: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes(*b)).collect();
     out(SONG.with_borrow(|s| match s {
-        Some(s) => s.live().map(|l| LIVE.set(Some(l))).map(|()| vec![]),
+        Some(s) => s.live(&nodes).map(|l| LIVE.set(Some(l))).map(|()| vec![]),
+        None => Err(anyhow::anyhow!("no song is open")),
+    }))
+}
+
+/// Whether this page can stop a call into a stranger's module (WEB-15): `on` 1 when its Worker
+/// shares the watchdog's mark with the page's thread (a cross-origin isolated page). Only then is
+/// one compiled (WEB-4). Before any song opens.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_watch(on: u32) {
+    start();
+    web::watch(on != 0);
+}
+
+/// The words of the call the watchdog stopped (WEB-15) into node `node`'s box (-1 for no box's)
+/// while the Worker was `doing` it (0 opening the song, 1 rendering, 2 playing), in [`m2_out`] (in
+/// ABI-7's words, [`Song::slow`]): 0, or 1 with the words why there are none.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_slow(node: i32, doing: u32) -> u32 {
+    let doing = match doing {
+        0 => Doing::Open,
+        1 => Doing::Render,
+        _ => Doing::Play,
+    };
+    out(SONG.with_borrow(|s| match s {
+        Some(s) => Ok(s.slow(u32::try_from(node).ok(), doing).into_bytes()),
         None => Err(anyhow::anyhow!("no song is open")),
     }))
 }

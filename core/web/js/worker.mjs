@@ -5,13 +5,22 @@
 // as a SetCell (WEB-13). player.mjs starts it and sends it messages, each with an `id` its answer
 // carries back ({ id, ... }, or { id, error } in words):
 //
-//   { op: "load", engine }               the engine module, fetched from its URL
-//   { op: "open", bundle, integrity, maxBytes, cache }
+//   { op: "load", engine, mark }         the engine module, fetched from its URL; `mark`, the
+//                                        watchdog's SharedArrayBuffer (engine.mjs's MARK), in a
+//                                        cross-origin isolated page: then a stranger's module may
+//                                        run, each call into it marked (WEB-15)
+//   { op: "open", bundle, integrity, maxBytes, cache, leftOut, live }
 //                                        a web bundle, fetched and checked (bundle.mjs, WEB-8), given
-//                                        to the engine and opened, ready to play: answers { song,
-//                                        manifest, controls, latency } (latency: how late it
-//                                        plays, in frames, RENDER-19). Meanwhile { id, progress: [done,
+//                                        to the engine and opened, ready to play (built with each
+//                                        box of `leftOut` left out; not built when `live` is
+//                                        false): answers { song, manifest, controls, latency,
+//                                        strangers }, `latency` how late it plays, in frames
+//                                        (RENDER-19; 0 when not built), `strangers` whether the
+//                                        watchdog must watch. Meanwhile { id, progress: [done,
 //                                        total] }, in bytes, as they come
+//   { op: "slow", node, doing }          the words of the call the watchdog stopped into box
+//                                        `node` while this Worker's last was `doing` it (WEB-15):
+//                                        answers { words }
 //   { op: "abort", of }                  stops the open `of`: "Opening the song was stopped."
 //   { op: "render", from, seconds }      a WAV, as song.render: answers { wav } (transferred)
 //   { op: "stream", from, frames, block } the offline render's stream of `frames` frames from
@@ -49,7 +58,7 @@
 // every 50 ms of song the worklet reads, { event: "heard", heard: { beat, playing, loop, cmds } }:
 // where it is heard, and how many transport commands were applied by then (WEB-14).
 import { fetchBundle } from "./bundle.mjs";
-import { load } from "./engine.mjs";
+import { DOING, MARK, load } from "./engine.mjs";
 import { BLOCK, PortWriter, Shared } from "./ring.mjs";
 
 /** The root every bundle's files are given under. */
@@ -78,6 +87,13 @@ let toldFeeds = 0;
 let applied = 0;
 let underruns = 0;
 let capture = null;
+/** The watchdog's mark (WEB-15), when the page shares one; and the page's transport commands
+ * applied so far. */
+let marks = null;
+let beats = null;
+let taken = 0;
+/** What this Worker does now, where the watchdog reads it. */
+const doing = (what) => marks && Atomics.store(marks, MARK.DOING, what);
 
 /** A state, as WEB-12 says it, at transport frame `frame`. */
 function state(why, frame, s) {
@@ -90,7 +106,16 @@ function block(writer) {
   const s = live.step();
   for (const why of given) postMessage({ event: "state", state: state(why, s.line, s) });
   applied += given.length;
+  taken += given.length;
   given = [];
+  if (marks) {
+    // Where the transport is after this block, for a Worker that takes the song on (WEB-15).
+    let beat = live.at(s.playing ? s.line + BLOCK : s.line).beat;
+    if (s.loop && beat >= s.loop.end && s.loop.end > s.loop.start) beat = s.loop.start + (beat - s.loop.end);
+    beats[MARK.BEAT] = beat;
+    Atomics.store(marks, MARK.PLAYING, s.playing && !s.ended ? 1 : 0);
+    Atomics.store(marks, MARK.TAKEN, taken);
+  }
   if (s.ended) {
     applied += 1;
     postMessage({ event: "state", state: state("ended", s.line, s) });
@@ -148,13 +173,14 @@ function opened() {
 }
 
 const ops = {
-  async load({ engine: url }) {
+  async load({ engine: url, mark }) {
     const answer = await fetch(url);
     if (!answer.ok) throw new Error(`Couldn't fetch the engine, ${url}: ${answer.status} ${answer.statusText}`);
-    engine = await load(await answer.arrayBuffer());
+    if (mark) [marks, beats] = [new Int32Array(mark, 0, 6), new Float64Array(mark, 0, MARK.BYTES / 8)];
+    engine = await load(await answer.arrayBuffer(), { mark });
     return {};
   },
-  async open({ id, bundle, integrity, maxBytes, cache }) {
+  async open({ id, bundle, integrity, maxBytes, cache, leftOut = [], live: build = true }) {
     if (playing) throw new Error("A song is playing: end it first");
     song = null;
     live = null;
@@ -165,26 +191,43 @@ const ops = {
       const { manifest, files } = await fetchBundle(bundle, { reads: engine.reads(), integrity, maxBytes, cache, signal: stop.signal, progress });
       engine.forget();
       for (const [path, bytes] of files) engine.give(`${ROOT}/${path}`, bytes);
+      doing(DOING.OPEN);
       song = engine.open(ROOT);
-      live = song.live();
+      live = build ? song.live(leftOut) : null;
       rate = manifest.song.sample_rate;
-      [made, given, told, toldFeeds, applied, underruns, capture] = [0, [], 0, 0, 0, 0, null];
+      [made, given, told, toldFeeds, applied, underruns, capture, taken] = [0, [], 0, 0, 0, 0, null, 0];
       history.length = 0;
       const controls = files.find(([p]) => p === "controls.json")?.[1];
-      return { song: manifest.song, manifest, controls: controls ? JSON.parse(new TextDecoder().decode(controls)) : { controls: [] }, latency: live.latency() };
+      return {
+        song: manifest.song,
+        manifest,
+        controls: controls ? JSON.parse(new TextDecoder().decode(controls)) : { controls: [] },
+        latency: live ? live.latency() : 0,
+        strangers: engine.strangers(),
+      };
     } finally {
       opening.delete(id);
+      doing(DOING.PLAY);
     }
+  },
+  slow({ node, doing: what }) {
+    return { words: opened().slow(node, what) };
   },
   abort({ of }) {
     opening.get(of)?.abort();
     return {};
   },
   render({ from, seconds }) {
-    const wav = opened().render({ from, seconds });
-    return [{ wav }, [wav.buffer]];
+    doing(DOING.RENDER);
+    try {
+      const wav = opened().render({ from, seconds });
+      return [{ wav }, [wav.buffer]];
+    } finally {
+      doing(DOING.PLAY);
+    }
   },
   stream({ from, frames, block: size }) {
+    doing(DOING.RENDER);
     const s = opened().play({ from });
     const left = new Float32Array(frames);
     const right = new Float32Array(frames);
@@ -193,6 +236,7 @@ const ops = {
       left.set(l, at);
       right.set(r, at);
     }
+    doing(DOING.PLAY);
     return [{ left, right }, [left.buffer, right.buffer]];
   },
   async play({ id, ring, port, frames, play, seek, from }) {

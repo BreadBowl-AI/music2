@@ -6,6 +6,7 @@
 - It sounds like the app: the same engine, the same sounds, the same bits as `m2 render`.
 - It isn't on npm yet. Copy its files from music2's code into your site (below).
 - A browser starts sound only after a click or a key press. Call `play()` from one.
+- A song with someone else's pack plays only on a page served with the two headers for shared memory: then the page can stop that pack's sound if it hangs ([below](#when-a-sound-takes-too-long)).
 
 This page is for people who make web pages. The words a page uses:
 
@@ -17,6 +18,7 @@ This page is for people who make web pages. The words a page uses:
 | setting | a choice that decides what is built, like a synth's voices: a page can't change one |
 | CORS | headers a web host sends so a page on another site may read its files |
 | cross-origin isolated | a page served with two headers (COOP and COEP); it gets shared memory |
+| stranger's pack | a pack that isn't std or one of music2's own: someone else's code |
 
 ## Get @music2/web
 
@@ -48,7 +50,7 @@ It prints `integrity sha256-…`: give that to `open`, and the page plays exactl
 
 The bundle may be on another site; `@music2/web` itself may not.
 
-**Shared memory (optional).** Serve the page with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, and the engine hands sound to the speakers through shared memory. Without them it uses messages instead. Both play the same sound; `state.isolated` says which. With the two headers, every file from another site needs CORS (or `Cross-Origin-Resource-Policy`), images too.
+**Shared memory.** Serve the page with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, and the engine hands sound to the speakers through shared memory. Without them it uses messages instead. Both play the same sound; `state.isolated` says which. With the two headers, every file from another site needs CORS (or `Cross-Origin-Resource-Policy`), images too. A song that plays a stranger's pack needs the two headers ([below](#when-a-sound-takes-too-long)).
 
 **Content-Security-Policy.** A strict policy may block the engine: it needs `'wasm-unsafe-eval'` to run WebAssembly and `worker-src 'self'`. Not tested yet.
 
@@ -90,7 +92,7 @@ The bundle may be on another site; `@music2/web` itself may not.
 | `song.set(id, value)` | turns a knob, in its unit; heard at once (about 0.1 s: the sound the engine has made ahead) |
 | `song.render({ from, seconds })` | the WAV `m2 render` writes (seconds, as its `--from` and `--seconds`; the whole song without): `{ left, right, wav() }`. Your knob turns don't reach it: it renders the song as the bundle has it |
 | `song.on("state", f)` | tells `f` each change: `{ why, playing, beat, bar, seconds, loop, underruns, isolated }` |
-| `song.on("fault", f)` | tells `f` a sound that stopped while it played: `{ code, words }`; the rest plays on |
+| `song.on("fault", f)` | tells `f` a sound that stopped while it played: `{ code, words }`; the rest plays on ([a sound that takes too long](#when-a-sound-takes-too-long)) |
 | `song.close()` | stops and lets the engine go |
 
 `why` in a state is `play`, `stop`, `seek` or `loop` (a call the engine has done), `ended` (the song played to its end and stopped), or `time` (where it is heard, ten times a second while it plays). `underruns` counts moments the speakers wanted sound the engine hadn't made yet: a busy computer, heard as a click.
@@ -144,6 +146,23 @@ bass.on("low", async (s) => {
 
 Notes reach the sound about 0.17 s after a put: a note that starts sooner is left out and counted as `late`. The app's **Keep what played** isn't on a page, as a page has no song files: `played()` gives you the notes instead.
 
+## When a sound takes too long
+
+A stranger's pack is someone else's code. If its sound hangs (it never finishes its work), the page stops it, as the app does. This needs the two headers for shared memory ([above](#put-the-song-on-the-web)): without them a page refuses the song.
+
+| What happens | How long |
+|---|---|
+| the page sees the sound is stuck, and stops the engine | 0.1 s after the sound began its work (5 s while it renders a WAV) |
+| a new engine starts, and the song goes on from where you heard it, without that sound | about 0.05 s more |
+| `song.on("fault")` tells you which sound, once: "Spin on Spinner, from @test/spin, took too long and was stopped. It stays silent until the song is opened again. The rest of the song plays on." | |
+
+- Everything you set goes on: each knob you turned, the loop, Play or Stop, and every feed with its notes.
+- The page itself never waits: your buttons and animations go on while the engine starts again.
+- Each time, the sound stops for a moment, about 0.15 s. The app silences just the one sound; a page stops it all for that moment.
+- That sound stays silent until you open the song again (`open`).
+- `render()` that reaches a stuck sound fails: "Spin on Spinner, from @test/spin, took too long and was stopped, so the file wasn't made." The song plays on.
+- std's sounds and music2's own packs' are never stopped: they are music2's own code, tested with it.
+
 ## When it says no
 
 Each refusal is an `Error` with these words; `set`, `seek` and `loop` throw at once, the others reject.
@@ -159,6 +178,8 @@ Each refusal is an `Error` with these words; `set`, `seek` and `loop` throw at o
 | `seek` to no beat | "seek takes a beat: a number, 0 or more, not -1." |
 | `loop` with no range | "A loop is { start, end } in beats, 0 or more, with start before end; or null for none." |
 | a call after `close()` | "This song is closed." |
+| a stranger's pack, on a page without the two headers | "This song plays @alice/felt-piano, which isn't one of music2's own packs. A page plays other packs' code only when it can stop a sound that takes too long, and for that the page must be cross-origin isolated (served with Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp)." |
+| a stranger's sound too slow to get ready, as the song opens | "Spin on Spinner, from @test/spin, took too long to get ready and was stopped, so the song didn't open." |
 | a feed message the song refuses | the [feed protocol's words](feed-protocol.md#refusals), as `{ error }` from the relay, thrown by `song.feed` and a feed's calls |
 | `signal` aborted | "Opening the song was stopped." |
 | the host doesn't answer, or sends no CORS headers | "Couldn't fetch m2web.json from example.com: the server didn't answer, or it doesn't let this page read it (CORS)." |
@@ -169,7 +190,7 @@ Each refusal is an `Error` with these words; `set`, `seek` and `loop` throw at o
 ## What it can't do yet
 
 - Change a setting or the song's code: export the song again from the app.
-- Play a song with a CLAP plugin, or a pack that isn't music2's own ([Export for a web page](songs.md#export-for-a-web-page)).
+- Play a song with a CLAP plugin ([Export for a web page](songs.md#export-for-a-web-page)), or a stranger's pack on a page without the two headers for shared memory.
 - Play at another rate than the song's: make your `AudioContext` with `{ sampleRate: song.sampleRate }`, or give none.
 - `render()` while the song plays holds the engine, so the sound stops for that long.
 - Chrome is the browser it is tested in; Firefox and Safari aren't tried yet.

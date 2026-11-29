@@ -262,17 +262,18 @@ impl Sandbox {
     /// is sealed. Each call into it may run as `deadline` says when the module has the time checks
     /// (ABI-6).
     pub(crate) fn new(module: &Module, deadline: Deadline) -> Result<Sandbox> {
-        Sandbox::made(module, deadline, None)
+        Sandbox::made(module, deadline, None, None)
     }
 
     /// [`Sandbox::new`] for a box of a plan, whose build holds `share`: the host may make it a
-    /// share of the instance the plan made of `module` before (the web's, RENDER-32).
-    pub(crate) fn in_plan(module: &Module, deadline: Deadline, share: &mut Share) -> Result<Sandbox> {
-        Sandbox::made(module, deadline, Some(share))
+    /// share of the instance the plan made of `module` before (the web's, RENDER-32). `node` is the
+    /// box's, as the host's watchdog names it (WEB-15).
+    pub(crate) fn in_plan(module: &Module, deadline: Deadline, share: &mut Share, node: Option<u32>) -> Result<Sandbox> {
+        Sandbox::made(module, deadline, Some(share), node)
     }
 
-    fn made(module: &Module, deadline: Deadline, share: Option<&mut Share>) -> Result<Sandbox> {
-        let mut sb = Host::instantiate(module, deadline.born, share)?;
+    fn made(module: &Module, deadline: Deadline, share: Option<&mut Share>, node: Option<u32>) -> Result<Sandbox> {
+        let mut sb = Host::instantiate(module, deadline.born, share, node)?;
         let alloc = sb.export("m2_alloc", Call::Alloc)?;
         let limit = deadline.born;
         let deadline = Host::checked(module).then_some(deadline);
@@ -296,6 +297,12 @@ impl Sandbox {
     /// It may be called again: its box was reset, as the next plan moved it (RENDER-25).
     pub(crate) fn unstick(&mut self) {
         self.stuck = false;
+    }
+
+    /// It is called no more in this plan, as one that ran past its deadline (ABI-7): its box was
+    /// left out ([`crate::Renderer::leave_out`]).
+    pub(crate) fn stick(&mut self) {
+        self.stuck = true;
     }
 
     /// A state of kernel `prefix` (the export names' prefix), as `spec` says. One block per state

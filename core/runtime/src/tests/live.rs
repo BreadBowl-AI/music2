@@ -661,6 +661,7 @@ fn prewarming_keeps_kernel_memory_flat() {
         owner: &owner,
         mode: m2_plugins::RenderMode::Offline,
         at: None,
+        boxing: None,
         offsets: &[],
         made: HashMap::new(),
         pool: vec![],

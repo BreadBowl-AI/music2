@@ -9,6 +9,7 @@
 //   const song = await open("https://example.com/songs/starter/", { integrity: "sha256-…" });
 //   button.onclick = () => song.play();
 //   song.set("song.ts#1/@db", -6);
+import { DOING } from "./engine.mjs";
 import { feedsOf } from "./feeds.mjs";
 import { player } from "./player.mjs";
 
@@ -37,8 +38,11 @@ export async function open(url, { integrity, maxBytes, cache, context, signal, p
   try {
     await p.open(url, { integrity, maxBytes, cache, signal, progress });
   } catch (e) {
+    // WEB-15: a sound too slow to get ready, which the watchdog stopped: said by a new Worker,
+    // which opens the song without building it.
+    const words = e.stuck ? await p.restart({ live: false }).then(() => p.slow(e.stuck.box, DOING.OPEN)).catch(() => null) : null;
     p.close();
-    throw e;
+    throw words ? fail(words) : e;
   }
   return song(p, context ?? null);
 }
@@ -63,6 +67,67 @@ function song(p, given) {
   const tracks = m.tracks.map(({ key, label, lanes, feed }) => ({ key, label, lanes, feed }));
   // WEB-14: the song's feeds, on this thread.
   const feeds = feedsOf({ player: p, engine: ENGINE, tracks, ring: RING / sampleRate });
+  // WEB-15: what a new Worker is given when the watchdog stopped one: each control's value set,
+  // the loop sent, and the boxes left out.
+  const sets = new Map();
+  let looped = null;
+  const leftOut = [];
+  /** While a new Worker takes the song on: what the page's calls wait for. */
+  let recovering = null;
+  /** The suites' capture of the next new Worker's stream, from its first frame. */
+  let armed = null;
+  p.onStuck((info) => {
+    const r = recover(info).finally(() => {
+      if (recovering === r) recovering = null;
+    });
+    recovering = r;
+    r.catch(() => {});
+  });
+  /** A new Worker after the watchdog stopped one (WEB-15): the song as it was, the sound left out. */
+  async function recover(info) {
+    if (info.doing === DOING.OPEN) {
+      // A new Worker's sandbox took too long to be born: the song can't be built again here, so
+      // it stops, and says why (ABI-7: at a birth, the plan isn't made).
+      await p.restart({ live: false });
+      const words = await p.slow(info.box, DOING.OPEN);
+      for (const f of listeners.fault) f({ code: "sound.too-slow", words });
+      return;
+    }
+    const live = info.doing !== DOING.RENDER;
+    if (live && info.box >= 0 && !leftOut.includes(info.box)) leftOut.push(info.box);
+    await p.restart({ leftOut });
+    if (closed) return;
+    info.words = await p.slow(info.box, live ? DOING.PLAY : DOING.RENDER);
+    if (live) for (const f of listeners.fault) f({ code: "sound.too-slow", words: info.words });
+    // Where the song was: a seek the old Worker hadn't applied, else where its last block left it;
+    // and Play or Stop the same.
+    const unapplied = info.sent.slice(info.taken);
+    const seek = unapplied.filter((c) => c.cmd === "seek" && c.beat !== undefined).at(-1);
+    const moved = unapplied.filter((c) => c.cmd === "play" || c.cmd === "stop").at(-1);
+    const playing = moved ? moved.cmd === "play" : info.playing && !ended;
+    for (const { origin, value } of sets.values()) await p.set(origin, value);
+    let sent = 0;
+    if (looped) {
+      await p.cmd("loop", looped);
+      sent++;
+    }
+    await p.cmd("seek", { beat: seek ? seek.beat : info.beat });
+    sent++;
+    // The feeds go on: each sent to the new Worker, as the app sends a feed to a new plan.
+    feeds.restarted(sent + (info.streaming && playing ? 1 : 0));
+    await feeds.resend();
+    if (info.streaming && !closed) {
+      if (armed) {
+        p.capture(armed.frames).then(armed.resolve, armed.reject);
+        armed = null;
+      }
+      await p.start({ context, frames: RING, play: playing });
+    }
+    info.resumed = performance.now();
+  }
+  /** `f` once no new Worker is being made. */
+  const after = (f) => (recovering ? recovering.then(f, f) : f());
+
   p.on(({ event, state, fault, heard }) => {
     if (event === "heard") return feeds.heard(heard);
     if (event === "state") {
@@ -79,9 +144,10 @@ function song(p, given) {
   };
   // Once a song is open, its Worker refuses neither: it fails only when it has stopped, which
   // `play` and `render` say.
-  const cmd = (c, args) => p.cmd(c, args).catch(() => {});
+  const cmd = (c, args) => after(() => p.cmd(c, args)).catch(() => {});
   /** A transport command, told to the feeds as it is sent (WEB-14). */
   const move = (c, args = {}) => {
+    if (c === "loop") looped = args.start === undefined ? null : { start: args.start, end: args.end };
     feeds.moved(c, { beat: args.beat, loop: c === "loop" ? (args.start === undefined ? null : args) : undefined });
     cmd(c, args);
   };
@@ -105,6 +171,7 @@ function song(p, given) {
         made = true;
       }
       const resumed = running ? null : context.resume();
+      await recovering?.catch(() => {});
       const fromStart = ended;
       ended = false;
       if (p.streaming || starting) {
@@ -118,6 +185,10 @@ function song(p, given) {
         starting = p.start({ context, frames: RING, play: true, seek: fromStart ? 0 : undefined });
         try {
           await starting;
+        } catch (e) {
+          // The watchdog stopped the Worker as the stream started: the new one plays it (WEB-15).
+          if (!e.stuck) throw e;
+          await recovering;
         } finally {
           starting = null;
         }
@@ -152,12 +223,22 @@ function song(p, given) {
       }
       if (typeof value !== "number" || !Number.isFinite(value)) throw fail(`${control} takes a number, not ${String(value)}.`);
       c.shown.value = value;
-      lastSet = p.set(c.origin, value);
+      sets.set(control, { origin: c.origin, value });
+      lastSet = after(() => p.set(c.origin, value));
       lastSet.catch(() => {});
     },
     async render({ from = 0, seconds } = {}) {
       open();
-      const bytes = await p.render({ from, seconds });
+      await recovering?.catch(() => {});
+      let bytes;
+      try {
+        bytes = await p.render({ from, seconds });
+      } catch (e) {
+        if (!e.stuck) throw e;
+        // WEB-15: the watchdog stopped it; the new Worker says why, in ABI-7's words.
+        await recovering;
+        throw fail(e.stuck.words);
+      }
       const [left, right] = samples(bytes);
       return { left, right, wav: () => new Blob([bytes], { type: "audio/wav" }) };
     },
@@ -179,6 +260,7 @@ function song(p, given) {
       if (closed) return;
       closed = true;
       feeds.close();
+      await recovering?.catch(() => {});
       await starting?.catch(() => {});
       if (p.streaming) await p.stop();
       p.close();
@@ -198,6 +280,17 @@ function song(p, given) {
       },
       get context() {
         return context;
+      },
+      /** WEB-15: each stop of the watchdog's, with its times. */
+      get stops() {
+        return p.stops;
+      },
+      /** WEB-15: the next new Worker's stream, `frames` from its first. */
+      captureRestart(frames) {
+        return new Promise((resolve, reject) => (armed = { frames, resolve, reject }));
+      },
+      get recovering() {
+        return recovering;
       },
     },
   });

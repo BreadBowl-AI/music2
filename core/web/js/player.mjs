@@ -36,38 +36,83 @@
 //   await p.stop()                            the stream ended: { written, busy }, the frames the
 //                                             Worker wrote and the ms it spent in the engine
 //   p.close()                                 the Worker ended
+//
+// The watchdog (WEB-15). In a cross-origin isolated page the Worker shares a mark with this thread
+// (engine.mjs's MARK): each call into a stranger's module writes its box and its limit there. While
+// the Worker holds one, this thread looks every 10 ms; a call still running, by the same count, for
+// its limit since it first saw it is stuck, and the Worker is stopped (`terminate()`): every
+// answer awaited fails with an Error whose `stuck` says what was stopped, the stream's worklet is
+// let go, and each `p.onStuck` listener is told:
+//
+//   p.onStuck(f)                              f({ box, limit, doing, seen, stopped, beat, playing,
+//                                             taken, sent, streaming }): the box (its node, -1 for
+//                                             none), what the Worker did (engine.mjs's DOING), when
+//                                             the call was first seen and when the Worker was
+//                                             stopped (this thread's ms), where the transport was
+//                                             after the last block (its beat, playing), the
+//                                             commands it had applied of those sent ([{ cmd, beat,
+//                                             start, end }]), and whether a stream ran
+//   await p.restart({ leftOut, live })        a new Worker, the same bundle opened in it again (from
+//                                             the cache), each box of `leftOut` left out; not built
+//                                             when `live` is false. Nothing plays until start()
+//   await p.slow(box, doing)                  the words of a call the watchdog stopped, by the
+//                                             Worker's engine, in ABI-7's words
+//   p.stops                                   each stop's { … } as above, for the suites
+import { MARK } from "./engine.mjs";
 import { Ring, ring } from "./ring.mjs";
 
 const here = (file) => new URL(file, import.meta.url).href;
+/** How often the watchdog looks, in ms: ABI-6's tick. */
+const LOOK = 10;
 
 export async function player({ engine }) {
-  const worker = new Worker(here("./worker.mjs"), { type: "module" });
+  const url = new URL(engine, globalThis.location?.href).href;
+  // WEB-15: the mark, where the page may share memory with its Worker.
+  const mark = globalThis.crossOriginIsolated === true && typeof SharedArrayBuffer === "function" ? new SharedArrayBuffer(MARK.BYTES) : null;
+  const marks = mark && new Int32Array(mark, 0, 6);
+  const beats = mark && new Float64Array(mark, 0, MARK.BYTES / 8);
+  let worker = null;
   /** The answers awaited, by id; and the end of a play, once it has filled. */
   const waiting = new Map();
   const ending = new Map();
   const listeners = new Set();
+  const stuckers = new Set();
+  const stops = [];
   let next = 0;
   let broke = null;
-  worker.onmessage = ({ data }) => {
-    if (data.event) {
-      for (const f of listeners) f(data);
-      return;
-    }
-    const first = waiting.get(data.id);
-    if (data.progress) return first?.progress?.(...data.progress);
-    const last = ending.get(data.id);
-    const [to, from] = first ? [first, waiting] : last ? [last, ending] : [];
-    if (!to) return;
-    from.delete(data.id);
-    if (data.error) to.reject(new Error(data.error));
-    else to.resolve(data);
-  };
-  worker.onerror = (e) => {
-    broke = new Error(`The engine's Worker stopped: ${e.message ?? e}`);
+  /** The transport commands sent to this Worker, in order, as its count of them applied counts. */
+  let sent = [];
+  /** The bundle open, as it was asked for: a new Worker opens it again. */
+  let asked = null;
+  let watching = null;
+  const fail = (e) => {
+    broke = e;
     for (const m of [waiting, ending]) {
-      for (const f of m.values()) f.reject(broke);
+      for (const f of m.values()) f.reject(e);
       m.clear();
     }
+  };
+  /** A new Worker, which every message goes to from now on. */
+  const spawn = () => {
+    const w = new Worker(here("./worker.mjs"), { type: "module" });
+    w.onmessage = ({ data }) => {
+      if (w !== worker) return;
+      if (data.event) {
+        for (const f of listeners) f(data);
+        return;
+      }
+      const first = waiting.get(data.id);
+      if (data.progress) return first?.progress?.(...data.progress);
+      const last = ending.get(data.id);
+      const [to, from] = first ? [first, waiting] : last ? [last, ending] : [];
+      if (!to) return;
+      from.delete(data.id);
+      if (data.error) to.reject(new Error(data.error));
+      else to.resolve(data);
+    };
+    w.onerror = (e) => w === worker && fail(new Error(`The engine's Worker stopped: ${e.message ?? e}`));
+    if (marks) marks.fill(0);
+    [worker, broke, sent] = [w, null, []];
   };
   const ask = (message, transfer = [], progress = null) =>
     new Promise((resolve, reject) => {
@@ -77,13 +122,72 @@ export async function player({ engine }) {
       worker.postMessage({ ...message, id }, transfer);
     });
 
-  await ask({ op: "load", engine: new URL(engine, globalThis.location?.href).href });
+  spawn();
+  await ask({ op: "load", engine: url, mark });
   /** Each context's worklet module, added once. */
   const added = new WeakMap();
   let song = null;
   let playing = null;
 
+  // WEB-15: the watchdog's look, every LOOK ms while the Worker opens a song (a sandbox's birth
+  // may run a stranger's code), and while it holds a stranger's module.
+  const watch = () => {
+    if (!marks || watching) return;
+    watching = { calls: -1, since: 0, timer: setInterval(look, LOOK) };
+  };
+  /** An open is done: the watchdog looks on only if the Worker holds a stranger's module. */
+  const opened = (got) => {
+    if (!got.strangers) unwatch();
+  };
+  const unwatch = () => {
+    if (watching) clearInterval(watching.timer);
+    watching = null;
+  };
+  function look() {
+    const now = performance.now();
+    const [calls, box, limit] = [Atomics.load(marks, MARK.CALLS), Atomics.load(marks, MARK.BOX), Atomics.load(marks, MARK.LIMIT)];
+    if (box === 0 || calls !== watching.calls) {
+      [watching.calls, watching.since] = [box === 0 ? -1 : calls, now];
+      return;
+    }
+    if (now - watching.since >= limit) stuck({ box: box < 0 ? -1 : box - 1, limit, doing: Atomics.load(marks, MARK.DOING), seen: watching.since });
+  }
+  /** The Worker stopped by the watchdog: everything awaited fails, saying so. */
+  function stuck(info) {
+    unwatch();
+    worker.terminate();
+    info.stopped = performance.now();
+    info.beat = beats[MARK.BEAT];
+    info.playing = Atomics.load(marks, MARK.PLAYING) === 1;
+    info.taken = Atomics.load(marks, MARK.TAKEN);
+    info.sent = sent;
+    info.streaming = playing !== null;
+    if (playing) {
+      playing.node.disconnect();
+      playing = null;
+    }
+    const e = new Error("A sound took too long and was stopped.");
+    e.stuck = info;
+    fail(e);
+    stops.push(info);
+    for (const f of stuckers) f(info);
+  }
+
   return {
+    stops,
+    onStuck(f) {
+      stuckers.add(f);
+      return () => stuckers.delete(f);
+    },
+    async restart({ leftOut = [], live = true } = {}) {
+      spawn();
+      await ask({ op: "load", engine: url, mark });
+      watch();
+      opened(await ask({ op: "open", ...asked, leftOut, live }));
+    },
+    async slow(box, doing) {
+      return (await ask({ op: "slow", node: box, doing })).words;
+    },
     manifest: null,
     controls: null,
     latency: null,
@@ -104,8 +208,16 @@ export async function player({ engine }) {
       const abort = () => worker.postMessage({ op: "abort", of: id });
       signal?.addEventListener("abort", abort, { once: true });
       try {
-        const got = await ask({ op: "open", bundle: new URL(url, globalThis.location?.href).href, integrity, maxBytes, cache }, [], progress);
+        const bundle = new URL(url, globalThis.location?.href).href;
+        sent = [];
+        watch();
+        const got = await ask({ op: "open", bundle, integrity, maxBytes, cache }, [], progress);
         [song, this.manifest, this.controls, this.latency] = [got.song, got.manifest, got.controls, got.latency];
+        asked = { bundle, integrity, maxBytes, cache };
+        opened(got);
+      } catch (e) {
+        if (!e.stuck) unwatch();
+        throw e;
       } finally {
         signal?.removeEventListener("abort", abort);
       }
@@ -140,7 +252,12 @@ export async function player({ engine }) {
       node.connect(context.destination);
       const id = next + 1;
       const filled = ask({ op: "play", ring: sab, port, frames, play, seek, from }, port ? [port] : []);
+      if (Number.isFinite(from) && from > 0) sent.push({ cmd: "seek" });
+      else if (Number.isFinite(seek)) sent.push({ cmd: "seek", beat: seek });
+      if (play) sent.push({ cmd: "play" });
       const ended = new Promise((resolve, reject) => ending.set(id, { resolve, reject }));
+      // A Worker the watchdog stopped ends no play: nothing waits for this then.
+      ended.catch(() => {});
       playing = { node, ring: sab ? new Ring(sab) : null, ended, context };
       try {
         await filled;
@@ -156,7 +273,9 @@ export async function player({ engine }) {
       return this.start({ context, frames, play: true, from });
     },
     cmd(cmd, { beat, start, end } = {}) {
-      return ask({ op: "cmd", cmd, beat, start, end });
+      const asking = ask({ op: "cmd", cmd, beat, start, end });
+      if (!broke) sent.push({ cmd, beat, start, end });
+      return asking;
     },
     set(origin, value) {
       return ask({ op: "set", origin, value });
@@ -192,6 +311,7 @@ export async function player({ engine }) {
       }
     },
     close() {
+      unwatch();
       worker.terminate();
     },
   };

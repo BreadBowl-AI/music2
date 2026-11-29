@@ -5,7 +5,12 @@
 // and bytes copied between its memory and the engine's. No Node or DOM call: it runs in Node, a
 // page or a Worker. Not on an AudioWorklet's thread, which flushes subnormals (decision 1).
 //
-//   const engine = await load(bytes)         the engine module's bytes
+//   const engine = await load(bytes, { mark })  the engine module's bytes; `mark`, a
+//                                            SharedArrayBuffer of MARK.BYTES the page's watchdog
+//                                            looks at (WEB-15), or none: then no stranger's module
+//                                            runs (WEB-4)
+//   engine.strangers()                       whether a stranger's module was instantiated: one
+//                                            the watchdog must watch
 //   engine.reads()                           { format, ir, abi }: the bundle format, IR version
 //                                            and kernel ABI it reads (WEB-8)
 //   engine.give(path, bytes)                 a file of a bundle, by its path ("/song/ir.json")
@@ -18,7 +23,7 @@
 //                                            memory: copy them out before the engine's next call.
 //                                            The offline render's bits (RENDER-33, WEB-7), the
 //                                            song going on into silence past its end
-//   const live = song.live()                 the song as the app plays it, by its live engine,
+//   const live = song.live(leftOut)          the song as the app plays it, by its live engine,
 //                                            stopped at its start (WEB-11):
 //     live.cmd(kind, a, b)                   a transport command at the next block line: 0 play,
 //                                            1 stop, 2 seek to beat a, 3 loop from beat a to b,
@@ -34,6 +39,8 @@
 //     live.feed(feed, lane, notes)           a feed's notes (a Float64Array, four numbers a note:
 //                                            pitch, start, length, velocity) as the lane's feed
 //                                            half from the next block line: { heard, silent }
+//                                            (each box, a node, of `leftOut` left out: WEB-15)
+//   song.slow(node, doing)                   the words of a call the watchdog stopped (WEB-15)
 //   song.forFeeds()                          what a page's feeds need of the song (WEB-14)
 //   const feeds = engine.feeds(info)         the song's feeds, in an instance on the page's
 //                                            thread (WEB-14; feeds.mjs): feeds.ask(req, at),
@@ -41,13 +48,36 @@
 //
 // A failure throws an Error in the engine's words. Bytes move only by TypedArray copies
 // (`Uint8Array.prototype.set`), never a float at a time (decision 1's reason).
+//
+// The mark (WEB-15), an Int32Array over its SharedArrayBuffer, a Float64Array over its end: before
+// each call into a stranger's module (and its instantiation, whose start function runs), CALLS is
+// counted and BOX (the box's node + 1, or -1 for a call that is no box's) and LIMIT (ms) written;
+// after it BOX is 0. std's and music2's own modules' calls write nothing. The Worker writes the
+// rest: DOING (what it does: OPEN, RENDER, PLAY), and after each block PLAYING, TAKEN (the page's
+// transport commands it has applied) and the BEAT the transport is at.
+
+/** The mark's places: Int32 indices, and BEAT a Float64 one. */
+export const MARK = { CALLS: 0, BOX: 1, LIMIT: 2, DOING: 3, PLAYING: 4, TAKEN: 5, BEAT: 3, BYTES: 32 };
+/** What the Worker does, as DOING says it (and the engine's `m2_slow` reads it, less one). */
+export const DOING = { IDLE: 0, OPEN: 1, RENDER: 2, PLAY: 3 };
 
 const PAGE = 65536;
 const utf8 = new TextEncoder();
 const text = new TextDecoder();
 
 /** The engine: its module instantiated, with the imports its kernel host needs. */
-export async function load(bytes) {
+export async function load(bytes, { mark = null } = {}) {
+  const marks = mark ? new Int32Array(mark, 0, 6) : null;
+  let strangers = false;
+  /** A stranger's call starts (WEB-15): its box and its limit, where the watchdog looks. */
+  const enter = (node, limit) => {
+    strangers = true;
+    if (!marks) return;
+    Atomics.store(marks, MARK.BOX, node < 0 ? -1 : node + 1);
+    Atomics.store(marks, MARK.LIMIT, limit);
+    Atomics.add(marks, MARK.CALLS, 1);
+  };
+  const leave = () => marks && Atomics.store(marks, MARK.BOX, 0);
   /** Compiled kernel modules and their instances, by the numbers the engine knows them by. */
   const modules = [];
   const kernels = [];
@@ -89,7 +119,8 @@ export async function load(bytes) {
         return failed(e);
       }
     },
-    instantiate(module) {
+    instantiate(module, node, limit) {
+      if (limit > 0) enter(node, limit);
       try {
         const k = { instance: null, memory: null, view: new Uint8Array(0), exports: [] };
         // The one import a kernel may have (ABI-2): the engine reads the asset, into its scratch,
@@ -115,6 +146,8 @@ export async function load(bytes) {
           return failed(new Error(`the browser makes no more WebAssembly memories, and each sandbox of kernels needs one: the page holds ${held} already, one for each package a song plays (a Chrome tab holds about 125)`));
         }
         return failed(e);
+      } finally {
+        if (limit > 0) leave();
       }
     },
     export(instance, ptr, len) {
@@ -125,8 +158,9 @@ export async function load(bytes) {
       k.exports.push(f);
       return k.exports.length - 1;
     },
-    call(instance, f, a, b, c, d, out) {
+    call(instance, f, a, b, c, d, out, node, limit) {
       const k = kernels[instance];
+      if (limit > 0) enter(node, limit);
       try {
         const got = k.exports[f](a, b, c, d);
         mine();
@@ -135,6 +169,8 @@ export async function load(bytes) {
         return 0;
       } catch (e) {
         return failed(e);
+      } finally {
+        if (limit > 0) leave();
       }
     },
     size(instance) {
@@ -179,7 +215,10 @@ export async function load(bytes) {
     if (status !== 0) throw new Error(text.decode(given()));
   };
 
+  engine.m2_watch(marks ? 1 : 0);
+
   return {
+    strangers: () => strangers,
     reads() {
       const [format, ir, abi] = new Uint32Array(engine.memory.buffer, engine.m2_reads(), 3);
       return { format, ir, abi };
@@ -201,12 +240,20 @@ export async function load(bytes) {
           check(engine.m2_render(from, seconds ?? -1));
           return given();
         },
+        /** The words of the call the watchdog stopped into box `node` (-1 for none) while the
+         * Worker was `doing` it (DOING's), in ABI-7's words (WEB-15). */
+        slow(node, doing) {
+          check(engine.m2_slow(node, doing - 1));
+          return text.decode(given());
+        },
         forFeeds() {
           check(engine.m2_feed_song());
           return JSON.parse(text.decode(given()));
         },
-        live() {
-          check(engine.m2_live());
+        /** The song as the app plays it, each box (a node) of `leftOut` left out (WEB-15). */
+        live(leftOut = []) {
+          const nodes = new Uint32Array(leftOut);
+          check(engine.m2_live(put(new Uint8Array(nodes.buffer)), nodes.length));
           return {
             cmd(kind, a = 0, b = 0) {
               check(engine.m2_cmd(kind, a, b));

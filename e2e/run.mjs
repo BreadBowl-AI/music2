@@ -251,6 +251,8 @@ export const SUITES = [
   ["web-feeds", "web", { expect: 47, s: 40 }],
   // Track web-bits: the 13 songs' bundles through @music2/web: render() is the record's 26; play() from beat 0 is the render's f32 bits for 10 s, shifted by the song's latency, isolated and through a MessagePort (RENDER-33).
   ["web-bits", "web", { expect: 69, s: 110 }],
+  // Track web-watchdog: a stranger's kernel that never returns: the Worker stopped at its limit, a new one plays on without that sound, its state and feeds sent again, fault in ABI-7's words; render() refused; a page without COOP and COEP refuses the pack (WEB-4, WEB-15).
+  ["web-watchdog", "web", { expect: 18, s: 50 }],
   ["web-play", "web", { expect: 8, s: 45, tier: "nightly", why: "speed: starter plays 30 s through the worklet in real time with no underrun; the engine's Worker isn't a real-time thread, so a busy machine underruns with correct code" }],
 ];
 const KINDS = ["proj", "cables", "fix", "attn", "empty", "none", "export", "library", "web"];
