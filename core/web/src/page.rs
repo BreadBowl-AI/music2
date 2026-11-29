@@ -17,7 +17,10 @@
 //! 1 as `m2_open` is; `m2_live` (the song ready to play as the app plays it: WEB-11), `m2_cmd` (a
 //! transport command), `m2_set` (a control's cells, WEB-13), `m2_step` (its next block, at
 //! `m2_played`, and what it did at `m2_stepped`), `m2_at` (a frame's beat, bar and seconds) and
-//! `m2_faults` (the sounds that stopped, WEB-12); `m2_asset_read` and `m2_scratch`, which serve a kernel's
+//! `m2_faults` (the sounds that stopped, WEB-12); `m2_feed_song` (what a page's feeds need of the
+//! song) and `m2_feed` (a feed's notes, into the lane's feed half: WEB-14); `m2_feeds`, with
+//! `m2_feeds_sending` and `m2_feeds_sending_len`, the song's feeds themselves, in a second
+//! instance of this module on the page's thread (WEB-14); `m2_asset_read` and `m2_scratch`, which serve a kernel's
 //! `m2.asset_read` while a call into it runs (`host::web::asset_read`); and `m2_reads`, the
 //! bundle format, IR version and kernel ABI this engine reads, which the page's loader holds a
 //! manifest to before it fetches anything else (WEB-8).
@@ -30,8 +33,8 @@ use m2_runtime::export::{Export, Length};
 use m2_runtime::files::Files;
 use m2_runtime::host::web::{self, Called, WebHost};
 
-use crate::Song;
 use crate::play::Live;
+use crate::{Feeds, Song};
 
 #[link(wasm_import_module = "m2host")]
 unsafe extern "C" {
@@ -113,6 +116,8 @@ thread_local! {
     static LIVE: RefCell<Option<Live>> = const { RefCell::new(None) };
     static STEP: RefCell<[f64; 6]> = const { RefCell::new([0.0; 6]) };
     static AT: RefCell<[f64; 3]> = const { RefCell::new([0.0; 3]) };
+    /// The song's feeds, in the instance on the page's thread (WEB-14).
+    static FEEDS: RefCell<Option<Feeds>> = const { RefCell::new(None) };
 }
 
 /// A buffer of `len` bytes for the page to fill, to be given back with [`m2_free`], or to a call
@@ -336,6 +341,80 @@ pub extern "C" fn m2_faults() -> u32 {
         faults.into_iter().map(|(code, words)| serde_json::json!({ "code": code, "words": words })).collect();
     OUT.set(serde_json::to_vec(&list).unwrap_or_default());
     n
+}
+
+/// What the page's feeds need of the song opened ([`Song::for_feeds`], WEB-14), as JSON in
+/// [`m2_out`]: 0, or 1 with the words why not.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_feed_song() -> u32 {
+    out(SONG.with_borrow(|s| match s {
+        Some(s) => Ok(s.for_feeds().to_string().into_bytes()),
+        None => Err(anyhow::anyhow!("no song is open")),
+    }))
+}
+
+/// The Worker's half of a feed (WEB-14, FEED-2): play the notes in `notes` (`len` bytes, four
+/// little-endian `f64`s a note: pitch, start in song beats, length, velocity) as the feed of the
+/// lane `meta` names (JSON, `{"feed", "lane"}`), from the next block line ([`Live::feed`]). Both
+/// are [`m2_alloc`] buffers, which this takes. 0 with `{"heard", "silent"}` in [`m2_out`], or 1
+/// with the words why not.
+///
+/// # Safety
+/// Each buffer is from `m2_alloc` of its length, filled, and not given back already.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn m2_feed(meta: *mut u8, meta_len: usize, notes: *mut u8, len: usize) -> u32 {
+    let (meta, notes) = unsafe { (taken(meta, meta_len), taken(notes, len)) };
+    let numbers: Vec<f64> = notes.as_chunks::<8>().0.iter().map(|b| f64::from_le_bytes(*b)).collect();
+    let notes: Vec<m2_song::Note> =
+        numbers.as_chunks::<4>().0.iter().map(|&[pitch, start, length, velocity]| m2_song::Note { pitch, start, length, velocity }).collect();
+    let done = serde_json::from_slice::<serde_json::Value>(&meta).map_err(anyhow::Error::from).and_then(|m| {
+        let (feed, lane) = (m["feed"].as_str().unwrap_or_default(), m["lane"].as_str().unwrap_or_default());
+        LIVE.with_borrow_mut(|l| match l {
+            Some(l) => {
+                let (heard, silent) = l.feed(feed, lane, &notes);
+                Ok(serde_json::json!({"heard": heard, "silent": silent}).to_string().into_bytes())
+            }
+            None => Err(anyhow::anyhow!("nothing is ready to play")),
+        })
+    });
+    out(done)
+}
+
+/// The page's half of the feeds (WEB-14), in the instance on the page's thread: one request, the
+/// JSON in `req` (an [`m2_alloc`] buffer, which this takes), at `at` milliseconds on the page's
+/// clock. `{"op": "new", …}` makes the song's feeds ([`Feeds::new`]); every other op is
+/// [`Feeds::ask`]'s. 0 with the answer's JSON in [`m2_out`], or 1 with the words why not. The
+/// notes of a send are at [`m2_feeds_sending`].
+///
+/// # Safety
+/// `req` is from `m2_alloc(len)`, filled, and not given back already.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn m2_feeds(req: *mut u8, len: usize, at: f64) -> u32 {
+    start();
+    let text = unsafe { taken(req, len) };
+    let at = std::time::Duration::from_secs_f64(at.max(0.0) / 1000.0);
+    let done = serde_json::from_slice::<serde_json::Value>(&text).map_err(anyhow::Error::from).and_then(|req| {
+        if req["op"] == "new" {
+            FEEDS.set(Some(Feeds::new(&req)?));
+            return Ok(b"{}".to_vec());
+        }
+        FEEDS.with_borrow_mut(|f| match f {
+            Some(f) => Ok(f.ask(&req, at)?.to_string().into_bytes()),
+            None => Err(anyhow::anyhow!("the song's feeds aren't made")),
+        })
+    });
+    out(done)
+}
+
+/// Where the notes of the feeds' last send are, four `f64`s a note, and how many numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_feeds_sending() -> *const f64 {
+    FEEDS.with_borrow(|f| f.as_ref().map_or(std::ptr::null(), |f| f.sending().as_ptr()))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn m2_feeds_sending_len() -> usize {
+    FEEDS.with_borrow(|f| f.as_ref().map_or(0, |f| f.sending().len()))
 }
 
 /// Where the last [`m2_next`] or [`m2_step`] put its frames.

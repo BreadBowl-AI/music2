@@ -267,8 +267,10 @@ try {
     landed.plain >= landed.nine && landed.plain < landed.nine + 128,
     `and not the song's own from the first note's beat on: the first frame that differs is ${landed.plain}, beat 9.2 is frame ${landed.nine}`,
   );
-  const want = PUT.map((n) => ({ ...n, velocity: 0.8 }));
-  check(JSON.stringify(landed.played) === JSON.stringify(want), `played() gives what played on the feed, as a lane file writes it: ${JSON.stringify(landed.played)}`);
+  const note = ({ pitch, start, length, velocity }) => [pitch, start, length, velocity];
+  const want = PUT.map((n) => note({ ...n, velocity: 0.8 }));
+  const keys = landed.played?.every((n) => Object.keys(n).sort().join() === "length,pitch,start,velocity");
+  check(keys && JSON.stringify(landed.played.map(note)) === JSON.stringify(want), `played() gives what played on the feed, as a lane file's notes: ${JSON.stringify(landed.played)}`);
 
   // 4. Refusals in words, and a closed song.
   const refused = await ev(async () => {

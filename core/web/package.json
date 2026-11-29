@@ -1,6 +1,6 @@
 {
   "name": "@music2/web",
-  "description": "A music2 song in a web page: open a song's web bundle, play, stop, seek, loop, set a knob, render. The engine, not the app.",
+  "description": "A music2 song in a web page: open a song's web bundle, play, stop, seek, loop, set a knob, render, and let an agent play a track live. The engine, not the app.",
   "license": "MIT OR Apache-2.0",
   "private": true,
   "type": "module",
@@ -19,6 +19,7 @@
     "js/ring.mjs",
     "js/engine.mjs",
     "js/bundle.mjs",
+    "js/feeds.mjs",
     "js/engine.wasm"
   ]
 }

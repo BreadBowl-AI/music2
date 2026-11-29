@@ -25,6 +25,9 @@ pub struct Song {
     pub(crate) packages: PackageSet,
     pub(crate) view: Arc<View>,
     pub(crate) sample_rate: u32,
+    /// Every module of its graph by key, and whether it is a track: what a feed's open checks
+    /// (FEED-1, WEB-14).
+    pub(crate) modules: Vec<(String, bool)>,
 }
 
 impl Song {
@@ -80,12 +83,21 @@ impl Song {
         if !errors.is_empty() {
             return Err(said("The bundle's data has a problem the app's export would have refused", &errors));
         }
-        Ok(Song { flat, data, packages, view, sample_rate: project.sample_rate() })
+        let modules = ir.modules.iter().map(|m| (m.key.clone(), m.track)).collect();
+        Ok(Song { flat, data, packages, view, sample_rate: project.sample_rate(), modules })
     }
 
     /// Its sample rate, in Hz.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// What a page's feeds need of it, as [`crate::Feeds::new`] reads it (WEB-14): its arrangement
+    /// as its data read it (the tempo and the meter), its sample rate, and its modules that aren't
+    /// tracks (no feed opens on one). The tracks and their lanes are the manifest's (WEB-2).
+    pub fn for_feeds(&self) -> serde_json::Value {
+        let parts: Vec<&str> = self.modules.iter().filter(|(_, track)| !track).map(|(k, _)| k.as_str()).collect();
+        serde_json::json!({"arrangement": &*self.data.arrangement, "sample_rate": self.sample_rate, "parts": parts})
     }
 
     /// Render it from `from` seconds, for `length`, as `m2 render` does: a 24-bit stereo WAV, the
