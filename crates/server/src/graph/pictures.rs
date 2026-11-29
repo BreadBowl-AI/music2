@@ -423,12 +423,17 @@ impl Graph {
     /// `revision`, for `client` (`POST /api/graph/picture`, CARD-67). Not a write: it works read-only
     /// too. Refused when the song's code changed since `revision` (the id may name another call
     /// now). Answers `{picture: {module, node, view, component, revision, words, shapes}}` drawn
-    /// from what plays now, or with `why` when it can't be drawn; `{}` for a stop.
+    /// from what plays now, or with `why` when it can't be drawn; `{}` for a stop, and for a
+    /// window's ask for a song no longer open.
     pub fn picture(&self, token: u64, revision: u64, client: &str, (module, node, view): (&str, &str, &str), on: bool) -> Result<Value> {
         let found = {
             let mut cp = self.inner.control.lock();
-            // A stop for a song no longer open ends nothing: its asks ended with it (CARD-67).
-            if !on && cp.open.as_ref().is_none_or(|o| o.engine.token != token) {
+            // A stop for a song no longer open ends nothing: its asks ended with it (CARD-67). Nor
+            // does a window's ask for it: it asks again every few seconds, so one can come after
+            // another song opens and before the window hears of it, and it then asks by the song
+            // it shows. An agent's is refused below, saying to refresh.
+            let gone = cp.open.as_ref().is_none_or(|o| o.engine.token != token);
+            if gone && (!on || !crate::caller::now().is_agent()) {
                 return Ok(json!({}));
             }
             let open = cp.open.as_ref().filter(|o| o.engine.token == token).context("the open song changed; refresh it first")?;
