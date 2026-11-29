@@ -9,7 +9,8 @@
 //                                             (bundle.mjs, WEB-8; options: integrity, maxBytes,
 //                                             cache, signal, progress), ready to play: the
 //                                             manifest's `song` ({ name, sample_rate, seconds });
-//                                             p.manifest and p.controls are its files'
+//                                             p.manifest and p.controls are its files', and
+//                                             p.latency how late it plays, in frames (RENDER-19)
 //   const wav = await p.render({ from, seconds })  a WAV's bytes, as `m2 render` writes it
 //   const [left, right] = await p.stream({ from, frames, block })  the offline render's frames
 //   await p.start({ context, frames, play, seek, from })  the song's live stream through `context`
@@ -189,6 +190,7 @@ export async function player({ engine }) {
     },
     manifest: null,
     controls: null,
+    latency: null,
     get isolated() {
       return playing ? playing.ring !== null : globalThis.crossOriginIsolated === true;
     },
@@ -210,7 +212,7 @@ export async function player({ engine }) {
         sent = [];
         watch();
         const got = await ask({ op: "open", bundle, integrity, maxBytes, cache }, [], progress);
-        [song, this.manifest, this.controls] = [got.song, got.manifest, got.controls];
+        [song, this.manifest, this.controls, this.latency] = [got.song, got.manifest, got.controls, got.latency];
         asked = { bundle, integrity, maxBytes, cache };
         opened(got);
       } catch (e) {

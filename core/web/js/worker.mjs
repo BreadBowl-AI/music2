@@ -13,9 +13,11 @@
 //                                        a web bundle, fetched and checked (bundle.mjs, WEB-8), given
 //                                        to the engine and opened, ready to play (built with each
 //                                        box of `leftOut` left out; not built when `live` is
-//                                        false): answers { song, manifest, controls, strangers },
-//                                        `strangers` whether the watchdog must watch. Meanwhile
-//                                        { id, progress: [done, total] }, in bytes, as they come
+//                                        false): answers { song, manifest, controls, latency,
+//                                        strangers }, `latency` how late it plays, in frames
+//                                        (RENDER-19; 0 when not built), `strangers` whether the
+//                                        watchdog must watch. Meanwhile { id, progress: [done,
+//                                        total] }, in bytes, as they come
 //   { op: "slow", node, doing }          the words of the call the watchdog stopped into box
 //                                        `node` while this Worker's last was `doing` it (WEB-15):
 //                                        answers { words }
@@ -200,6 +202,7 @@ const ops = {
         song: manifest.song,
         manifest,
         controls: controls ? JSON.parse(new TextDecoder().decode(controls)) : { controls: [] },
+        latency: live ? live.latency() : 0,
         strangers: engine.strangers(),
       };
     } finally {
