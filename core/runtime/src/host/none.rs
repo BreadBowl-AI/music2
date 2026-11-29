@@ -38,7 +38,7 @@ impl KernelHost for NoHost {
         match *module {}
     }
 
-    fn instantiate(module: &NoModule, _limit: Duration, _share: Option<&mut ()>) -> Result<NoSandbox> {
+    fn instantiate(module: &NoModule, _limit: Duration, _share: Option<&mut ()>, _node: Option<u32>) -> Result<NoSandbox> {
         match *module {}
     }
 }

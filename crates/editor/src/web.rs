@@ -90,8 +90,8 @@ pub struct Written {
 }
 
 /// Plan the bundle of `s`'s accepted revision, or refuse it in words (WEB-4, WEB-5): a plugin, a
-/// kernel of a pack that isn't music2's own, a std that isn't as music2 ships it, a problem that
-/// is an error. Nothing is written.
+/// std that isn't as music2 ships it, a problem that is an error. Nothing is written. A stranger's
+/// pack goes in: a page runs it only where its watchdog can stop it (WEB-15).
 pub fn plan(s: &Session) -> Result<Plan> {
     let rev = s.accepted();
     if !rev.has_code() {
@@ -130,7 +130,8 @@ pub fn plan(s: &Session) -> Result<Plan> {
         files.insert(DataPath::lane(addr).to_string(), Source::Bytes(text.as_bytes().to_vec()));
     }
 
-    // The packages whose kernels the IR names: their code runs in the page (WEB-4).
+    // The packages whose kernels the IR names: their code runs in the page (WEB-4), a stranger's
+    // only where the page can stop it (WEB-15).
     let view = &c.view;
     let mut kernels: BTreeSet<String> = BTreeSet::new();
     each_node(&c.ir, &mut |_, n| {
@@ -144,15 +145,18 @@ pub fn plan(s: &Session) -> Result<Plan> {
     for name in &kernels {
         let p = view.get(name).ok_or_else(|| anyhow!("The song plays {name}, which its build didn't load"))?;
         let at = folder(p);
-        let (listing, hash) = trusted(p, &rev.project.lock)?;
+        let (listing, hash) = listing(p, &rev.project.lock)?;
         let wasm = pack::PkgManifest::at(&p.dir).map_err(|e| anyhow!("{name}: {e}"))?.package.wasm;
         let read = |file: &str| p.files.get(&format!("{name}/{file}")).and_then(|hex| Sha::parse(hex));
         files.insert(format!("{at}/{}", pack::PKG_MANIFEST), Source::File(p.dir.join(pack::PKG_MANIFEST), read(pack::PKG_MANIFEST)));
         if let Some(w) = wasm {
             files.insert(format!("{at}/{w}"), Source::File(p.dir.join(&w), read(&w)));
         }
-        files.insert(format!("{at}/{}", pack::LISTING), listing);
-        packs.insert(name.clone(), package_entry(p, Some(hash)));
+        if let Some(listing) = listing {
+            files.insert(format!("{at}/{}", pack::LISTING), listing);
+        }
+        let name_of = PackName::new(name).map_err(|e| anyhow!("{e}"))?;
+        packs.insert(name.clone(), package_entry(p, hash.or_else(|| locked(&rev.project.lock, &name_of))));
     }
 
     // The samples: each asset a kernel reads or a clip plays, and each package file a kernel reads.
@@ -293,11 +297,11 @@ fn package_entry(p: &Package, hash: Option<Sha>) -> Value {
     json!({"name": p.name, "version": p.version, "hash": hash, "license": p.license})
 }
 
-/// The listing a page decides package `p`'s trust by, and its hash, when its module runs as std's
-/// (WEB-4, ABI-11); else the refusal, in words. std's is made from its files (PACK-17a), and must
-/// be one the record holds; a pack's is its installed listing, and `packages::checked` must not
-/// check it.
-fn trusted(p: &Package, lock: &pack::Lock) -> Result<(Source, Sha)> {
+/// The listing a page decides package `p`'s trust by, and its hash (WEB-4, ABI-11), or the refusal
+/// in words. std's is made from its files (PACK-17a), and must be one the record holds; a pack's
+/// is its installed listing, which must be the one the lock names when the pack is music2's own.
+/// A stranger's runs as a stranger's whatever its listing (a pack in a folder has none, PACK-7).
+fn listing(p: &Package, lock: &pack::Lock) -> Result<(Option<Source>, Option<Sha>)> {
     if p.name == pack::STD {
         let listing = pack::std_listing(&p.dir).map_err(|e| anyhow!("std: {e}"))?;
         let hash = listing.hash();
@@ -309,22 +313,21 @@ fn trusted(p: &Package, lock: &pack::Lock) -> Result<(Source, Sha)> {
             );
         }
         // The listing's text, made here, must be the one hashed: what the record holds.
-        return Ok((Source::Bytes(listing.text().into_bytes()), hash));
-    }
-    if p.checked {
-        bail!(
-            "This song plays {}, which isn't one of music2's own packs. A web bundle can hold only std and music2's own packs until \
-             the web has a time limit for other packs' code.",
-            p.name
-        );
+        return Ok((Some(Source::Bytes(listing.text().into_bytes())), Some(hash)));
     }
     let listing = p.dir.join(pack::LISTING);
+    if p.checked {
+        return match Sha::of_file(&listing) {
+            Ok(hash) => Ok((Some(Source::File(listing, Some(hash))), Some(hash))),
+            Err(_) => Ok((None, None)),
+        };
+    }
     let hash = Sha::of_file(&listing).with_context(|| format!("reading {}", listing.display()))?;
     let name = PackName::new(&p.name).map_err(|e| anyhow!("{e}"))?;
     if locked(lock, &name).is_some_and(|l| l != hash) {
         bail!("{} isn't the version the song's lock names: build the song again (`m2 check`), then export", p.name);
     }
-    Ok((Source::File(listing, Some(hash)), hash))
+    Ok((Some(Source::File(listing, Some(hash))), Some(hash)))
 }
 
 /// The manifest's `tracks` (WEB-2): each track's key, label and lanes, and the notes lane a feed
@@ -377,9 +380,38 @@ fn controls(s: &Session) -> Result<Vec<u8>> {
     // Every setting a card shows, so a page refuses a change to one in words (WEB-13).
     let settings: Vec<Value> =
         crate::settings::all(s).into_iter().map(|t| json!({ "id": t.id, "slot": t.slot, "label": t.label })).collect();
-    let mut out = serde_json::to_vec_pretty(&json!({ "controls": listed, "settings": settings }))?;
+    let mut out = serde_json::to_vec_pretty(&json!({ "controls": listed, "settings": settings, "sounds": sounds(s) }))?;
     out.push(b'\n');
     Ok(out)
+}
+
+/// `controls.json`'s `sounds` (WEB-3): each box at the graph's top (a kernel outside an instrument,
+/// or an instrument) that runs a kernel of a pack the page runs as a stranger's (`checked`, ABI-11),
+/// by its node, with ABI-7's name of it, as the app names a sound too slow (`Namer::slow_sound`):
+/// what a page's watchdog says (WEB-15).
+fn sounds(s: &Session) -> Vec<Value> {
+    let rev = s.accepted_arc();
+    let c = &rev.compiled;
+    let view = &c.view;
+    let strangers = |kernels: &mut dyn Iterator<Item = &str>| {
+        kernels.filter_map(|k| pack::split_id(k).map(|(p, _)| p)).any(|p| view.get(p).is_some_and(|p| p.checked))
+    };
+    let namer = crate::faults::Namer::new(0, rev.clone(), &s.packages);
+    let mut out = vec![];
+    for n in &c.flat.nodes {
+        let runs = match &n.op {
+            m2_ir::FOp::Kernel { kernel, .. } => strangers(&mut std::iter::once(kernel.as_str())),
+            m2_ir::FOp::Poly { voice, .. } => strangers(&mut voice.nodes.iter().filter_map(|v| match &v.op {
+                m2_ir::FOp::Kernel { kernel, .. } => Some(kernel.as_str()),
+                _ => None,
+            })),
+            _ => false,
+        };
+        if runs {
+            out.push(json!({ "node": n.name, "words": namer.slow_sound(&n.name) }));
+        }
+    }
+    out
 }
 
 impl Plan {

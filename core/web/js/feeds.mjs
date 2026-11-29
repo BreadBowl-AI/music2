@@ -20,6 +20,10 @@
 //                                    `seek`, `loop`; `count` of the Worker's commands it is),
 //                                    or the song's end (`ended`)
 //   f.heard(heard)                   the Worker's { beat, playing, loop, cmds }
+//   f.restarted(count)               a new Worker took the song on (WEB-15), `count` commands sent
+//                                    to it so far: the page's count starts there
+//   await f.resend()                 each open feed's notes sent to the new Worker, as the app sends
+//                                    a feed to each new plan (WEB-15)
 //   f.close()                        the song closed: every act refused from now on
 import { load } from "./engine.mjs";
 
@@ -195,6 +199,23 @@ export function feedsOf({ player: p, engine, tracks, ring }) {
       ask({ op: "heard", playing, beat, loop: loop(range) });
       look();
     },
+    restarted(count) {
+      sent = count;
+    },
+    resend: () =>
+      run(async () => {
+        if (closed || !rust) return;
+        for (const key of ask({ op: "opened" }).open) {
+          const s = ask({ op: "sending", feed: key }).send;
+          if (!s) continue;
+          try {
+            const got = await send(s);
+            ask({ op: "sent", feed: key, heard: got.heard, silent: got.silent });
+          } catch {
+            // That Worker stopped too: the next one is sent them.
+          }
+        }
+      }),
     close() {
       closed = true;
       relayed.clear();

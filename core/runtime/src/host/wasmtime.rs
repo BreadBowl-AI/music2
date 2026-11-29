@@ -89,7 +89,7 @@ impl KernelHost for Wasmtime {
 
     /// A store and an instance of `module` in it, on its module's engine, with its limits, its
     /// imports (each `m2.asset_read`: the module passed ABI-3's checks) and its memory.
-    fn instantiate(module: &wasmtime::Module, limit: Duration, _share: Option<&mut ()>) -> Result<Sandbox> {
+    fn instantiate(module: &wasmtime::Module, limit: Duration, _share: Option<&mut ()>, _node: Option<u32>) -> Result<Sandbox> {
         let host = Host { sealed: false, refused: false, memory: None, assets: Assets::default(), deadline: 0 };
         let mut store = Store::new(module.engine(), host);
         store.limiter(|l| l);

@@ -19,9 +19,12 @@
 //!   that call's [`Fault::OutOfMemory`], told in the runtime's words. The instance as a whole
 //!   grows as far as the browser lets it. Its memory never moves anyway: the page copies in and
 //!   out by offset.
-//! - **No time limit** (the note's decision 6): only std's and music2's own packs' modules run, as
-//!   they run in the app, with no checks (ABI-11). A module the runtime would check is refused
-//!   when it is compiled, so a stranger's code never runs in the page (WEB-4).
+//! - **The time limit is the page's watchdog** (WEB-15), not epochs: a browser can't stop a call
+//!   on the thread that runs it. std's and music2's own packs' modules run as they run in the app,
+//!   with no limit (ABI-11). A module the runtime would check, a stranger's, is compiled only when
+//!   the page says it watches ([`watch`]); then every call into it, and its instantiation, tells the
+//!   page the box it is for and its limit ([`Mark`]), so the page can stop the Worker past it.
+//!   Elsewhere it is refused as it is compiled ([`Unwatched`], WEB-4).
 //! - **`m2.asset_read`** is the page's import, served by the runtime's own [`Assets`], the same
 //!   for every host: while a call runs, the instance it is in lends its assets to [`asset_read`],
 //!   which the page's import calls back into (the engine's export `m2_asset_read`, in `core/web`),
@@ -51,13 +54,15 @@ pub struct WebHost {
     /// Compile a module's bytes (`WebAssembly.Module`): the number the page keeps it by.
     pub compile: fn(bytes: &[u8]) -> Result<u32, String>,
     /// An instance of module `module` (`WebAssembly.Instance`), its `m2.asset_read` the page's
-    /// import, which calls [`asset_read`]: the number the page keeps it by.
-    pub instantiate: fn(module: u32) -> Result<u32, String>,
+    /// import, which calls [`asset_read`]: the number the page keeps it by. Its start function
+    /// runs with `mark`, as a call does.
+    pub instantiate: fn(module: u32, mark: Option<Mark>) -> Result<u32, String>,
     /// The function `name` that `instance` exports: the number the page keeps it by.
     pub export: fn(instance: u32, name: &str) -> Result<u32, String>,
     /// Call export `export` of `instance` with `args` (each an `i32`; one it doesn't take is
-    /// ignored): what it returned, and its memory's size then.
-    pub call: fn(instance: u32, export: u32, args: [u32; 4]) -> Result<Called, String>,
+    /// ignored): what it returned, and its memory's size then. `mark`, for a call into a stranger's
+    /// module: the page marks it for its watchdog while it runs (WEB-15).
+    pub call: PageCall,
     /// The size in bytes of `instance`'s memory.
     pub size: fn(instance: u32) -> usize,
     /// Copy `bytes` into `instance`'s memory at `at`.
@@ -70,12 +75,47 @@ pub struct WebHost {
     pub drop_instance: fn(instance: u32),
 }
 
+/// The page's `call` ([`WebHost::call`]).
+pub type PageCall = fn(instance: u32, export: u32, args: [u32; 4], mark: Option<Mark>) -> Result<Called, String>;
+
 /// What a call into a kernel gave: its `i32` result (0 for none), and its memory's size in bytes
 /// once it returned.
 #[derive(Clone, Copy, Debug)]
 pub struct Called {
     pub result: u32,
     pub size: usize,
+}
+
+/// What a call into a stranger's module tells the page, for its watchdog (WEB-15): the box the
+/// call is for, by its node in its plan's graph (ABI-7's box; none for a call that is no box's, as
+/// the module's check when its package loads), and the call's limit (ABI-6: live or offline).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub node: Option<u32>,
+    pub limit: Duration,
+}
+
+/// A stranger's module, on a page that can't stop it: refused as it is compiled (WEB-4). The page's
+/// engine says which pack, in words.
+#[derive(Debug)]
+pub struct Unwatched;
+
+impl std::fmt::Display for Unwatched {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(
+            "this page can't stop another pack's code that takes too long, so it runs none: it isn't cross-origin isolated (WEB-4, \
+             WEB-15)",
+        )
+    }
+}
+
+impl std::error::Error for Unwatched {}
+
+/// Whether the page this thread runs for can stop a call into a stranger's module (WEB-15): only
+/// then is one compiled. Off until the page says so; a cross-origin isolated page's Worker turns it
+/// on, as it shares the watchdog's mark with the page's thread.
+pub fn watch(on: bool) {
+    WATCHED.set(on);
 }
 
 static PAGE: OnceLock<WebHost> = OnceLock::new();
@@ -90,6 +130,8 @@ fn page() -> Result<&'static WebHost> {
 }
 
 thread_local! {
+    /// Whether the page watches ([`watch`]).
+    static WATCHED: Cell<bool> = const { Cell::new(false) };
     /// The assets of the sandbox whose call runs now, lent for that call alone ([`asset_read`]).
     static LENT: Cell<Option<*mut Assets>> = const { Cell::new(None) };
     /// Why the page's `m2.asset_read` failed in the call that runs now: that call's error.
@@ -119,8 +161,9 @@ pub fn asset_read((handle, channel, frame, dst, frames): (u32, u32, u32, u32, u3
 pub(crate) struct Web;
 
 /// A module, as the page keeps it: let go when the last sandbox of it and its package are gone.
+/// With the time checks when it is a stranger's (ABI-11): each call into it is marked (WEB-15).
 #[derive(Clone)]
-pub(crate) struct Module(Arc<Kept>);
+pub(crate) struct Module(Arc<Kept>, bool);
 
 pub(crate) struct Kept(u32);
 
@@ -171,34 +214,32 @@ impl KernelHost for Web {
     type Sandbox = Sandbox;
     type Share = Share;
 
+    /// A stranger's module only where the page watches ([`watch`]); else [`Unwatched`].
     fn compile(bytes: &[u8], checked: bool) -> Result<Module> {
-        if checked {
-            bail!(
-                "the web plays only std and music2's own packs until it has a time limit for other packs' code, and this module \
-                 isn't one of them (WEB-4)"
-            );
+        if checked && !WATCHED.get() {
+            return Err(Unwatched.into());
         }
         let id = (page()?.compile)(bytes).map_err(|e| anyhow!("{e}"))?;
-        Ok(Module(Arc::new(Kept(id))))
+        Ok(Module(Arc::new(Kept(id)), checked))
     }
 
-    /// None is: [`Web::compile`] refuses a module with the time checks.
-    fn checked(_module: &Module) -> bool {
-        false
+    fn checked(module: &Module) -> bool {
+        module.1
     }
 
-    /// No time limit: no module with the time checks runs here. With a plan's `share`, a share of
-    /// the instance the plan made of `module` before, else a new instance, which the plan's later
-    /// sandboxes of it share.
-    fn instantiate(module: &Module, _limit: Duration, share: Option<&mut Share>) -> Result<Sandbox> {
+    /// With a plan's `share`, a share of the instance the plan made of `module` before, else a new
+    /// instance, which the plan's later sandboxes of it share. A stranger's is marked with `node`
+    /// and `limit` (WEB-15), each call until [`crate::host::Sandbox::limit`] gives another.
+    fn instantiate(module: &Module, limit: Duration, share: Option<&mut Share>, node: Option<u32>) -> Result<Sandbox> {
         let key = module.0.0;
+        let mark = module.1.then_some(Mark { node, limit });
         let made = share.as_ref().and_then(|s| s.0.iter().find(|(m, _)| *m == key)).map(|(_, i)| i.clone());
         if let Some(instance) = made {
             let born = instance.held().size;
-            return Ok(Sandbox { instance, born, sealed: false });
+            return Ok(Sandbox { instance, born, sealed: false, mark });
         }
         let page = page()?;
-        let id = (page.instantiate)(key).map_err(|e| anyhow!("instantiating: {e}"))?;
+        let id = (page.instantiate)(key, mark).map_err(|e| anyhow!("instantiating: {e}"))?;
         let size = (page.size)(id);
         let held = Held { size, assets: Assets::default() };
         let instance = Arc::new(Instance { page, id, _module: module.clone(), state: Mutex::new(held) });
@@ -208,7 +249,7 @@ impl KernelHost for Web {
         if let Some(share) = share {
             share.0.push((key, instance.clone()));
         }
-        Ok(Sandbox { instance, born: 0, sealed: false })
+        Ok(Sandbox { instance, born: 0, sealed: false, mark })
     }
 }
 
@@ -220,6 +261,8 @@ pub(crate) struct Sandbox {
     /// grow it by [`KERNEL_MEMORY`] from there.
     born: usize,
     sealed: bool,
+    /// What each call into it tells the page, when its module is a stranger's (WEB-15).
+    mark: Option<Mark>,
 }
 
 impl crate::host::Sandbox for Sandbox {
@@ -239,7 +282,7 @@ impl crate::host::Sandbox for Sandbox {
         let before = held.size;
         let assets: *mut Assets = &mut held.assets;
         LENT.set(Some(assets));
-        let done = (instance.page.call)(instance.id, *f, args);
+        let done = (instance.page.call)(instance.id, *f, args, self.mark);
         LENT.set(None);
         let failed = FAILED.take();
         match done {
@@ -258,7 +301,11 @@ impl crate::host::Sandbox for Sandbox {
         }
     }
 
-    fn limit(&mut self, _limit: Duration) {}
+    fn limit(&mut self, limit: Duration) {
+        if let Some(m) = &mut self.mark {
+            m.limit = limit;
+        }
+    }
 
     fn assets<R>(&mut self, f: impl FnOnce(&mut Assets) -> R) -> R {
         f(&mut self.instance.held().assets)

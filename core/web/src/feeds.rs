@@ -189,6 +189,8 @@ impl Feeds {
                 Ok(json!({}))
             }
             "played" => Ok(json!({"played": self.played(feed()?)})),
+            // Every feed open, by its key: what a new Worker is sent again (WEB-15).
+            "opened" => Ok(json!({"open": self.open.keys().collect::<Vec<_>>()})),
             "shown" => {
                 let now = self.now(at);
                 Ok(json!({"state": self.open.get(feed()?).map(|f| f.shown(feed().unwrap_or_default(), &now, None))}))
