@@ -677,6 +677,23 @@ fn a_scopes_frames_go_only_to_the_window_that_asked() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// CARD-67: a window's ask again for a picture of the song before, sent as another song opened and
+// before the window heard of it, is answered `{}` with 200, so the page's console has no error (the
+// export suite's 400 on the Mac's nightly); an agent's is refused, saying to refresh.
+#[test]
+fn a_windows_ask_for_a_picture_of_a_song_no_longer_open_is_no_error() {
+    let (running, dir, saw) = playing_a_saw("picture-closed");
+    let before = running.state.graph.state().unwrap();
+    let (session, revision) = (before["session"].as_u64().unwrap(), before["view"]["revision"].as_u64().unwrap());
+    running.state.graph.open(&dir).unwrap();
+    let ask = json!({"session": session, "revision": revision, "client": "w1", "module": "lead", "node": saw, "view": "curve", "on": true});
+    assert_eq!(post(&running.url, "/api/graph/picture", Some("t0k"), &ask), (200, json!({})), "the window's");
+    let (status, refused) = post(&running.url, "/api/graph/picture", Some("t00ls"), &ask);
+    assert_eq!(status, 400, "an agent's: {refused}");
+    assert!(refused["error"].as_str().is_some_and(|e| e.contains("refresh it first")), "{refused}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 // CARD-67, CARD-68: `POST /api/graph/picture` answers a card's picture; a preview on a value it reads
 // draws it again, sent in the `pictures` message to the window that asked, and to no other.
 #[test]
