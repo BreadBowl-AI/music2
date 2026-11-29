@@ -51,14 +51,18 @@ const song = read("song.ts");
 write("song.ts", song.replace('import kick from "./tracks/kick";', 'import kick from "./tracks/kick";\nimport tone from "./tracks/tone";').replace("      kick: kick.out,", "      kick: kick.out,\n      tone: tone.out,"));
 
 const clip = '[data-lane="tone.clips"] [data-clip="swell"]';
-check(!!(await until(() => page.$(`${clip} canvas`), 20000)), "the swell's clip draws its waveform");
+// A tile's canvas is there before it is painted: it paints once it is seen on screen, a frame or more
+// later (Wave.tsx). Each says `data-drawn` once it is.
+check(!!(await until(() => page.$(`${clip} canvas[data-drawn]`), 20000)), "the swell's clip draws its waveform");
 const warp = () => JSON.parse(read("data/tone/clips.json")).clips[0].warp ?? [];
 
-/** How much ink each column of the clip's waveform has. */
+/** How much ink each column of the clip's waveform has: none ([]) while a tile isn't painted yet. */
 const columns = () =>
   page.$eval(clip, (el) => {
     const out = [];
-    for (const c of el.querySelectorAll("canvas")) {
+    const tiles = [...el.querySelectorAll("canvas")];
+    if (!tiles.length || tiles.some((c) => !("drawn" in c.dataset))) return out;
+    for (const c of tiles) {
       const { data, width, height } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
       for (let x = 0; x < width; x++) {
         let ink = 0;
@@ -102,7 +106,8 @@ await page.keyboard.press("Escape");
 
 // ---------------------------------------------------------------- on, a slower tempo, off, undo
 
-const before = await columns();
+let before = [];
+await until(async () => (before = await columns()).length > 0, 6000);
 check(before.some((x) => x > 0), "the waveform has ink");
 await menu(clip);
 await pick("follow");
