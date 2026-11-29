@@ -248,6 +248,8 @@ export const SUITES = [
   ["web-player", "web", { expect: 47, s: 45 }],
   // Track web-feeds: feeds in a page: the feed/1 fixture through song.feeds, the relay; low, empty and jump once each; a put while playing lands on its beats, bit for bit (FEED-8, WEB-14).
   ["web-feeds", "web", { expect: 47, s: 40 }],
+  // Track web-watchdog: a stranger's kernel that never returns: the Worker stopped at its limit, a new one plays on without that sound, its state and feeds sent again, fault in ABI-7's words; render() refused; a page without COOP and COEP refuses the pack (WEB-4, WEB-15).
+  ["web-watchdog", "web", { expect: 18, s: 50 }],
   ["web-play", "web", { expect: 8, s: 45, tier: "nightly", why: "speed: starter plays 30 s through the worklet in real time with no underrun; the engine's Worker isn't a real-time thread, so a busy machine underruns with correct code" }],
 ];
 const KINDS = ["proj", "cables", "fix", "attn", "empty", "none", "export", "library", "web"];

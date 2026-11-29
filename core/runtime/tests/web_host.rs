@@ -5,8 +5,10 @@
 //! kernel's `m2.asset_read` through the runtime's own `host::web::asset_read`, as the glue does. So
 //! these tests check the runtime's side of the web host: that a song plays the same bits through
 //! it, that a memory which grows where it may not is that call's fault in the runtime's words, that
-//! a pack the runtime would check isn't compiled at all, and that a plan holds one sandbox a package
-//! there (RENDER-32; `docs/designs/live/web-sandboxes.md`), with the same bits.
+//! a pack the runtime would check is compiled only where the page watches it, each call into it
+//! then telling the page its box and its limit (WEB-15), a box left out is never called, and that
+//! a plan holds one sandbox a package there (RENDER-32; `docs/designs/live/web-sandboxes.md`), with
+//! the same bits.
 //!
 //! Run by `cargo test -p m2-runtime --no-default-features --features web-host --test web_host`
 //! (the first part of `ci/pr.sh rust`, and `ci/check.sh`). Built with wasmtime, the runtime's own
@@ -29,7 +31,7 @@ use serde_json::json as j;
 mod page {
     use std::cell::{Cell, RefCell};
 
-    use m2_runtime::host::web::{self, Called, WebHost};
+    use m2_runtime::host::web::{self, Called, Mark, WebHost};
     use wasmtime::{Caller, Engine, Extern, Func, Instance, Memory, Module, Store};
 
     struct Page {
@@ -60,6 +62,14 @@ mod page {
         /// Before each call to an export whose name ends so, its memory grows by this many pages,
         /// as a kernel's own `memory.grow` would: what the tests make go wrong.
         static GROW: Cell<Option<(&'static str, u64)>> = const { Cell::new(None) };
+        /// Each call and instantiation since [`marked`] last took them: the export's name (the
+        /// module's number for an instantiation) and what the runtime marked it with (WEB-15).
+        static MARKS: RefCell<Vec<(String, Option<Mark>)>> = const { RefCell::new(vec![]) };
+    }
+
+    /// The calls since the last look, each by its export's name, with its mark.
+    pub fn marked() -> Vec<(String, Option<Mark>)> {
+        MARKS.with_borrow_mut(std::mem::take)
     }
 
     /// Calls to an export whose name ends with `suffix` first grow its memory by `pages`.
@@ -75,7 +85,8 @@ mod page {
         })
     }
 
-    fn instantiate(module: u32) -> Result<u32, String> {
+    fn instantiate(module: u32, mark: Option<Mark>) -> Result<u32, String> {
+        MARKS.with_borrow_mut(|m| m.push((format!("module {module}"), mark)));
         PAGE.with_borrow_mut(|p| {
             let m = p.modules[module as usize].clone().expect("a module not dropped");
             let mut store = Store::new(&p.engine, ());
@@ -107,10 +118,11 @@ mod page {
         })
     }
 
-    fn call(instance: u32, export: u32, args: [u32; 4]) -> Result<Called, String> {
+    fn call(instance: u32, export: u32, args: [u32; 4], mark: Option<Mark>) -> Result<Called, String> {
         // Taken out while it runs: the kernel's `m2.asset_read` reaches the runtime, never the page.
         let mut k = PAGE.with_borrow_mut(|p| p.instances[instance as usize].take().expect("an instance not dropped"));
         let (name, f) = k.exports[export as usize].clone();
+        MARKS.with_borrow_mut(|m| m.push((name.clone(), mark)));
         if let Some((suffix, pages)) = GROW.with(Cell::get)
             && name.ends_with(suffix)
         {
@@ -242,21 +254,125 @@ fn a_kernel_past_its_birth_cap_says_it_ran_out_on_the_web() {
     assert!(e.downcast_ref::<m2_runtime::OutOfMemory>().is_some());
 }
 
+// WEB-4: a page that can't stop a stranger's code (it isn't cross-origin isolated, so it has no
+// watchdog) compiles none: music2's own effects from a folder with no listing, a pack whose bytes
+// no record names, which the runtime runs with the time checks (ABI-11), are refused as they load.
 #[cfg(all(feature = "web-host", not(feature = "wasmtime")))]
 #[test]
-fn a_pack_that_would_be_checked_is_refused_on_the_web() {
-    // music2's own effects, from a folder with no listing: a pack whose bytes no record names,
-    // which the runtime runs with the time checks (ABI-11), which the web hasn't got yet.
+fn a_pack_that_would_be_checked_is_refused_unwatched() {
     let mut set = std_set();
+    m2_runtime::host::web::watch(false);
     let e = set.load_pack(&repo().join("packs/@m2/effects"), "@m2/effects").map(drop).unwrap_err();
+    assert!(e.chain().any(|c| c.is::<m2_runtime::host::web::Unwatched>()), "{e:#}");
     let said = format!("{e:#}");
     assert!(
         said.ends_with(
-            "the web plays only std and music2's own packs until it has a time limit for other packs' code, \
-             and this module isn't one of them (WEB-4)"
+            "this page can't stop another pack's code that takes too long, so it runs none: it isn't cross-origin isolated \
+             (WEB-4, WEB-15)"
         ),
         "{said}"
     );
+}
+
+/// A song of a saw through `@m2/effects`' bitcrusher (`cr`), added to a sine: one box of a
+/// stranger's code (the effects from their folder, with no listing) among std's. With `left`, the
+/// crusher's sound is silence (a sine at 0 Hz), as a box left out plays.
+#[cfg(all(feature = "web-host", not(feature = "wasmtime")))]
+fn crushed(left: bool) -> Ir {
+    let c = |id: &str, value: f64| j!({"id": id, "op": "const", "value": value, "origin": {"site": 0}});
+    let k = |id: &str, kernel: &str, inputs: serde_json::Value| j!({"id": id, "op": "kernel", "kernel": kernel, "inputs": inputs});
+    let nodes = j!([
+        c("f", 110.0),
+        c("g", 330.0),
+        c("zero", 0.0),
+        k("s", "std:saw", j!({"freq": "f"})),
+        k("cr", "@m2/effects:bitcrush", j!({"in": "s"})),
+        k("o", "std:sine", j!({"freq": "g"})),
+        k("still", "std:sine", j!({"freq": "zero"})),
+        k("out", "std:add", j!({"a": if left { "still" } else { "cr" }, "b": "o"})),
+    ]);
+    serde_json::from_value(j!({"ir": m2_ir::IR_VERSION, "root": {"module": "song", "export": "out"},
+        "modules": [{"key": "song", "nodes": nodes, "exports": {"out": "out"}}]}))
+    .unwrap()
+}
+
+/// std, and `@m2/effects` from its folder (a stranger's, to the runtime: checked), on a page that
+/// watches (WEB-15).
+#[cfg(all(feature = "web-host", not(feature = "wasmtime")))]
+fn watched_set() -> PackageSet {
+    let mut set = std_set();
+    m2_runtime::host::web::watch(true);
+    set.load_pack(&repo().join("packs/@m2/effects"), "@m2/effects").unwrap_or_else(|e| panic!("{e:#}"));
+    set
+}
+
+// WEB-15, ABI-6: where the page watches, a stranger's module is compiled, and every call into it
+// tells the page the box it is for (its node in the graph) and its limit: offline 5 s, at a birth
+// and in an offline render; 100 ms for a live plan's calls once it is born. std's calls tell none.
+#[cfg(all(feature = "web-host", not(feature = "wasmtime")))]
+#[test]
+fn a_strangers_calls_tell_their_box_and_limit() {
+    use m2_runtime::host::web::Mark;
+    use std::time::Duration;
+    let set = watched_set();
+    let loading = page::marked();
+    assert!(
+        loading.iter().any(|(_, m)| *m == Some(Mark { node: None, limit: Duration::from_secs(5) })),
+        "the module's check as it loads is no box's, with the offline limit: {loading:?}"
+    );
+    let ir = crushed(false);
+    let flat = m2_ir::check(&ir, &set).unwrap_or_else(|e| panic!("{e:?}"));
+    let cr = flat.nodes.iter().position(|n| n.name == "song/cr").unwrap() as u32;
+    let offline = Some(Mark { node: Some(cr), limit: Duration::from_secs(5) });
+    let live = Some(Mark { node: Some(cr), limit: Duration::from_millis(100) });
+
+    let mut r = Renderer::new(&flat, &DataSet::empty(), &set, 48_000).unwrap();
+    let born = page::marked();
+    assert!(born.iter().any(|(n, m)| n == "bitcrush_new" && *m == offline), "its birth, offline: {born:?}");
+    r.render(0.1).unwrap();
+    let rendered = page::marked();
+    assert!(rendered.iter().any(|(n, _)| n == "bitcrush_process"), "{rendered:?}");
+    for (name, mark) in &rendered {
+        match name.starts_with("bitcrush") {
+            true => assert_eq!(*mark, offline, "{name}: the crusher's box, offline"),
+            false => assert_eq!(*mark, None, "{name}: std's calls tell nothing"),
+        }
+    }
+
+    let mut r = Renderer::new_live(&flat, &DataSet::empty(), &set, 48_000).unwrap();
+    let born = page::marked();
+    assert!(born.iter().any(|(n, m)| n == "bitcrush_new" && *m == offline), "a live plan's births are offline: {born:?}");
+    r.render(0.1).unwrap();
+    for (name, mark) in &page::marked() {
+        match name.starts_with("bitcrush") {
+            true => assert_eq!(*mark, live, "{name}: the crusher's box, live, once born"),
+            false => assert_eq!(*mark, None, "{name}: std's calls tell nothing"),
+        }
+    }
+    m2_runtime::host::web::watch(false);
+}
+
+// WEB-15: a box the watchdog stopped is left out of the next Worker's plan: built, never called
+// again, and silent from the first block, so the song is the one whose box plays silence.
+#[cfg(all(feature = "web-host", not(feature = "wasmtime")))]
+#[test]
+fn a_box_left_out_is_never_called_and_silent() {
+    let set = watched_set();
+    let ir = crushed(false);
+    let flat = m2_ir::check(&ir, &set).unwrap_or_else(|e| panic!("{e:?}"));
+    let cr = flat.nodes.iter().position(|n| n.name == "song/cr").unwrap();
+    let mut r = Renderer::new_live(&flat, &DataSet::empty(), &set, 48_000).unwrap();
+    r.leave_out(cr);
+    page::marked();
+    let out = r.render(0.5).unwrap();
+    let called: Vec<String> = page::marked().into_iter().filter(|(n, _)| n.starts_with("bitcrush")).map(|(n, _)| n).collect();
+    assert_eq!(called, Vec::<String>::new(), "the box left out is never called");
+    let quiet = crushed(true);
+    let flat = m2_ir::check(&quiet, &set).unwrap_or_else(|e| panic!("{e:?}"));
+    let want = Renderer::new_live(&flat, &DataSet::empty(), &set, 48_000).unwrap().render(0.5).unwrap();
+    assert!(out.iter().any(|f| f[0].abs() > 0.1), "the rest sounds");
+    assert_eq!(hash(&out), hash(&want), "the song with its sound silent, bit for bit");
+    m2_runtime::host::web::watch(false);
 }
 
 /// std and the packs music2 ships whose kernels the tests of the sandboxes a package play, installed
