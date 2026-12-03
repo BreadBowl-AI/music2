@@ -3,7 +3,7 @@
 // until it ends where the view draws its zoom (a drawn zoom, VIEW-5), the browser's own moves taken
 // in, and the app's moves (VIEW-9). One for each mounted view, made by `useCamera`.
 
-import { fit, reveal, to, toContent, zoomAround, type Align, type Camera, type Edges, type Shape, type Span } from "./math";
+import { fit, least, reveal, to, toContent, zoomAround, type Align, type Camera, type Edges, type Shape, type Span } from "./math";
 import { FRAME_MOST, SWIPE_GAP } from "./numbers";
 import { Recognizer } from "./recognizer";
 import { drawsZoom, hidePicture, onPicture, onPictureWants, paintPicture, showPicture } from "./picture";
@@ -23,6 +23,12 @@ export interface Fixed {
   rails?: boolean;
   /** Its zooms: from `min` to `max`; `round` keeps one as the view keeps it. */
   zoom?: { min: number; max: number; round?: (z: number) => number };
+  /**
+   * A canvas (the Graph, VIEW-6): a zoom may look past its content's edges, so the point under the
+   * pointer stays there however small the content gets (VIEW-5). The room it made before the content
+   * (the camera's `beyond`) and after it (`asked`) stays until the next zoom; the view renders both.
+   */
+  canvas?: boolean;
 }
 
 /** The app's moves of a view (VIEW-9). Points are in the box, px from its top-left corner. */
@@ -91,6 +97,9 @@ export function onViewMoved(f: () => void): () => void {
  */
 const roomFor = (c: { x: number; y: number }, s: CameraState) => ({ w: Math.ceil(c.x + s.view.w), h: Math.ceil(c.y + s.view.h) });
 
+/** No room past the content's edges: a view's that isn't a canvas. */
+const NOWHERE = { x: 0, y: 0 };
+
 const moved_ = () => {
   for (const f of moves) f();
 };
@@ -144,7 +153,8 @@ export class Rig {
         this.app((c, s) => {
           if (zoom === undefined || zoom === c.zoom) return to(c, x ?? c.x, y ?? c.y, s);
           // A new zoom: the render that draws it writes the position, where the box then has room.
-          return { x: Math.max(0, x ?? c.x), y: Math.max(0, y ?? c.y), zoom: this.clampZoom(zoom) };
+          const lo = least(this.zoomShape(s));
+          return { x: Math.max(lo.x, x ?? c.x), y: Math.max(lo.y, y ?? c.y), zoom: this.clampZoom(zoom) };
         }, opts?.swipe !== "keep"),
       zoomAround: (zoom, at) => this.zoomTo(zoom, at ?? this.middle(), "app"),
       fit: (span, pad = 0) => {
@@ -165,7 +175,8 @@ export class Rig {
           const s = this.cam.getState();
           const l = s.laid ?? s;
           const k = { x: s.stretch.x ? s.zoom / l.zoom : 1, y: s.stretch.y ? s.zoom / l.zoom : 1 };
-          const x = s.origin.x + (r.left - b.left + box.scrollLeft - s.origin.x) * k.x, y = s.origin.y + (r.top - b.top + box.scrollTop - s.origin.y) * k.y;
+          const at = this.writer!.at();
+          const x = s.origin.x + (r.left - b.left + at.x - s.origin.x) * k.x, y = s.origin.y + (r.top - b.top + at.y - s.origin.y) * k.y;
           spans = { x: [x, x + r.width * k.x], y: [y, y + r.height * k.y] };
         } else spans = what;
         const ways = opts?.ways ?? "xy";
@@ -194,7 +205,7 @@ export class Rig {
 
   attach(el: HTMLElement) {
     this.el = el;
-    this.writer = new Writer(el);
+    this.writer = new Writer(el, () => this.cam.getState().beyond ?? NOWHERE);
     rigs.set(this.name, this);
     byStore.set(this.cam, this);
     const wheel = (e: WheelEvent) => {
@@ -318,19 +329,27 @@ export class Rig {
   shape(): Shape {
     const box = this.el;
     const s = this.cam.getState();
+    const b = s.beyond ?? NOWHERE;
     return {
       view: box ? { w: box.clientWidth, h: box.clientHeight } : s.view,
-      content: box ? { w: box.scrollWidth, h: box.scrollHeight } : s.view,
+      // From the content's start: the room before it is the camera's below 0.
+      content: box ? { w: box.scrollWidth - b.x, h: box.scrollHeight - b.y } : s.view,
       margins: s.margins,
       origin: s.origin,
       stretch: s.stretch,
+      beyond: s.beyond,
     };
   }
 
   /** The shape with room without end: for a move just after a drawn zoom was laid out, which the writer stops at the edges once that is drawn. */
   private unbounded(): Shape {
     const s = this.cam.getState();
-    return { view: s.view, content: { w: Infinity, h: Infinity }, margins: s.margins, origin: s.origin, stretch: s.stretch };
+    return { view: s.view, content: { w: Infinity, h: Infinity }, margins: s.margins, origin: s.origin, stretch: s.stretch, beyond: s.beyond };
+  }
+
+  /** The shape a zoom is made in: a canvas's has no start (VIEW-6), its room made as the zoom lands (`set`). */
+  private zoomShape<T extends Omit<Shape, "content">>(s: T): T {
+    return this.fixed.canvas ? { ...s, beyond: { x: Infinity, y: Infinity } } : s;
   }
 
   private middle() {
@@ -353,9 +372,11 @@ export class Rig {
     if (c.x === s.x && c.y === s.y && c.zoom === s.zoom) return;
     const zoom = c.zoom !== s.zoom;
     if (zoom) this.zoomed = true;
-    // A zoom asks for room to look where it put the camera: the view sizes its content by it.
+    // A zoom asks for room to look where it put the camera: the view sizes its content by it. A
+    // canvas's asks for room before its content too, as far as it looks before it (VIEW-6).
     const asked = zoom ? roomFor(c, s) : s.asked;
-    this.cam.setState({ x: c.x, y: c.y, zoom: c.zoom, by, asked });
+    const beyond = zoom && this.fixed.canvas ? { x: Math.max(0, Math.ceil(-c.x)), y: Math.max(0, Math.ceil(-c.y)) } : s.beyond;
+    this.cam.setState({ x: c.x, y: c.y, zoom: c.zoom, by, asked, beyond });
     if (!this.zoomed) this.write();
     else this.schedule();
   }
@@ -385,7 +406,7 @@ export class Rig {
     const z = this.clampZoom(zoom);
     const s = this.cam.getState();
     if (z === s.zoom) return;
-    this.set(zoomAround(this.camera(), at, z, s), by);
+    this.set(zoomAround(this.camera(), at, z, this.zoomShape(s)), by);
   }
 
   /**
@@ -406,11 +427,10 @@ export class Rig {
       this.layOut();
       return;
     }
-    const box = this.el;
     const s = this.cam.getState();
     const edge = (at: number, was: number, room: number) => was - room > 1 && Math.abs(at - room) <= 1;
-    const clamp =
-      edge(theirs.x, s.x, Math.max(0, box.scrollWidth - box.clientWidth)) || edge(theirs.y, s.y, Math.max(0, box.scrollHeight - box.clientHeight));
+    const most = this.writer.edges().most;
+    const clamp = edge(theirs.x, s.x, most.x) || edge(theirs.y, s.y, most.y);
     this.hands.stopGlide();
     this.cam.setState({ x: theirs.x, y: theirs.y, by: clamp ? "clamp" : "browser" });
     moved_();
@@ -452,8 +472,9 @@ export class Rig {
     const box = this.el;
     if (!box || !this.writer || this.zoomed || this.live) return;
     const s = this.cam.getState();
-    const x = Math.min(s.x, Math.max(0, box.scrollWidth - box.clientWidth));
-    const y = Math.min(s.y, Math.max(0, box.scrollHeight - box.clientHeight));
+    const most = this.writer.edges().most;
+    const x = Math.min(s.x, most.x);
+    const y = Math.min(s.y, most.y);
     if (s.x - x <= 1 && s.y - y <= 1) return;
     this.writer.settle();
     this.cam.setState({ x, y, by: "clamp" });
@@ -492,7 +513,7 @@ export class Rig {
       } else {
         this.layOut();
         const s = this.cam.getState();
-        const c = z === s.zoom ? this.camera() : zoomAround(this.camera(), asked.zoom.at, z, s);
+        const c = z === s.zoom ? this.camera() : zoomAround(this.camera(), asked.zoom.at, z, this.zoomShape(s));
         this.set({ ...c, x: c.x + asked.dx, y: c.y + asked.dy }, z === s.zoom ? "hand" : "zoom");
       }
     } else if (asked.dx || asked.dy) {

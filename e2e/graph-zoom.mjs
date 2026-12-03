@@ -2,6 +2,8 @@
 // small window: the graph's point under the pointer stays under it through a ⌘-scroll and a pinch,
 // and the view's middle through the zoom bar's buttons. A node's box tells where the graph is drawn
 // and at what scale, so the point is followed in the graph's own units, whatever the zoom's number.
+//   no room at Fit, the graph smaller than the view: ⌘-scroll in and out, and a pinch out, still
+//           around the pointer (a zoom makes room past the graph's edges, VIEW-6)
 //   wheel   ⌘-scroll in and out, at a point right and below the graph's corner
 //   pinch   WebKit's gesture events, at another point
 //   bar     Zoom in and Zoom out, around the view's middle
@@ -146,6 +148,25 @@ const dots = async () => {
   await seen();
 };
 await dots();
+
+// ---------------------------------------------------------------- no room
+// At Fit the graph is smaller than the view: the box has no room to scroll, and a zoom once went
+// from the graph's corner. A zoom keeps the point under the pointer as a canvas's does (Figma,
+// Freeform, tldraw): it makes room past the graph's edges (VIEW-6).
+{
+  const a = await look(id);
+  const x = Math.round(a.left + a.w * 0.7), y = Math.round(a.top + a.h * 0.7);
+  await wheel(x, y, -60);
+  const b = await look(id);
+  held("at Fit, ⌘-scroll in", a, b, x, y);
+  await wheel(x, y, 100);
+  const c = await look(id);
+  held("and out, under Fit", b, c, x, y);
+  await pinch(x, y, [0.9, 0.8]);
+  held("a pinch out, smaller still", c, await look(id), x, y);
+  await page.click('button[aria-label="Fit to panel"]');
+  await settle();
+}
 
 // ---------------------------------------------------------------- room
 // Zooming in at the graph's own corner needs no scroll: it makes the room the checks need. The

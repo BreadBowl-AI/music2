@@ -66,8 +66,10 @@ export function Hatch({ color = "var(--color-line)" }: { color?: string }) {
  * The patch canvas's grid: a dot every `every` of the graph's px, times its `zoom`, from the graph's
  * top left, so a zoom or a pan carries the dots with the nodes (taste.md VIEW-5). A dot stays 1 px in
  * radius; where they would be under 12 px apart every other one is drawn, so they never become a fill.
+ * Where the canvas has room around the graph (`beyond`, VIEW-6), the graph starts that far in, and
+ * the dots are drawn from there, over the room too.
  */
-export function Dots({ every = 20, zoom = 1, color = "var(--color-line-strong)" }: { every?: number; zoom?: number; color?: string }) {
+export function Dots({ every = 20, zoom = 1, beyond = { x: 0, y: 0 }, color = "var(--color-line-strong)" }: { every?: number; zoom?: number; beyond?: { x: number; y: number }; color?: string }) {
   const id = usePatternId();
   let gap = every * zoom;
   while (gap < 12) gap *= 2;
@@ -78,7 +80,9 @@ export function Dots({ every = 20, zoom = 1, color = "var(--color-line-strong)" 
           <circle cx={gap / 2} cy={gap / 2} r={1} fill={color} />
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill={`url(#${id})`} />
+      <g transform={beyond.x || beyond.y ? `translate(${beyond.x} ${beyond.y})` : undefined}>
+        <rect x={-beyond.x} y={-beyond.y} width="100%" height="100%" fill={`url(#${id})`} />
+      </g>
     </svg>
   );
 }

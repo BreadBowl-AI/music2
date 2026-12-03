@@ -52,6 +52,7 @@ export function makeCamera(zoom = 1): CameraStore {
     margins: NO_EDGES,
     origin: { x: 0, y: 0 },
     stretch: { x: true, y: true },
+    beyond: { x: 0, y: 0 },
     by: "app",
     asked: ZERO,
     laid: null,
