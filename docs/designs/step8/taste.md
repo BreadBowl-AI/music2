@@ -1168,7 +1168,8 @@ events sent meanwhile are heard, so it never ends a zoom alone.
   layout effect, before the frame is drawn. The dots: `Dots` in `draw.tsx`, given the Graph's zoom
   by `NodeGraph.tsx`, in the content the camera scrolls, so a pan carries them too. Tested by
   `graph-zoom` (⌘-scroll in and out and a pinch in and out, each within a pixel and a half of the
-  point, the zoom bar's buttons around the middle, Fit, the dots at each zoom on the way),
+  point, at Fit too, where the graph is smaller than the view (VIEW-6), the zoom bar's buttons
+  around the middle, Fit, the dots at each zoom on the way),
   `pl-zoom` (the arrangement) and `camera` (a pinch and ⌘-scroll in Notes and the beat grid, and
   the arrangement's pinch).
 - *Today, the drawn zoom:* since track `drawn-zoom`, in the arrangement, in these parts. The `camera`
@@ -1192,9 +1193,25 @@ events sent meanwhile are heard, so it never ends a zoom alone.
   same way (VIEW-10), and its step "a pinch let go of" says how fast the fingers left.
 
 **VIEW-6.** The view MUST stop at its edges, on every system (D3). Apple's stretch and spring back
-are a later track, if the owner misses them.
+are a later track, if the owner misses them. The Graph is a canvas: a zoom there MAY look past
+the graph's edges, so the point under the pointer stays there (VIEW-5) however small the graph
+gets, and the room it made stays until the next zoom, for a swipe to move in. Fit puts the graph
+back at the view's top left, with no room past it: a graph that fits the panel doesn't scroll.
+- *Why the Graph's room:* with its edges at the graph's own, a graph smaller than the view left the
+  box no room to scroll, so a zoom went from the graph's corner and the point under the pointer slid
+  away: 100 px for a ⌘-scroll out at Fit, in a 1000 × 600 window (the owner, 2026-12-03: "it
+  doesn't center around where I'm zooming"). Figma, Freeform and tldraw zoom around the pointer at
+  any size. A room fixed around the graph (a screen each way) did too, but it made a graph that
+  fits scroll, and a wheel over it carry it away: the room comes from the zoom instead.
 - *Today:* since track `camera`: the writer clamps the camera to the box's room. Tested by `camera`
-  (a swipe past the start stops there).
+  (a swipe past the start stops there). The Graph's room since track `graph-zoom-anchor`: a zoom of
+  a camera with `canvas` (`rig.ts`'s `Fixed`) may put it before the content's start; the room
+  before it is the camera's `beyond`, the room after it its `asked`, both made as the zoom lands
+  (`set`). The Graph renders both around the graph (`NodeGraph.tsx`), and `Dots` over them; the
+  writer adds `beyond` as it scrolls the box and takes it off as it reads it (`least` in
+  `math.ts`), so the camera's 0 is still the graph's start. Tested by `graph-zoom` (at Fit,
+  ⌘-scroll in and out and a pinch out, each keeping the point) and `ports` (a graph that fits the
+  panel doesn't scroll).
 
 **VIEW-7.** The scrollbars MUST be the browser's own (D5), unless a probe shows the Mac hides them
 for the camera's moves; dragging one is the browser's move, taken in (VIEW-9).
