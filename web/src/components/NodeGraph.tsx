@@ -73,7 +73,7 @@ import { COL_W, EXPR_H, NODE_W, PACK_H, packOf, GROUP_H, LINE_H, PAD, PLUGIN_H, 
 import { trackColors } from "../lib/palette";
 import { canvas, useShell } from "../lib/shell";
 import { useRenderCount } from "../lib/frames";
-import { controlsAt, movingNow, onCamera, useCamera, useZoomOf } from "../camera";
+import { controlsAt, movingNow, onCamera, useCamera, useCameraState, useZoomOf } from "../camera";
 import { useStore } from "../lib/store";
 import { Bar } from "./Bar";
 import { Dots } from "./draw";
@@ -170,12 +170,19 @@ export function NodeGraph({ graph, module }: { graph: GraphState; module: string
   const camera = useCamera(name, scroller, {
     origin: { x: GRAPH_IN, y: GRAPH_IN },
     stretch: { x: true, y: true },
-    // A canvas pans freely, as Figma, Freeform and tldraw do (VIEW-3): no rails.
+    // A canvas pans freely, as Figma, Freeform and tldraw do (VIEW-3): no rails. And a zoom keeps
+    // the point under the pointer however small the graph gets (VIEW-5): it makes room past the
+    // graph's edges for it (VIEW-6), never zooming from the graph's corner for want of room to scroll.
     rails: false,
+    canvas: true,
     zoom: { min: 0.3, max: 2 },
     start: () => FIT,
   });
   const zoom = useZoomOf(camera);
+  // The room the last zoom made: before the graph, and as far as it looked (VIEW-6).
+  const bx = useCameraState(camera, (s) => s.beyond?.x ?? 0), by = useCameraState(camera, (s) => s.beyond?.y ?? 0);
+  const aw = useCameraState(camera, (s) => s.asked.w), ah = useCameraState(camera, (s) => s.asked.h);
+  const made = useMemo(() => ({ x: bx, y: by, w: aw, h: ah }), [bx, by, aw, ah]);
   // The modules whose zoom the user picked: the zoom bar's Fit is pressed for the others.
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   const fitted = !chosen.has(module);
@@ -217,6 +224,7 @@ export function NodeGraph({ graph, module }: { graph: GraphState; module: string
                 module={shown}
                 laid={laid}
                 zoom={zoom}
+                room={made}
                 session={graph.session}
                 revision={graph.view.revision}
                 editable={!locked}
@@ -235,6 +243,7 @@ export function NodeGraph({ graph, module }: { graph: GraphState; module: string
 
 /** Where the graph starts in the Graph's box: its padding, and its section's, in px. */
 const GRAPH_IN = 32;
+
 /**
  * Fit (taste.md DV-5): 100%, so a node's 12 px label and 11 px values draw at the type scale's
  * sizes. Under it they wouldn't (at 75% a title drew at 9 px: review Z8); a graph bigger than the
@@ -613,6 +622,7 @@ const ModuleSection = memo(function ModuleSection({
   module,
   laid: { placed, width, height, back, routes },
   zoom,
+  room,
   session,
   revision,
   editable,
@@ -624,6 +634,11 @@ const ModuleSection = memo(function ModuleSection({
   laid: ReturnType<typeof layout>;
   /** The nodes are laid out at 1 and drawn scaled by this. */
   zoom: number;
+  /**
+   * The room a zoom made (VIEW-6): px before the graph each way (`x`, `y`), and how far from the
+   * graph's start it looked (`w`, `h`, the camera's `asked`).
+   */
+  room: { x: number; y: number; w: number; h: number };
   session: number;
   revision: number;
   editable: boolean;
@@ -807,14 +822,19 @@ const ModuleSection = memo(function ModuleSection({
     // is dragged, a value that takes none says why (DV-6).
     <Cabling.Provider value={!!cable}>
       <section className="grow shrink-0 w-max min-w-full flex flex-col p-4" data-module={module.key} data-moving={moving || undefined} onKeyDown={onKeyDown}>
-        {/* The canvas fills the panel, dotted all over; the graph sits at its top left (taste.md §3.5). A click on it clears the selection. */}
+        {/* The canvas fills the panel, dotted all over, and the room a zoom made around the graph (VIEW-6); the graph sits at its top left (taste.md §3.5). A click on it clears the selection. */}
         <div
           data-canvas
           className="relative grow grid place-items-start"
-          style={{ minWidth: width * zoom, minHeight: height * zoom }}
+          style={{
+            minWidth: room.x + Math.max(width * zoom, room.w - 2 * GRAPH_IN),
+            minHeight: room.y + Math.max(height * zoom, room.h - 2 * GRAPH_IN),
+            paddingLeft: room.x || undefined,
+            paddingTop: room.y || undefined,
+          }}
           onPointerDown={(e) => !(e.target as HTMLElement).closest("[data-node-id]") && useExpanded.getState().select(null)}
         >
-          <Dots zoom={zoom} />
+          <Dots zoom={zoom} beyond={room} />
           <div className="relative" style={{ width: width * zoom, height: height * zoom }}>
             <div
               ref={area}

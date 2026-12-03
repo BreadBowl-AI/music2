@@ -39,6 +39,7 @@ which fails the web build on any import that crosses these bounds.
 | zoom | the view's own unit: px a beat across a timeline, the scale in the Graph |
 | margins | what covers the box's edges and stays there: a sticky ruler, names, keys |
 | origin | where the part of the content that the zoom stretches starts, in px (the headers' width) |
+| beyond | the room a canvas's zoom made before its content, in px each way (the Graph's, VIEW-6): the camera looks there below 0; the writer adds it to the box's scroll position |
 | units | the content's own measure: beats where the zoom stretches it, px from the origin elsewhere |
 | swipe | wheel events less than G ms apart |
 | drawn zoom | a zoom by the hand (a pinch, or ⌘-scroll until none for G, counted in frames) drawn by the view's picture over it, and laid out once at its end (VIEW-5) |

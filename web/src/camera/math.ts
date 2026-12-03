@@ -4,7 +4,7 @@
 
 import { CULL_MARGIN, CULL_STEP } from "./numbers";
 
-/** Where a view looks, and its zoom (VIEW-1). `x` and `y` are its box's scroll position, in the content's px at this zoom, with fractions. */
+/** Where a view looks, and its zoom (VIEW-1). `x` and `y` are its box's scroll position (less the view's `beyond`), in the content's px at this zoom, with fractions. */
 export interface Camera {
   x: number;
   y: number;
@@ -38,6 +38,12 @@ export interface Shape {
   origin: { x: number; y: number };
   /** Which ways the zoom stretches the content. */
   stretch: { x: boolean; y: boolean };
+  /**
+   * How far the camera may look before the content's start, in whole px (a canvas's room, made by a
+   * zoom, VIEW-6): none if left out. The view renders as much room before its content, so the
+   * camera's 0 is still the content's start, and the box is scrolled that much further on.
+   */
+  beyond?: { x: number; y: number };
 }
 
 /** A span of the content, [from, to], in its px. */
@@ -45,13 +51,16 @@ export type Span = [number, number];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+/** Where the camera stops before the content's start: at 0, or as far before it as the view has room (`beyond`). */
+export const least = (s: Pick<Shape, "beyond">) => ({ x: -(s.beyond?.x ?? 0), y: -(s.beyond?.y ?? 0) });
+
 /** How far the camera can go each way: the content less the view. */
 export const room = (s: Shape) => ({ x: Math.max(0, s.content.w - s.view.w), y: Math.max(0, s.content.h - s.view.h) });
 
 /** The camera at (x, y), stopped at the content's edges (VIEW-6). */
 export function to(c: Camera, x: number, y: number, s: Shape): Camera {
-  const r = room(s);
-  return { ...c, x: clamp(x, 0, r.x), y: clamp(y, 0, r.y) };
+  const r = room(s), lo = least(s);
+  return { ...c, x: clamp(x, lo.x, r.x), y: clamp(y, lo.y, r.y) };
 }
 
 /** The camera moved by (dx, dy), stopped at the edges. */
@@ -71,15 +80,16 @@ export function toBox(c: Camera, u: { x: number; y: number }, s: Pick<Shape, "or
 
 /**
  * The camera at `zoom`, what is under the box point `at` staying under it (VIEW-5). A point over a
- * margin (a sticky header) counts as that margin's inner edge. Stopped at 0; the far edge is the
- * writer's, once the view has drawn the new zoom.
+ * margin (a sticky header) counts as that margin's inner edge. Stopped at the start (`least`); the
+ * far edge is the writer's, once the view has drawn the new zoom.
  */
 export function zoomAround(c: Camera, at: { x: number; y: number }, zoom: number, s: Omit<Shape, "content">): Camera {
   const p = { x: clamp(at.x, s.margins.left, Math.max(s.margins.left, s.view.w - s.margins.right)), y: clamp(at.y, s.margins.top, Math.max(s.margins.top, s.view.h - s.margins.bottom)) };
   const u = toContent(c, p, s);
   const z = { ...c, zoom };
   const b = toBox(z, u, s);
-  return { x: Math.max(0, z.x + b.x - p.x), y: Math.max(0, z.y + b.y - p.y), zoom };
+  const lo = least(s);
+  return { x: Math.max(lo.x, z.x + b.x - p.x), y: Math.max(lo.y, z.y + b.y - p.y), zoom };
 }
 
 /** How `reveal` places what it shows: the least move, or in the middle, or at the start. */
@@ -109,7 +119,7 @@ export function reveal(c: Camera, box: { x?: Span; y?: Span }, s: Shape, { pad =
 export function fit(c: Camera, [a, b]: [number, number], s: Omit<Shape, "content">, { pad = 0, zoomOf = (z: number) => z }: { pad?: number; zoomOf?: (z: number) => number } = {}): Camera {
   const clear = s.view.w - s.margins.left - s.margins.right - 2 * pad;
   const zoom = zoomOf(clear / Math.max(b - a, 1e-9));
-  return { x: Math.max(0, s.origin.x + a * zoom - s.margins.left - pad), y: c.y, zoom };
+  return { x: Math.max(least(s).x, s.origin.x + a * zoom - s.margins.left - pad), y: c.y, zoom };
 }
 
 /** One way of a culling window: the content's units drawn, [from, to]. */
