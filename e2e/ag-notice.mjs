@@ -120,6 +120,10 @@ check(await until(() => read("data/bass/notes.json") === notes), "⌘Z takes the
 check(await until(async () => (await undoTitle()) === "Undo outside change: the code in tracks/bass.ts (⌘Z)"), `then Undo names the outside change: ${await undoTitle()}`);
 await key("Meta+KeyZ");
 check(await until(() => read("tracks/bass.ts") === bass), "and ⌘Z takes that back too");
+// The file is back before the undo's answer reaches the window (the server settles the song after
+// it writes). Until then Undo still names the outside save it took back, in the very words the next
+// save from outside gets, so a check of those words would pass on the old step.
+check(await until(async () => (await undoTitle()) === "Undo (⌘Z)"), `and the window shows it, with nothing more to undo: ${await undoTitle()}`);
 
 // ---------------------------------------------------------------- ⌘Z takes back only what it names
 
