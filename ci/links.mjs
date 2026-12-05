@@ -8,9 +8,12 @@
 // issue forms (.github/ISSUE_TEMPLATE/*.yml, for their full URLs alone), and checks
 //   - every relative link names a file or folder that is there, and every #anchor in it a heading
 //     of that Markdown file (GitHub's ids, which mdBook makes the same for plain headings);
-//   - every https://github.com/BreadBowl-AI/music2/blob/main/<path> (or /tree/main/) names a path
-//     that is there, and its #anchor a heading too;
-//   - every https://breadbowl-ai.github.io/music2/<page>.html names a page of the guide;
+//   - every https://github.com/BreadBowlAI/music2-daw/blob/main/<path> (or /tree/main/) names a
+//     path that is there, and its #anchor a heading too;
+//   - every https://breadbowlai.github.io/music2-daw/<page>.html names a page of the guide;
+//   - no link uses an address from before the repo moved (see OLD);
+//   - the site's address is the same in apps/m2/src/docs.rs (what m2 docs prints) and in
+//     docs/book.toml's site-url;
 //   - the guide (docs/guide/): every page is in SUMMARY.md once, SUMMARY.md names only pages that
 //     are there, each page starts with "# Title" (after one comment line, on a page made from code)
 //     and then **In short**, a page links out of the
@@ -27,8 +30,11 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const REPO = "https://github.com/BreadBowl-AI/music2/";
-const SITE = "https://breadbowl-ai.github.io/music2/";
+const REPO = "https://github.com/BreadBowlAI/music2-daw/";
+const SITE = "https://breadbowlai.github.io/music2-daw/";
+// Until 2026-12-05 the org was BreadBowl-AI and the repo music2. GitHub forwards an old repo
+// address only until someone takes the old name, and an old site address not at all.
+const OLD = /^https?:\/\/(?:github\.com\/(?:BreadBowl-AI\/|BreadBowlAI\/music2(?![\w-]))|breadbowl-ai\.github\.io\/|breadbowlai\.github\.io\/music2(?![\w-]))/i;
 const GUIDE = "docs/guide/";
 const AGENTS = "templates/song-agents.md";
 const AGENTS_MAX = 80;
@@ -169,6 +175,10 @@ for (const file of [...markdown, ...forms]) {
   text(file).forEach((line, i) => {
     const n = i + 1;
     for (const link of linksOf(line)) {
+      if (OLD.test(link)) {
+        say(file, n, `${link}: an address from before the repo moved (the repo is ${REPO}, the guide ${SITE})`);
+        continue;
+      }
       if (link.startsWith(SITE)) {
         const [page, anchor] = link.slice(SITE.length).split("#");
         if (page !== "" && page !== "index.html" && !sitePages.has(page)) {
@@ -179,7 +189,7 @@ for (const file of [...markdown, ...forms]) {
         }
         continue;
       }
-      const repo = /^https:\/\/github\.com\/BreadBowl-AI\/music2\/(?:blob|tree)\/main\/([^?#]*)(?:#(.*))?$/.exec(link);
+      const repo = link.startsWith(REPO) && /^(?:blob|tree)\/main\/([^?#]*)(?:#(.*))?$/.exec(link.slice(REPO.length));
       if (repo) {
         checkTarget(file, n, decodeURIComponent(repo[1]), repo[2] ?? null, link);
         continue;
@@ -269,6 +279,19 @@ function expanded(page) {
 if (known.has(AGENTS)) {
   const lines = fs.readFileSync(path.join(ROOT, AGENTS), "utf8").replace(/\n$/, "").split("\n");
   if (lines.length > AGENTS_MAX) say(AGENTS, AGENTS_MAX + 1, `${lines.length} lines: every new song gets this page, so it is ${AGENTS_MAX} lines at most`);
+}
+
+// The site's address in the two other places that write it: what m2 docs prints, and the path
+// mdBook builds the site for (its 404 page's links).
+for (const [file, re, ok] of [
+  ["apps/m2/src/docs.rs", /^pub const SITE: &str = "(.*)";$/m, (v) => v === SITE],
+  ["docs/book.toml", /^site-url = "(.*)"$/m, (v) => SITE.endsWith(v)],
+]) {
+  if (!known.has(file)) continue;
+  const src = fs.readFileSync(path.join(ROOT, file), "utf8");
+  const m = re.exec(src);
+  const line = m ? src.slice(0, m.index).split("\n").length : 1;
+  if (!m || !ok(m[1])) say(file, line, `${m ? m[1] : "no site address"}: the site is ${SITE} (ci/links.mjs)`);
 }
 
 for (const p of problems) console.log(p);
