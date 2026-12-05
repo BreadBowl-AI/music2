@@ -12,12 +12,22 @@ design for whatever you pick up. Older versions of this page, with each track's 
   sound has a `.custom` with every knob. The first round also modelled mallets and guitars (`@m2/mallets`,
   `@m2/guitars`); the owner heard them, they didn't sound like the real instruments, and they were taken out before
   they shipped (track `inst-drop`: PACK-38, PACK-39 and their card rules keep their numbers, unused; their code is in
-  the history of branch `instruments`, a1a3b892). They come back as recordings, in packs outside the repo, and the
-  keys are tuned against recordings of the real ones (the note's §7). Eight recorded packs (CC0: VSCO 2 CE, VCSL,
-  Karoryfer; 73 instruments: orchestra, world, classic keys, hollow-body guitars) and the grand piano re-made for
-  today's `@m2/core` wait outside the repo, in `~/m2-runs/instruments/{orch,world}/` (folders and `.tar.gz`), for the
-  registry on R2 when the owner says so: an `@m2/` pack music2 doesn't ship installs only from a registry (PACK-19).
-  What they don't do yet: gaps.md, Sounds.
+  the history of branch `instruments`, a1a3b892). In the second round (the note's §7) the keys were tuned against
+  recordings of real ones (tracks `keys-organ`, `keys-epiano`; tests hold the recordings' numbers): the Rhodes' log-mel
+  distance from jRhodes3d went from 3.4 to 1.5 dB, the Reed Piano's from 6.9 to 3.8, the organ's and rotary's from 8 to
+  10 dB to 6.7 to 9.1; what still differs is in gaps.md. The real-against-ours renders for the owner's ears are in
+  `~/m2-runs/instruments/inst2/{organ,epiano}/ab/`. Recorded packs wait outside the repo for the registry on R2 when
+  the owner says so (an `@m2/` pack music2 doesn't ship installs only from a registry, PACK-19): `@m2/guitars`,
+  `@m2/basses`, `@m2/mallets`, and `@m2/world`, `@m2/woodwinds` and `@m2/orchestral-percussion` as the second round
+  regrouped them, in `~/m2-runs/instruments/inst2/packs/` (`orchestral-extras` is gone into them); `@m2/strings`,
+  `@m2/brass` and the re-made grand piano in `~/m2-runs/instruments/orch/` and `world/`, `@m2/classic-keys` and
+  `@m2/hollow-body-guitars` in `world/` (folders and `.tar.gz`). 84 instruments, all CC0, public domain or CC-BY;
+  every source, its licence and sha256 in `~/m2-runs/instruments/inst2/sources.md` (the keys' references in
+  `sources/sources.md`). Before they go up: the
+  registry's owner check (`OURS = "BreadBowlAI"`, `core/song/src/registry.rs`) and every pack's `repository` name
+  the org's old name (GitHub redirects it), its licence list has no `Unlicense` (the steel pan's), and the new tags
+  aren't in `registry/tags.txt`. Not used: the University of Iowa's recordings (every marimba note; their terms say
+  "free for any purpose" but name no licence), for the owner to decide. What they don't do yet: gaps.md, Sounds.
 
 - **CI builds the Rust tests once (track `ci-archive`, 2026-11-28).** The `rust-build` job builds every test program
   of the PR tier into one cargo-nextest archive (`ci/pr.sh rust-build <file>`), and the three `rust` parts run
