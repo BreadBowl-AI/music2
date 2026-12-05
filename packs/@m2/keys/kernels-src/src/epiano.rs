@@ -7,20 +7,33 @@
 //! `m2pkg.toml`.
 //!
 //! - **The swing.** How far each key swings against its pickup's field, and where it rests off the
-//!   field's centre, is the instrument's voicing, measured key by key from the recordings'
-//!   harmonics: a low tine swings several widths of the field, far off its centre; a high one a
-//!   small part of one. Velocity sets the swing (the tine's as velocity squared, the reed's as
-//!   velocity); `bark` is how near the pickup sits (the swing from 0.4 to 2.5 times the
-//!   recordings'). The swing grows over the hammer's touch, so a note starts with no click.
-//! - **The pickup.** A tine's is magnetic: the sound is how fast the flux through it changes as the
-//!   tine's tip swings across its field, 1 / (1 + u²) for the tip's place u in the field's widths. A
-//!   small swing is a round sine; a big one swings past the field's peak and folds over into
-//!   harmonics, even and odd: the bark, every harmonic to the 20th on a hard low note. A reed's is
-//!   electrostatic: the reed's capacitance in its slot of the pickup, the same bump of its place,
-//!   itself, not its change.
-//! - **The modes.** The note; a tine's bell (its second mode, 7.3 times the note in the middle, 6.3
-//!   by G6) and its tone bar's 2.5 times, each far under the note, as measured; a reed's second
-//!   mode, 7 times. `bell` sets the second mode's level.
+//!   field's centre, is the instrument's voicing, measured key by key from the recordings: a low
+//!   tine swings several widths of the field, off its centre; a high one a small part of one.
+//!   Velocity sets the swing (as a power of it); `bark` is how near the pickup sits (the swing from
+//!   0.4 to 2.5 times the recordings'). The swing grows over the hammer's touch, so a note starts
+//!   with no click.
+//! - **The pickup.** Its curve, the flux through a tine's pickup or a reed's capacitance against the
+//!   tip's place u (in the field's widths), is read out of the recordings: the tine and the reed
+//!   swing as sines (Pfeifle and Münster filmed them, DAGA 2017), so a period of a note's sound,
+//!   summed up over time, against the swing draws the pickup's curve, going up and coming down alike.
+//!   A tine's flux is a sharp bump in a broad one: the pole's chisel tip near the tine, and the
+//!   magnet's body further off (Pfeifle's monopoles, DAFx-17, at two depths). A small swing is a
+//!   round sine; a big one passes the sharp core fast, so its pulses are sharp: the bark, and a hard
+//!   low note's top as bright as jRhodes3d's. The sound is how fast the flux changes. A reed's
+//!   capacitance peaks where it lies in the plate's slot (its edges facing the slot's, a sharp core
+//!   there) with a broad shoulder to one side, where its face with the solder meets the plate ("the
+//!   capacity change differs at each excursion depending on moving direction", Pfeifle and Münster).
+//!   Its current flows into the amp's input, where the pickup's own capacitance against the input's
+//!   resistance turns it into the capacitance's change itself above about 1.5 kHz, the amp and its
+//!   speaker fall away above 3 kHz, and a coupling capacitor cuts below 146 Hz, as the EP200's and the
+//!   200A's recordings show (their waveforms read so trace one curve; a 200A's pickup is about 240 pF
+//!   into about 300 kΩ).
+//! - **The modes.** The note; a tine's bell, its second mode, key by key as jRhodes3d's (7.33 times the
+//!   note at D4 and 40 dB under it in the sound, 7.16 times at B4 and 24 dB under, 6.52 times at D6
+//!   and 34 dB under played hard, far quieter soft); its tone bar's, 2.5 times; a reed's second mode,
+//!   7 times. `bell` sets the second mode's level.
+//! - **Levels.** Each key's hardest swing peaks about as high as any other's, wherever it rests; then
+//!   each key's output is trimmed so the keyboard plays as evenly as the recordings', soft and hard.
 //! - **Decay** as measured: a Rhodes rings long (19 s to −60 dB at middle C), a Wurlitzer shorter; a
 //!   big swing loses more each cycle, so a hard tine's bark fades in its first second; let go, a
 //!   felt damper stops it, with a thump.
@@ -50,9 +63,14 @@ const INPUTS: usize = 12;
 
 /// Modes a voice plays: the note, the second (the tine's bell, or the reed's), the tine's tone bar.
 const MODES: usize = 3;
+/// The most bumps a pickup's curve has.
+const BUMPS: usize = 3;
 
 /// A model's numbers, each measured from its recordings.
 struct Model {
+    /// The pickup's curve against the tip's place u (in the field's widths): bumps, each (weight, width,
+    /// centre), weight / (1 + ((u - centre) / width)²).
+    curve: &'static [(f32, f32, f32)],
     /// The swing at velocity 1 and bark 0.5, log2 of it in widths of the pickup's field, by key
     /// (the key, the value; a straight line between keys, flat past the ends).
     swing: &'static [(f32, f32)],
@@ -84,94 +102,143 @@ struct Model {
     knock_vel: f32,
     /// The amp's treble lift above `SHELF` at tone 0.5, dB.
     lift: f32,
+    /// Each key's output, dB, by key: the keyboard as even as the recordings', soft and hard.
+    trim: &'static [(f32, f32)],
+    /// The amp's input, Hz (0 for none): above the first the pickup's current turns into its
+    /// capacitance's own change (a first-order lowpass: the pickup's capacitance against the input's
+    /// resistance), above the second the amp and its speaker fall away (another), below the third a
+    /// coupling capacitor's first-order highpass.
+    input: [f32; 3],
 }
 
-/// jRhodes3d's, measured key by key against a field of 1 / (1 + u²).
+/// jRhodes3d's: the curve, and each key's swing and rest, fitted to the recordings' harmonics to 8 kHz
+/// (all 65 notes at once) and checked on their waveforms (the track's fit_shape2.py, fit_combo.py).
 const TINE: Model = Model {
+    curve: &[(0.795, 1.0, 0.0), (0.205, 0.4706, 0.0)],
     swing: &[
-        (29.0, 2.68),
-        (35.0, 2.64),
-        (40.0, 2.19),
-        (45.0, 1.42),
-        (50.0, 1.51),
-        (55.0, 1.04),
-        (59.0, 0.62),
-        (62.0, 0.53),
-        (65.0, 0.0),
-        (71.0, -0.35),
-        (76.0, -0.88),
-        (81.0, -2.81),
-        (86.0, -3.09),
-        (91.0, -5.0),
-        (96.0, -5.5),
-        (108.0, -7.0),
+        (29.0, 2.3),
+        (35.0, 2.09),
+        (40.0, 1.42),
+        (45.0, 0.85),
+        (50.0, 0.49),
+        (55.0, 0.57),
+        (59.0, 0.04),
+        (62.0, -0.3),
+        (65.0, -0.34),
+        (71.0, -1.3),
+        (76.0, -0.71),
+        (81.0, -1.12),
+        (86.0, -2.29),
+        (91.0, -4.99),
+        (96.0, -3.01),
+        (108.0, -4.5),
     ],
     rest: &[
-        (29.0, 1.3),
-        (35.0, 1.72),
-        (40.0, 0.72),
-        (45.0, 0.54),
-        (50.0, 0.37),
-        (55.0, 0.89),
-        (59.0, 0.52),
-        (62.0, 0.49),
-        (65.0, 0.51),
-        (71.0, 0.39),
-        (76.0, 0.73),
-        (81.0, 0.4),
+        (29.0, 0.95),
+        (35.0, 1.17),
+        (40.0, 0.41),
+        (45.0, 0.37),
+        (50.0, 0.17),
+        (55.0, 0.69),
+        (59.0, 0.38),
+        (62.0, 0.29),
+        (65.0, 0.5),
+        (71.0, 0.22),
+        (76.0, 0.62),
+        (81.0, 0.73),
+        (86.0, 0.6),
+        (91.0, 1.98),
+        (96.0, 2.45),
     ],
-    power: 2.65,
+    power: 2.72,
     kappa: 1.0,
     share: 1.0,
     longer: 1.5,
     most: 40.0,
     top: 1700.0,
-    second_ratio: &[(50.0, 7.3), (62.0, 7.33), (65.0, 7.48), (76.0, 7.39), (86.0, 6.52), (91.0, 6.31)],
-    second: &[(62.0, -61.0), (65.0, -60.5), (76.0, -62.0), (86.0, -58.0), (91.0, -55.0)],
-    second_vel: &[(65.0, 4.0), (76.0, 8.0), (86.0, 30.0)],
+    second_ratio: &[
+        (50.0, 7.3),
+        (59.0, 7.356),
+        (62.0, 7.33),
+        (65.0, 7.41),
+        (71.0, 7.157),
+        (76.0, 7.39),
+        (81.0, 7.016),
+        (86.0, 6.52),
+        (91.0, 6.31),
+    ],
+    second: &[
+        (59.0, -63.0),
+        (62.0, -60.0),
+        (65.0, -63.5),
+        (71.0, -45.0),
+        (76.0, -62.0),
+        (81.0, -79.0),
+        (86.0, -50.5),
+        (91.0, -58.0),
+        (96.0, -72.0),
+    ],
+    second_vel: &[(59.0, 25.0), (62.0, 18.0), (65.0, 4.0), (71.0, 4.0), (76.0, 8.0), (81.0, 9.0), (86.0, 40.0), (91.0, 16.0), (96.0, 25.0)],
     second_time: 1.2,
     second_halves: 7.5,
     third: (2.5, -55.0, 0.4),
-    knock: -20.0,
+    knock: -17.0,
     knock_vel: 14.0,
     lift: 8.0,
+    input: [0.0, 0.0, 0.0],
+    trim: &[
+        (29.0, 3.5),
+        (35.0, 5.0),
+        (40.0, 2.1),
+        (45.0, 1.5),
+        (50.0, 2.5),
+        (55.0, 2.2),
+        (59.0, 1.5),
+        (62.0, 1.2),
+        (65.0, 1.1),
+        (71.0, -0.9),
+        (76.0, -0.3),
+    ],
 };
 
-/// Greg Sullivan's EP200's, measured the same way: the reed's pickup is the same bump of its place,
-/// its slot's.
+/// Greg Sullivan's EP200's and OldBassMan's 200A's at once: the curve, the amp's input, each key's swing
+/// and rest and velocity's power fitted to both's waveforms and harmonics (the track's fit_combo.py); the
+/// rests from E3 to E5 set off the curve's bend, so the 2nd harmonic never drops out at any velocity, as
+/// it never does on them.
 const REED: Model = Model {
+    curve: &[(0.5383, 1.0, 0.0), (0.4014, 1.5695, -1.4784), (0.0602, 0.3691, -0.0146)],
     swing: &[
-        (33.0, 2.57),
-        (36.0, 2.35),
-        (41.0, 1.64),
-        (47.0, 1.36),
-        (51.0, 1.5),
-        (52.0, 1.13),
-        (56.0, 0.87),
-        (61.0, 1.1),
-        (67.0, 0.65),
-        (73.0, -0.19),
-        (79.0, -0.9),
-        (85.0, -1.84),
-        (92.0, -4.16),
-        (108.0, -5.5),
+        (33.0, 2.91),
+        (38.0, 2.57),
+        (42.0, 2.46),
+        (47.0, 2.33),
+        (52.0, 1.76),
+        (56.0, 1.45),
+        (61.0, 2.06),
+        (66.0, 1.12),
+        (70.0, 1.53),
+        (74.0, 0.54),
+        (79.0, 0.24),
+        (85.0, 0.12),
+        (92.0, -2.17),
+        (108.0, -3.67),
     ],
     rest: &[
-        (33.0, 1.14),
-        (36.0, 0.73),
-        (41.0, 0.49),
-        (47.0, 0.54),
-        (51.0, 1.13),
-        (52.0, 0.47),
-        (56.0, 0.57),
-        (61.0, 0.78),
-        (67.0, 1.34),
-        (73.0, 1.01),
-        (79.0, 0.82),
-        (85.0, 0.9),
-        (92.0, 0.5),
+        (33.0, 0.80),
+        (38.0, 0.54),
+        (42.0, 0.63),
+        (47.0, 0.62),
+        (52.0, 0.7),
+        (56.0, 0.65),
+        (61.0, 0.7),
+        (66.0, 0.7),
+        (70.0, 0.7),
+        (74.0, 0.95),
+        (79.0, 0.91),
+        (85.0, 0.87),
+        (92.0, 0.64),
     ],
-    power: 1.2,
+    power: 1.76,
     kappa: 0.5,
     share: 0.37,
     longer: 1.3,
@@ -183,13 +250,26 @@ const REED: Model = Model {
     second_time: 0.3,
     second_halves: 12.0,
     third: (2.5, 0.0, 0.4),
-    knock: -12.0,
+    knock: -18.0,
     knock_vel: 25.0,
     lift: 0.0,
+    input: [1500.0, 3000.0, 146.0],
+    trim: &[
+        (28.0, -6.5),
+        (34.0, -3.8),
+        (40.0, -1.1),
+        (46.0, 1.4),
+        (52.0, 3.3),
+        (58.0, 4.9),
+        (64.0, 5.0),
+        (70.0, 6.9),
+        (76.0, 5.3),
+        (82.0, 5.8),
+        (88.0, 5.1),
+        (94.0, 4.6),
+    ],
 };
 
-/// The steepest slope of the pickup's bump 1 / (1 + u²), at u = 1 / √3.
-const STEEPEST: f32 = 0.649_519;
 /// `bark` 0 and 1: the swing this many octaves under and over the recordings'.
 const BARK_OCTAVES: f32 = 1.3;
 /// The hammer's touch at the softest and the hardest, in seconds: the swing grows over it.
@@ -212,6 +292,45 @@ enum Stage {
     Idle,
     Held,
     Released,
+}
+
+/// A pickup's curve at `u`, as it plays: its bumps as (weight, 1 / width, centre), over one denominator (a
+/// division a sample).
+fn play_curve(c: &[(f32, f32, f32); BUMPS], u: f32) -> f32 {
+    let (mut num, mut den) = (0.0, 1.0);
+    for &(w, k, x) in c {
+        let d = (u - x) * k;
+        let q = 1.0 + d * d;
+        num = num * q + w * den;
+        den *= q;
+    }
+    num / den
+}
+
+/// Its slope at `u`.
+fn slope(c: &[(f32, f32, f32)], u: f32) -> f32 {
+    c.iter()
+        .map(|&(w, s, x)| {
+            let d = (u - x) / s;
+            -2.0 * w * d / (s * (1.0 + d * d) * (1.0 + d * d))
+        })
+        .sum()
+}
+
+/// The steepest the curve changes, a turn of the swing (radians), swinging `a` about `rest`: the largest
+/// |slope(u)| × a cos θ, at u = rest + a sin θ, over 64 places and each bump's steepest points.
+fn steepest(c: &[(f32, f32, f32)], rest: f32, a: f32) -> f32 {
+    let at = |u: f32| {
+        let d = (u - rest) / a;
+        if d.abs() >= 1.0 { 0.0 } else { slope(c, u).abs() * a * (1.0 - d * d).sqrt() }
+    };
+    let mut best = (0..64).map(|i| at(rest + a * ((i as f32 + 0.5) / 32.0 - 1.0))).fold(0.0, f32::max);
+    for &(_, s, x) in c {
+        for k in [-0.577_35f32, 0.577_35] {
+            best = best.max(at(x + k * s));
+        }
+    }
+    best.max(1e-9)
 }
 
 /// A table of (key, value) read at `key`: a straight line between its keys, flat past its ends.
@@ -254,7 +373,10 @@ pub struct Epiano {
     /// peak near 1.
     swing: f32,
     norm: f32,
-    /// The pickup's last flux (or capacitance).
+    /// The steepest the pickup's sound gets at the swing at velocity 1, a radian of the swing.
+    peak: Memo,
+    /// The pickup's curve as it plays (`play_curve`), and its last flux (or capacitance).
+    bumps: [(f32, f32, f32); BUMPS],
     flux: f32,
     knock: f32,
     knock_fall: f32,
@@ -264,6 +386,10 @@ pub struct Epiano {
     thump_lp: f32,
     thump_g: f32,
     noise: Noise,
+    /// The amp's input: its lowpasses' and highpass's coefficients, and their last outputs (and the
+    /// highpass's last input).
+    input: [f32; 3],
+    input_s: [f32; 4],
     /// The amp's treble: a first-order shelf's coefficients (b0, b1, a1), its last input and output.
     shelf: [f32; 3],
     shelf_s: [f32; 2],
@@ -306,12 +432,18 @@ impl Epiano {
             self.to[k] = swing * level;
         }
         self.knock = db_to_gain(m.knock + m.knock_vel * (v - 1.0)) * swing;
+        self.peak = Memo::new();
+        self.bumps = [(0.0, 0.0, 0.0); BUMPS];
+        for (b, &(w, s, x)) in self.bumps.iter_mut().zip(m.curve) {
+            *b = (w, 1.0 / s, x);
+        }
         if fresh {
             // A struck tine starts from rest: every mode from its zero.
             self.phase = [0; MODES];
             self.flux = f32::NAN;
             self.half = Halfband::default();
             self.shelf_s = [0.0; 2];
+            self.input_s = [0.0; 4];
             self.knock_hp = Svf::highpass(self.sr2, KNOCK_CUT, 0.707);
             self.thump = 0.0;
             self.thump_lp = 0.0;
@@ -356,9 +488,15 @@ impl Epiano {
             self.fall[k] = (-T60 * more / (t60 * sr2)).exp();
         }
         self.swing = (self.swing_key + (clampf(at(BARK), 0.0, 1.0) - 0.5) * 2.0 * BARK_OCTAVES).exp2();
-        // The pickup's steepest slope (3√3 / 8, at u = 1 / √3): a key's hardest swing, passing it,
-        // peaks about as high as any other key's, wherever the key rests.
-        self.norm = 1.0 / (STEEPEST * self.swing * std::f32::consts::TAU * f0 / sr2);
+        // A key's hardest swing peaks at about 1, wherever the key rests.
+        let (c, rest) = (m.curve, self.rest);
+        let peak = self.peak.get(self.swing, |a| steepest(c, rest, a));
+        // The amp's input takes the note's own frequency as it would anyway, so the keyboard stays even.
+        let [fc, fa, fh] = m.input;
+        let f = f0.max(20.0);
+        let low = |c: f32| if c > 0.0 { 1.0 / (1.0 + (f / c) * (f / c)).sqrt() } else { 1.0 };
+        let through = low(fc) * low(fa) * if fh > 0.0 { f / (f * f + fh * fh).sqrt() } else { 1.0 };
+        self.norm = db_to_gain(by_key(m.trim, pitch)) / (through * peak * std::f32::consts::TAU * f0 / sr2);
         let tone = clampf(at(TONE), 0.0, 1.0);
         let lift = m.lift;
         let s = &mut self.shelf;
@@ -370,8 +508,11 @@ impl Epiano {
             0.0
         });
         self.out.to(OUT * self.level.get(clampf(at(LEVEL), -60.0, 12.0), db_to_gain), jump);
+        let pole = |c: f32| if c > 0.0 { 1.0 - (-std::f32::consts::TAU * c / sr2).exp() } else { 1.0 };
+        self.input = [pole(fc), pole(fa), if fh > 0.0 { (-std::f32::consts::TAU * fh / sr2).exp() } else { 1.0 }];
         self.half.flush();
         self.shelf_s = self.shelf_s.map(flush);
+        self.input_s = self.input_s.map(flush);
     }
 
     /// Whether anything it plays is still there.
@@ -408,6 +549,8 @@ impl Kernel for Epiano {
             rest: 0.55,
             swing: 1.0,
             norm: 1.0,
+            peak: Memo::new(),
+            bumps: [(0.0, 0.0, 0.0); BUMPS],
             flux: f32::NAN,
             knock: 0.0,
             knock_fall: (-T60 / (KNOCK_TIME * sr2)).exp(),
@@ -417,6 +560,8 @@ impl Kernel for Epiano {
             thump_lp: 0.0,
             thump_g: one_pole(THUMP_CUT, sr2),
             noise: Noise::new(0x7E57),
+            input: [1.0, 1.0, 1.0],
+            input_s: [0.0; 4],
             shelf: [1.0, 0.0, 0.0],
             shelf_s: [0.0; 2],
             tone: Memo::new(),
@@ -482,10 +627,26 @@ impl Kernel for Epiano {
                 }
                 // The pickup: the change of the tine's flux, or of the reed's capacitance.
                 let u = self.rest + self.swing * x;
-                let flux = 1.0 / (1.0 + u * u);
+                let flux = play_curve(&self.bumps, u);
                 let last = if self.flux.is_nan() { flux } else { self.flux };
                 self.flux = flux;
-                let s = (last - flux) * self.norm;
+                let mut s = (last - flux) * self.norm;
+                // The amp's input: the pickup's own lowpass, then the coupling highpass.
+                let [g, g2, a] = self.input;
+                if g < 1.0 {
+                    self.input_s[0] += g * (s - self.input_s[0]);
+                    s = self.input_s[0];
+                }
+                if g2 < 1.0 {
+                    self.input_s[1] += g2 * (s - self.input_s[1]);
+                    s = self.input_s[1];
+                }
+                if a < 1.0 {
+                    let y = a * (self.input_s[3] + s - self.input_s[2]);
+                    self.input_s[2] = s;
+                    self.input_s[3] = y;
+                    s = y;
+                }
                 // The hammer's knock: noise above 3 kHz, falling fast.
                 let mut t = 0.0;
                 if self.knock != 0.0 {
