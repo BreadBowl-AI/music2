@@ -500,6 +500,10 @@ fn the_instruments_are_stds_sounds_in_order() {
     let drum = |c, l| (c, l, "Drums", "hits");
     let inst = |c, l| (c, l, "Instruments", "notes");
     let design = |c, l| (c, l, "Sound design", "notes");
+    // @m2/guitars' (PACK-39), in the categories a studio's library groups them by.
+    let bass = |c, l| (c, l, "Bass", "notes");
+    let guitar = |c, l| (c, l, "Guitar", "notes");
+    let world = |c, l| (c, l, "World", "notes");
     let want = [
         drum("@m2/drums:drum", "Drum"),
         drum("@m2/synths:fm-metal", "FM metal"),
@@ -513,9 +517,25 @@ fn the_instruments_are_stds_sounds_in_order() {
         inst("@m2/synths:synth-bass", "Synth bass"),
         inst("@m2/synths:synth-strings", "Strings"),
         inst("@m2/wavetable:wavetable", "Wavetable"),
+        bass("@m2/guitars:guitar-bass", "Bass guitar"),
+        bass("@m2/guitars:guitar-pick-bass", "Pick bass"),
+        bass("@m2/guitars:guitar-slap-bass", "Slap bass"),
+        bass("@m2/guitars:guitar-upright-bass", "Upright bass"),
+        guitar("@m2/guitars:guitar-acoustic", "Acoustic guitar"),
+        guitar("@m2/guitars:guitar-nylon", "Nylon guitar"),
+        guitar("@m2/guitars:guitar-electric", "Electric guitar"),
+        guitar("@m2/guitars:guitar-crunch", "Crunch guitar"),
+        guitar("@m2/guitars:guitar-12-string", "12-string guitar"),
         ("std:sampler", "Sampler", "Sampler", "notes"),
+        design("@m2/guitars:guitar-custom", "Plucked string"),
         design("@m2/synths:fm-custom", "FM synth"),
         design("@m2/synths:synth-custom", "Polysynth"),
+        ("@m2/guitars:guitar-harp", "Harp", "Strings", "notes"),
+        world("@m2/guitars:guitar-banjo", "Banjo"),
+        world("@m2/guitars:guitar-mandolin", "Mandolin"),
+        world("@m2/guitars:guitar-ukulele", "Ukulele"),
+        world("@m2/guitars:guitar-sitar", "Sitar"),
+        world("@m2/guitars:guitar-koto", "Koto"),
     ];
     assert_eq!(rows, want);
     let first = ["bass", "pluck", "pad"].map(|id| format!("@m2/synths:{id}"));

@@ -26,6 +26,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "m2-guitars-kernels"
+version = "0.1.0"
+dependencies = [
+ "m2-dsp",
+ "m2-kernel",
+]
+
+[[package]]
 name = "m2-kernel"
 version = "0.1.0"
 

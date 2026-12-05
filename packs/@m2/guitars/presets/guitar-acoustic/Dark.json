@@ -1,0 +1,9 @@
+{
+  "m2preset": 1,
+  "name": "Dark",
+  "sound": "@m2/guitars:guitar-acoustic",
+  "values": {
+    "brightness": 0.25,
+    "position": 0.24
+  }
+}

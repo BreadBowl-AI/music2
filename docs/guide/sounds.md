@@ -1,14 +1,14 @@
 # Sounds and effects
 
 **In short**
-- music2's sounds come as packs that ship with it: `@m2/synths` (synths and FM sounds), `@m2/wavetable` (a wavetable synth), `@m2/drums` (drums, and drum kits of them), `@m2/effects` (delay, reverb, chorus and eight more, the Flanger, Grains and the Clipper among them), `@m2/mixing` (an EQ, a gate, a transient shaper, a de-esser, a multiband compressor and Pump), `@m2/vocals` (Tune, which moves a voice onto the song's key, the Voice changer and the Vocoder: [Tune a voice](audio.md#tune-a-voice), [Change a voice](audio.md#change-a-voice), [Make a synth talk](audio.md#make-a-synth-talk)) and `@m2/notes` (note effects, which go before an instrument: an arpeggiator, chords, a note echo and Lock to key, [Note effects](#note-effects)).
+- music2's sounds come as packs that ship with it: `@m2/synths` (synths and FM sounds), `@m2/wavetable` (a wavetable synth), `@m2/guitars` (guitars, basses, a harp, banjo, mandolin, ukulele, sitar and koto, below), `@m2/drums` (drums, and drum kits of them), `@m2/effects` (delay, reverb, chorus and eight more, the Flanger, Grains and the Clipper among them), `@m2/mixing` (an EQ, a gate, a transient shaper, a de-esser, a multiband compressor and Pump), `@m2/vocals` (Tune, which moves a voice onto the song's key, the Voice changer and the Vocoder: [Tune a voice](audio.md#tune-a-voice), [Change a voice](audio.md#change-a-voice), [Make a synth talk](audio.md#make-a-synth-talk)) and `@m2/notes` (note effects, which go before an instrument: an arpeggiator, chords, a note echo and Lock to key, [Note effects](#note-effects)).
 - std is the toolbox they are built from: oscillators, filters, envelopes, the Sampler, the mixer, and the four effects every mix starts with (`eq3`, `compress`, `limit`, `duck`). With the packs' effects that is 30 effects in eight groups.
 - The packs install into your packs folder when music2 starts, and a song uses them as it uses any pack: listed in `music2.toml`, locked in `music2.lock`.
 
 | Word | Meaning |
 |---|---|
 | **std** | music2's toolbox, in `std/`: what sounds are made of. TypeScript in `std/src`, kernels (the code that makes the sound) in `std/kernels/std.wasm`, built from Rust in `std/kernels-src` |
-| **`@m2/` packs** | music2's own sounds, in `packs/@m2/`: ordinary [packs](packs.md) that call std's kernels, and their own (the synth, FM and drum voices, nine of `@m2/effects`' effects, `@m2/mixing`'s tools, `@m2/wavetable`'s whole synth, `@m2/notes`' four note effects and `@m2/vocals`' voice tools, built from Rust beside them). They come with the app and with `m2` |
+| **`@m2/` packs** | music2's own sounds, in `packs/@m2/`: ordinary [packs](packs.md) that call std's kernels, and their own (the synth, FM and drum voices, nine of `@m2/effects`' effects, `@m2/mixing`'s tools, `@m2/wavetable`'s whole synth, `@m2/guitars`' plucked string, `@m2/notes`' four note effects and `@m2/vocals`' voice tools, built from Rust beside them). They come with the app and with `m2` |
 
 A song that plays them lists them, as the templates do:
 
@@ -54,6 +54,36 @@ A song made before std 0.8 is moved to the packs in one step by **Upgrade it** i
   | `digital` | hard, glassy waves, harmonics switched on and off in steps |
 
   Or play your own: drop a WAV on the oscillator's file on the card (`fileA`, `fileB`), and it is that oscillator's table, in place of the menu's. A wavetable file is frames of 2048 samples one after another, as Serum and Vital save theirs; a file shorter than that is one cycle of a wave (a single-cycle file). Up to 64 frames are kept: a file with more gives 64 spread evenly through it. Each oscillator has `position`, `pitch` (in semitones: 12 is an octave up) and `level`; B starts silent (`levelB` 0). Then a filter: `filter` is its shape (`lowpass` keeps the lows, `highpass` the highs, `bandpass` the middle, `notch` all but the middle), with `cutoff`, `q` (the bump at the cutoff), `keytrack` (higher notes open it more) and `filterEnv` (how many octaves its own envelope opens it). Two envelopes, each with its picture on the card: the amp's (`attack`, `decay`, `sustain`, `release`) and the filter's (`filterAttack` and the rest). An LFO, a slow wave from each note's start: `lfoRate`, how far it moves both positions (`lfoPosition`) and the cutoff (`lfoCutoff`, in octaves). `unison` (a setting, 1 to 8) plays each note as that many copies, `detune` semitones apart at the edges and `spread` wide. With `voices: 1` it plays one note at a time, sliding over `glide`. Its presets: Slow pad, Round bass, Sharp lead and Short pluck; a preset sets the knobs, not the tables. A high note never folds back into a low hum (aliasing): each table is kept as a copy for each octave, holding only the harmonics that fit under it.
+- **Guitars and other plucked strings** (`@m2/guitars`: `import { guitar } from "@m2/guitars"`), made by maths, not recordings: each note is a string worked out as it plays (a *physical model*: the sound's physics, copied). So every note is a little different, playing harder makes it brighter as well as louder, and a bend (the pitch wheel) or the mod wheel's vibrato moves the string itself.
+
+  | Sound | In code | What it is | Its knobs |
+  |---|---|---|---|
+  | **Acoustic guitar** | `guitar.acoustic` | steel strings, picked, a big body | `position`, `brightness`, `mute`, `decay`, `velSens` |
+  | **Nylon guitar** | `guitar.nylon` | a classical guitar, fingers: soft and warm | the same |
+  | **Electric guitar** | `guitar.electric` | clean, through a pickup | `pickup` and the same |
+  | **Crunch guitar** | `guitar.crunch` | an electric through a driven amp | `pickup`, `position`, `drive`, `tone`, `mute`, `decay`, `velSens` |
+  | **12-string guitar** | `guitar.twelveString` | each note with its octave above | `strum` and the same as Acoustic |
+  | **Bass guitar**, **Pick bass**, **Slap bass** | `guitar.bass`, `guitar.pickBass`, `guitar.slapBass` | an electric bass: fingers, a pick, or slapped (a thump and a snap) | `pickup`, `position`, `brightness`, `mute`, `decay`, `velSens` |
+  | **Upright bass** | `guitar.upright` | a double bass, plucked: woody, for jazz | `position`, `brightness`, `mute`, `decay`, `velSens` |
+  | **Harp** | `guitar.harp` | soft plucks that ring on after each note | `position`, `brightness`, `decay`, `release` ("ring after"), `velSens` |
+  | **Banjo**, **Mandolin**, **Ukulele** | `guitar.banjo`, `guitar.mandolin`, `guitar.ukulele` | bright and twangy; pairs of strings; small and sweet | as Acoustic; the mandolin has `detune` for its pairs |
+  | **Sitar** | `guitar.sitar` | a buzzing bridge and strings that ring along | `position`, `buzz`, `sympathetic`, `decay`, `velSens` |
+  | **Koto** | `guitar.koto` | plucked near the bridge: bright and clear | `position`, `brightness`, `decay`, `velSens` |
+
+  What the knobs mean:
+
+  | Knob | Meaning |
+  |---|---|
+  | `position` ("pick position") | where the string is plucked, from the bridge: 0.05 is thin and bright, 0.3 round and soft. Plucked 1/5 of the way along, the 5th harmonic (an overtone: one of the higher pitches a note is made of) is missing |
+  | `brightness` | how bright the pluck is, and how long its highs ring |
+  | `decay` | how long a note rings, in seconds, for middle C; a lower note rings longer |
+  | `mute` ("palm mute") | the side of the hand resting on the strings: short, thick notes (rock chugs, muted bass) |
+  | `pickup` | where an electric's pickup sits, from the bridge: near it (0.06) thin and bright, near the neck (0.25) round |
+  | `drive`, `tone` | the amp: how hard it is pushed (in dB) and how bright its speaker is |
+  | `strum` | how late a course's second string is plucked |
+  | `buzz`, `sympathetic` | the sitar's buzz, and how much its sympathetic strings (unplayed strings that ring along) shimmer |
+
+  The card's picture is the string as it is plucked, from the bridge (left) to the nut (right): drag the dot to move where it is plucked; the faint bars under it are its first 16 harmonics, and a gap is one the pluck leaves out. An electric shows its pickup too (P). `guitar.custom` (**Plucked string**) has every knob: `pluck` (`finger`, `pick` or `slap`), `body` (`none`, `dreadnought`, `classical`, `small`, `banjo`, `harp`, `upright`; `none` is an electric, heard through `pickup`), `course` (`single`, `octave` or `unison`) with `detune` and `strum`, `stiffness` (a stiff string's slightly sharp overtones, as on a bass or a piano), `release` (how fast a note is damped when it ends), `buzz`, `sympathetic`, the amp's `drive` and `tone`, and `level`. Presets: Bright and Dark (Acoustic guitar), Neck and Bridge (Electric guitar), Muted (Bass guitar). Strumming a chord means notes a few milliseconds apart, low to high: draw them that way in the roll.
 - **Drums** (`@m2/drums`: `import { drums } from "@m2/drums"`), 808/909-style drums. `drums.drum` (**Drum** in **+ Track**) plays one drum on every note, the one its menu picks: `drum: "kick"` (the default), `"snare"`, `"clap"`, `"hats"` (closed, with G#2 pedal and A#2 open), `"tom"` (tuned by the note: A2 plays at the drum's own pitch), `"rim"`, `"cowbell"`, `"cymbal"` (a crash) or `"shaker"`, and beside each the drum machine's other drums of its kind: `"kick 2"` (lower and softer), `"snare 2"` (higher and snappier), `"claves"` (two wooden sticks clicked together), `"cymbal 2"` (a higher crash), `"ride"` (a cymbal that rings on under a beat), `"ride 2"`, `"shaker 2"` and `"tambourine"` (a shaken frame of little cymbals). Its menu is "sound" on its card: a pick plays from the next hit, and a lane can change it as the song plays (Automate). Its knobs move whichever drum it plays: `tune` (semitones up or down from the drum's own), `decay` ("decay ×" on the card: how long it rings, times its own; 2 is twice as long), `punch` ("punch ±": more, or less, of a kick's thump or a snare's snap, and on the others of each hit's first moment; from -1 to 1) and `drive`. A kick, snare, clap, hats or crash cuts off the one before it at its next hit; a tom, rim, cowbell, ride, tambourine, shaker or claves rings on. No two hits are quite the same, as on an analog machine (each catches its noise and metal at a new place), yet every render of a song is. Several Drums make a drum kit: see [Drum kits](#drum-kits) below.
 
   `drums.kit` (**Drum machine**) is the older way: a whole beat from one notes lane, each drum on its General MIDI note. **+ Track** no longer offers it, and a song that plays it plays as before; a drum kit does what it did, with each drum on a track of its own. Its notes, the numbers drum parts usually use:

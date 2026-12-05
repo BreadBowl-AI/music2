@@ -283,7 +283,7 @@ fn every_factory_preset_loads() {
         }
     }
     assert_eq!(
-        n, 28,
-        "two each for Pluck, Pad, Bass, Reverb and Delay, for each of @m2/mixing's five tools, and Tune, and the Voice changer, and the Wavetable's four"
+        n, 33,
+        "two each for Pluck, Pad, Bass, Reverb and Delay, for each of @m2/mixing's five tools, and Tune, and the Voice changer, the Wavetable's four, and @m2/guitars' five (two Acoustic guitar, two Electric guitar, one Bass guitar)"
     );
 }
