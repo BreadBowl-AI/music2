@@ -13,10 +13,12 @@ design for whatever you pick up. Older versions of this page, with each track's 
   `@m2/guitars`); the owner heard them, they didn't sound like the real instruments, and they were taken out before
   they shipped (track `inst-drop`: PACK-38, PACK-39 and their card rules keep their numbers, unused; their code is in
   the history of branch `instruments`, a1a3b892). In the second round (the note's §7) the keys were tuned against
-  recordings of real ones (tracks `keys-organ`, `keys-epiano`; tests hold the recordings' numbers): the Rhodes' log-mel
-  distance from jRhodes3d went from 3.4 to 1.5 dB, the Reed Piano's from 6.9 to 3.8, the organ's and rotary's from 8 to
-  10 dB to 6.7 to 9.1; what still differs is in gaps.md. The real-against-ours renders for the owner's ears are in
-  `~/m2-runs/instruments/inst2/{organ,epiano}/ab/`. Recorded packs wait outside the repo for the registry on R2 when
+  recordings of real ones (tracks `keys-organ`, `keys-epiano`, then `keys-drive` and `keys-epiano2` after the owner
+  listened; tests hold the recordings' numbers): the Rhodes' log-mel distance from jRhodes3d went from 3.4 to 1.2 dB,
+  the Reed Piano's from 6.9 to 2.7, the organ's and rotary's from 8 to 10 dB to 6 to 8; the organ's drive is its
+  Leslie's tube amp, as on a real one (the owner heard the Rock preset dull: its drive had gone to the wrong amp). What
+  still differs is in gaps.md. The real-against-ours renders for the owner's ears are in
+  `~/m2-runs/instruments/inst2/{organ,epiano,drive,epiano2}/ab/`, and on the owner's listening page. Recorded packs wait outside the repo for the registry on R2 when
   the owner says so (an `@m2/` pack music2 doesn't ship installs only from a registry, PACK-19): `@m2/guitars`,
   `@m2/basses`, `@m2/mallets`, and `@m2/world`, `@m2/woodwinds` and `@m2/orchestral-percussion` as the second round
   regrouped them, in `~/m2-runs/instruments/inst2/packs/` (`orchestral-extras` is gone into them); `@m2/strings`,
