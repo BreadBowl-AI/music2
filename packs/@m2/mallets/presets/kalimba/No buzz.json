@@ -1,0 +1,8 @@
+{
+  "m2preset": 1,
+  "name": "No buzz",
+  "sound": "@m2/mallets:kalimba",
+  "values": {
+    "buzz": 0
+  }
+}

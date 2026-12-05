@@ -1,0 +1,8 @@
+{
+  "m2preset": 1,
+  "name": "Motor off",
+  "sound": "@m2/mallets:vibraphone",
+  "values": {
+    "tremolo": 0
+  }
+}

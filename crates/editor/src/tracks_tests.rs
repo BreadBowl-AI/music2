@@ -485,9 +485,9 @@ fn near(a: &str, b: &str) -> bool {
 }
 
 // T3, the + Track list: music2's ready-made sounds first, in groups (drums from a `hits` lane): Drum
-// and FM metal; then the instruments; then the sampler; then the two with every knob. @m2/synths'
-// first three instruments have fuller ones in the polysynth, so they have no category and the list
-// leaves them out (PACK-15); so does the drum machine, since "Drum kit" names a group of Drum tracks
+// and FM metal; then the instruments; then the mallets (PACK-38); then the sampler; then the three
+// with every knob. @m2/synths' first three instruments have fuller ones in the polysynth, so they
+// have no category and the list leaves them out (PACK-15); so does the drum machine, since "Drum kit" names a group of Drum tracks
 // (KIT-2), whose kits + Track lists in a group of their own (KIT-5). No two rows, an instrument's or
 // a kit's, are hard to tell apart.
 #[test]
@@ -500,6 +500,7 @@ fn the_instruments_are_stds_sounds_in_order() {
     let drum = |c, l| (c, l, "Drums", "hits");
     let inst = |c, l| (c, l, "Instruments", "notes");
     let design = |c, l| (c, l, "Sound design", "notes");
+    let mallet = |c, l| (c, l, "Mallets", "notes");
     let want = [
         drum("@m2/drums:drum", "Drum"),
         drum("@m2/synths:fm-metal", "FM metal"),
@@ -513,7 +514,17 @@ fn the_instruments_are_stds_sounds_in_order() {
         inst("@m2/synths:synth-bass", "Synth bass"),
         inst("@m2/synths:synth-strings", "Strings"),
         inst("@m2/wavetable:wavetable", "Wavetable"),
+        mallet("@m2/mallets:marimba", "Marimba"),
+        mallet("@m2/mallets:xylophone", "Xylophone"),
+        mallet("@m2/mallets:vibraphone", "Vibraphone"),
+        mallet("@m2/mallets:glockenspiel", "Glockenspiel"),
+        mallet("@m2/mallets:celesta", "Celesta"),
+        mallet("@m2/mallets:tubular-bells", "Tubular bells"),
+        mallet("@m2/mallets:kalimba", "Kalimba"),
+        mallet("@m2/mallets:steel-pan", "Steel pan"),
+        mallet("@m2/mallets:music-box", "Music box"),
         ("std:sampler", "Sampler", "Sampler", "notes"),
+        design("@m2/mallets:mallets-custom", "Mallets"),
         design("@m2/synths:fm-custom", "FM synth"),
         design("@m2/synths:synth-custom", "Polysynth"),
     ];

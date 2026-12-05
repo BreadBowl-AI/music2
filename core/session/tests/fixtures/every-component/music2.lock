@@ -11,6 +11,11 @@ version = "1.4.0"
 hash = "sha256:2e7c419bf8d58a7a8dc4aea7c49467e30f30f7467fcfd80ea2104804237358aa"
 
 [[pack]]
+name = "@m2/mallets"
+version = "1.0.0"
+hash = "sha256:9ef2a21a53c4efd1dbf33ff83e9f9f2df98446a2b675ad885a18e57edba1d143"
+
+[[pack]]
 name = "@m2/mixing"
 version = "1.3.0"
 hash = "sha256:d28fee89d6ea4ba1f45e99141c64e09318e0e51a23cc0f161bfe1368cd0db26a"

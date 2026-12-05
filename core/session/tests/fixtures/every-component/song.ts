@@ -5,6 +5,7 @@ import { choose, lfo, when } from "std/control";
 import { adsr, follow, gain, mono, noise, osc, pan, svf, vca } from "std/dsp";
 import { bandpass, highpass, lowpass, notch } from "std/filter";
 import { drums } from "@m2/drums";
+import { mallets } from "@m2/mallets";
 import { bass, fm, pad, pluck, synth } from "@m2/synths";
 import { bitcrush, chorus, clip, delay, drive, flanger, grains, phaser, reverb, tremolo, widen } from "@m2/effects";
 import { deesser, eq, gate, multiband, pump, transient } from "@m2/mixing";
@@ -77,5 +78,17 @@ export default song(({ lane, time }) => {
   const loud = clip(add(hit, pulse), { gain: 6 });
   const jet = flanger(soft, { feedback: -0.4 });
   const cloud = grains(buzz, { pitch: 7 });
-  return master(mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }));
+  const struck = sum(
+    mallets.marimba(lane.notes("marimba"), { hardness: level }),
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3 }),
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5 }),
+    mallets.glockenspiel(lane.notes("glockenspiel")),
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5 }),
+    mallets.tubularBells(lane.notes("bells"), { decay: 2 }),
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6 }),
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3 }),
+    mallets.musicBox(lane.notes("box"), { variation: 0 }),
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8 }),
+  );
+  return master(mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud, struck }));
 });

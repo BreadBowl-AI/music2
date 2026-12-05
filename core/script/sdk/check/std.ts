@@ -9,6 +9,7 @@ import { drums } from "@m2/drums";
 import { bitcrush, chorus, delay, drive, phaser, reverb, tremolo, widen } from "@m2/effects";
 import { bass, fm, pad, pluck, synth } from "@m2/synths";
 import { wavetable } from "@m2/wavetable";
+import { mallets } from "@m2/mallets";
 import { choose, lfo, when } from "std/control";
 import { adsr, follow, gain, mono, noise, osc, pan, svf, vca } from "std/dsp";
 import { bandpass, highpass, lowpass, notch } from "std/filter";
@@ -226,3 +227,10 @@ reverb(x, { bypass: 1 });
 
 // The Wavetable, whose pictures are std's envelope and its own filter (CARD-96, CARD-133), typed by its descriptor.
 wavetable(notes, { tableA: "vowels", cutoff: hz(2400) });
+
+// The mallets (PACK-38): each sound's knobs, a signal on one, the custom's material by name.
+mallets.marimba(notes, { hardness: 0.6, position: l, resonator: 0.5 });
+mallets.vibraphone(notes, { tremolo: 0.3, rate: hz(6), damper: 1 });
+mallets.custom(notes, { material: "kalimba", buzz: 0.4, voices: 8 });
+// @ts-expect-error a material its menu doesn't have
+mallets.custom(notes, { material: "piano" });
