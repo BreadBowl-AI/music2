@@ -16,6 +16,7 @@ mod kinds;
 mod latency;
 mod limits;
 mod live;
+mod mallets;
 mod mixing;
 mod notes;
 mod overlay;

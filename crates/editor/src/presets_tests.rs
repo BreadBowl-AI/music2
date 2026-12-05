@@ -283,8 +283,8 @@ fn every_factory_preset_loads() {
         }
     }
     assert_eq!(
-        n, 38,
+        n, 45,
         "two each for Pluck, Pad, Bass, Reverb and Delay, for each of @m2/mixing's five tools, and Tune, and the Voice changer, and the Wavetable's four, \
-         and @m2/keys' ten: the Organ's four, the Electric Piano's four and the Clavinet's two"
+         @m2/keys' ten (the Organ's four, the Electric Piano's four and the Clavinet's two) and @m2/mallets' seven"
     );
 }

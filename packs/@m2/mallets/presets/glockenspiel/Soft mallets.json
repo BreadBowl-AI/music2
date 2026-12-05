@@ -1,0 +1,8 @@
+{
+  "m2preset": 1,
+  "name": "Soft mallets",
+  "sound": "@m2/mallets:glockenspiel",
+  "values": {
+    "hardness": 0.45
+  }
+}
