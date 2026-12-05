@@ -73,7 +73,7 @@ check(!!list && same(groups, ["Drums", "Drum kit (several tracks)", "Instruments
 check((await page.$eval("[data-testid=instrument-list] [data-active]", (e) => e.dataset.instrument)) === "@m2/drums:drum", "in a new window, on its first row");
 await page.keyboard.type("plu");
 await sleep(150);
-check(same(await page.$$eval("[data-testid=instrument-list] [role=option]", (els) => els.map((e) => e.dataset.instrument)), ["@m2/synths:synth-pluck"]), "typing filters it by name");
+check(same(await page.$$eval("[data-testid=instrument-list] [role=option]", (els) => els.map((e) => e.dataset.instrument)), ["@m2/synths:synth-pluck", "@m2/guitars:guitar-custom"]), "typing filters it by name: Synth pluck, and the Plucked string with every knob");
 check((await page.$eval("[data-testid=instrument-list] [data-code]", (e) => e.textContent)) === 'tracks/synth-pluck.ts · synth.pluck(lane.notes("notes"))', "its foot shows the code it writes");
 await page.screenshot({ path: `${process.argv[2]}/s8-list.png` });
 const rev0 = await revision();
