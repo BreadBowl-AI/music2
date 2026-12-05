@@ -510,4 +510,7 @@ mod pack_pictures_tests;
 mod instrument_pictures_tests;
 
 #[cfg(test)]
+mod mallets_tests;
+
+#[cfg(test)]
 pub(crate) mod testing;

@@ -68,7 +68,7 @@ pub const MATERIALS: [Material; 9] = [
         t60: 0.93,
         alpha: 1.0,
         click: 0.15,
-        gain: 0.151,
+        gain: 0.169,
     },
     // Rosewood or plastic, tuned 1 : 3 : 6 (a twelfth, then two octaves and a fifth): brighter and
     // shorter than the marimba, and played higher.
@@ -79,7 +79,7 @@ pub const MATERIALS: [Material; 9] = [
         t60: 1.2,
         alpha: 1.0,
         click: 0.5,
-        gain: 0.175,
+        gain: 0.173,
     },
     // Aluminium, tuned 1 : 4 : 10 as the marimba: metal loses little, so a note rings for many
     // seconds (alpha 0.7), its upper modes much sooner than its first.
@@ -90,7 +90,7 @@ pub const MATERIALS: [Material; 9] = [
         t60: 12.0,
         alpha: 0.7,
         click: 0.2,
-        gain: 0.17,
+        gain: 0.104,
     },
     // A steel bar, not arched: its modes are a thick free bar's, untuned (1 : 2.71 : 5.15 : 8.43,
     // lowered from an ideal bar's 2.76, 5.40 and 8.93 by its thickness). Bright and long.
@@ -108,7 +108,7 @@ pub const MATERIALS: [Material; 9] = [
         t60: 6.0,
         alpha: 0.5,
         click: 0.6,
-        gain: 0.387,
+        gain: 0.253,
     },
     // Steel plates over wooden boxes, struck by felt hammers: an ideal free bar's modes (1 : 2.76 :
     // 5.40 : 8.93), its first far louder than the rest, so the tone is round and pure.
@@ -119,7 +119,7 @@ pub const MATERIALS: [Material; 9] = [
         t60: 3.0,
         alpha: 0.6,
         click: 0.1,
-        gain: 0.165,
+        gain: 0.116,
     },
     // A brass tube: a free bar's modes (1 : 2.76 : 5.40 : 8.93 : …), the higher ones lowered by the
     // tube's rotary inertia so that modes 4, 5 and 6 fall near 2 : 3 : 4. The ear hears a strike
@@ -143,7 +143,7 @@ pub const MATERIALS: [Material; 9] = [
         t60: 20.0,
         alpha: 0.6,
         click: 0.4,
-        gain: 0.668,
+        gain: 0.292,
     },
     // A steel tine held at one end and plucked by a thumb: its modes far apart (1 : 5.4 : 13),
     // its upper ones gone in a moment.
@@ -154,7 +154,7 @@ pub const MATERIALS: [Material; 9] = [
         t60: 2.5,
         alpha: 0.6,
         click: 0.1,
-        gain: 0.391,
+        gain: 0.277,
     },
     // A steel pan's note area, hammered so its modes are harmonics (1 : 2 : 3 : 4 …), the octave
     // nearly as loud as the note.
@@ -165,7 +165,7 @@ pub const MATERIALS: [Material; 9] = [
         t60: 1.6,
         alpha: 0.5,
         click: 0.1,
-        gain: 0.304,
+        gain: 0.259,
     },
     // Steel tines of a comb, plucked by pins: an ideal fixed tine's modes (1 : 6.27 : 17.55 : 34.4),
     // bright and short.
@@ -176,7 +176,7 @@ pub const MATERIALS: [Material; 9] = [
         t60: 3.0,
         alpha: 0.7,
         click: 0.5,
-        gain: 0.276,
+        gain: 0.212,
     },
 ];
 

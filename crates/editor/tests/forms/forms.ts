@@ -1868,7 +1868,7 @@ export default song(({ lane, time }) => {
     // song.ts:91 `mallets.celesta` leaves out brightness: a cable written in
     mallets.celesta(lane.notes("celesta"), { resonator: 0.5, brightness: wobble }),
     // song.ts:91 `mallets.celesta` leaves out damper: a value written in
-    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, damper: 1 }),
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, damper: 0.3 }),
     // song.ts:91 `mallets.celesta` leaves out damper: a cable written in
     mallets.celesta(lane.notes("celesta"), { resonator: 0.5, damper: wobble }),
     // song.ts:91 `mallets.celesta` leaves out decay: a value written in

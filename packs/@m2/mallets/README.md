@@ -60,8 +60,14 @@ Instruments* (2000), and Neville Fletcher and Thomas Rossing, *The Physics of Mu
   xylophone's second mode (tuned to 3) shares, so that one is louder too.
 - **A chord.** Each new note starts its modes a pitch-set part of its period in, fading in over its
   mallet's touch, so a chord's notes struck together don't all start on one peak. A struck bar is a
-  few pure tones, which a chord's notes line up now and then, so its notes sit near −12 dBFS and a
-  4-note chord near full scale.
+  few pure tones, which a chord's notes line up now and then: a 4-note chord peaks about 11 dB above
+  one note.
+- **Loudness.** The nine sounds are matched in loudness (within 3 LU on the same phrase), so one can
+  replace another in a mix. A short, dry marimba peaks higher for the same loudness than a bell that
+  rings for ten seconds, so a marimba's note peaks near −11 dBFS and a bell's near −19.
+- **The damper.** The Vibraphone and the Celesta fade a quarter of a second after a key is let go
+  (`damper` 0.3), as a player half down on the pedal plays: a note written in a clip rings a little
+  past its end instead of stopping dead.
 
 The source of the kernel is `kernels-src/` (not part of the pack): `lib.rs` the voice, `materials.rs`
 the tables, `tests.rs` its tests. The guide's page Sounds and effects says what each sound is for:
