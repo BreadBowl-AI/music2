@@ -24,7 +24,7 @@ wasm = "kernels/keys.wasm"
 
 [[kernel]]
 name = "organ"
-description = "A tonewheel organ (PACK-37): one tone generator all its keys share, which takes the lane's notes itself. 91 wheels tuned by a B3's gear ratios; nine drawbars (0 to 8, 3 dB a step) from 16' to 1', folding back at the top; key click; single-trigger percussion on the 2nd or 3rd harmonic (percussion 0 is off, 0.5 a B3's soft, 1 its normal); the scanner's vibrato and chorus (V1 to C3); a preamp's drive. No velocity: a key is on or off. Its wheels and scanner turn while playing is 1 or it sounds. Its second output, wheel, is the lane's mod wheel"
+description = "A tonewheel organ (PACK-37): one tone generator all its keys share, which takes the lane's notes itself. 91 wheels tuned by a B3's gear ratios, each with a little of its octave; nine drawbars (0 to 8, 3 dB a step) from 16' to 1', folding back at the top; leakage (leak); a key click from its contacts chattering as they close (click); single-trigger percussion on the 2nd or 3rd harmonic (percussion 0 is off, 0.5 a B3's soft, 1 its normal); the scanner's vibrato and chorus (V1 to C3); a preamp's drive. No velocity: a key is on or off. Its wheels and scanner turn while playing is 1 or it sounds. Its second output, wheel, is the lane's mod wheel"
 inputs = [
   "notes: events<note>",
   "d16: control<scalar> = 8 in 0..8",
@@ -50,7 +50,7 @@ outputs = ["out: audio<1>", "wheel: control<unit01>"]
 
 [[kernel]]
 name = "rotary"
-description = "A rotating speaker (PACK-37): split at 800 Hz, the highs through a turning horn and the lows through a turning drum, each with its Doppler shift and its level and tone changing as it faces each of two mics, spread apart. speed 0 slow (horn 0.8 Hz, drum 0.67 Hz) to 1 fast (6.75 and 5.83 Hz), and fast while wheel is 0.5 or more; the horn changes speed in a fraction of a second, the drum over seconds (times ramp). balance -1 the drum, 1 the horn; drive its amp. Its rotors turn while playing is 1 or sound is in it"
+description = "A rotating speaker (PACK-37), measured on recordings of a Leslie: split at 800 Hz, the highs through a turning horn and the lows through a turning drum, each with its Doppler shift and its level and tone changing as it faces each of two mics, spread apart, and its cabinet's colour. speed 0 slow (horn and drum 0.67 Hz) to 1 fast (horn 6.6 Hz, drum 5.95 Hz), and fast while wheel is 0.5 or more; the horn changes speed in about a second, the drum over seconds (times ramp). balance -1 the drum, 1 the horn; drive its tube amp. Its rotors turn while playing is 1 or sound is in it"
 inputs = [
   "in: audio<*>",
   "speed: control<unit01> = 0",
@@ -58,7 +58,7 @@ inputs = [
   "balance: control<bipolar> = 0",
   "ramp: control<scalar> = 1 in 0.25..4",
   "drive: control<unit01> = 0.15",
-  "spread: control<unit01> = 0.8",
+  "spread: control<unit01> = 0.9",
   "playing: control<unit01> = 1",
 ]
 outputs = ["out: audio<2>"]

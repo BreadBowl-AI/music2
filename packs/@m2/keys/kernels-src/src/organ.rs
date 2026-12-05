@@ -2,17 +2,22 @@
 //! is one machine. It takes the lane's notes itself (ABI-8), at the module's top level. Port order
 //! must match the pack's `m2pkg.toml`.
 //!
-//! - **Wheels.** 91 tonewheels, each a sine that never stops turning, from a phase of its own. Wheel n
-//!   is note (n − 1) mod 12 of octave (n − 1) div 12, at 20 × R × 2^(octave + 1) Hz: R is the B3's gear
-//!   ratio for that note, 20 its motor's turns a second, 2^(octave + 1) the wheel's teeth. So A4 is
-//!   440 Hz and the rest are up to 0.71 cents off equal temperament, as on the real one. Each wheel's
-//!   phase is a 32-bit count, so its pitch is exact to far under a hundredth of a cent.
+//! - **Wheels.** 91 tonewheels, each a sine that never stops turning, from a phase of its own, with
+//!   a little of its octave (44 dB down, as a real wheel's). Wheel n is note (n − 1) mod 12 of octave
+//!   (n − 1) div 12, at 20 × R × 2^(octave + 1) Hz: R is the B3's gear ratio for that note, 20 its
+//!   motor's turns a second, 2^(octave + 1) the wheel's teeth. So A4 is 440 Hz and the rest are up to
+//!   0.71 cents off equal temperament, as on the real one. Each wheel's phase is a 32-bit count, so
+//!   its pitch is exact to far under a hundredth of a cent.
 //! - **Keys and drawbars.** Key m plays nine wheels, one a drawbar (its footage): m − 23 plus −12, 7,
 //!   0, 12, 19, 24, 28, 31, 36, a wheel past either end moved an octave at a time into 1 to 91
-//!   (foldback). Each key's nine contacts close one by one over its first 1.5 ms; the busbars add the
-//!   contacts of every key, so two keys on one wheel play it once, louder, in phase.
-//! - **Click and release.** `click` is how sharp a contact closes, with a burst of contact noise; a
-//!   key let go fades over 10 ms.
+//!   (foldback). The busbars add the contacts of every key, so two keys on one wheel play it once,
+//!   louder, in phase. A drawbar pushed in still lets a little of its busbar through, and a held
+//!   contact a little of its wheel's neighbours (`leak`), as a real organ leaks.
+//! - **Contacts and the click.** A key's nine contacts close one by one over its first 4 ms, and each
+//!   bounces, open and closed, before it stays shut: the busbar's sines switched hard in and out are
+//!   the key click, as on a real organ (no noise is added). `click` sets how hard. While a key's
+//!   contacts move it is played sample by sample; once they rest it joins the wheels' sum. Let go,
+//!   each contact fades over 10 ms, with no click.
 //! - **Percussion**: the 4′ or 2⅔′ wheel of each held key through one envelope all keys share,
 //!   started only when a key goes down with no other held (single-trigger). Its level is a knob, so
 //!   a preset (numbers only) can turn it off: 0.5 is a B3's soft, 1 its normal.
@@ -26,7 +31,7 @@
 use m2_dsp::fx::flush;
 
 use crate::ring::Ring;
-use m2_dsp::voice::{Clip, END, Noise, Svf, T60, clampf, hash, knee, one_pole, pitch_of, sin2pi};
+use m2_dsp::voice::{Clip, END, T60, clampf, hash, knee, one_pole, pitch_of, sin2pi};
 use m2_kernel::{Cfg, Event, Io, Kernel, db_to_gain, export};
 
 // Inputs, in manifest order.
@@ -79,19 +84,31 @@ const TICK: u32 = 8;
 /// One wheel at drawbar 8, before its taper: a key at 88 8000 000 peaks near −15 dBFS, and a chord
 /// of four as loud as @m2/synths' pad.
 const UNIT: f32 = 0.09;
-/// The contacts of a key close over this long, each at its own moment.
-const CONTACTS_SPREAD: f32 = 0.0015;
-/// How long a contact takes to close, at `click` 0 and at 1.
+/// A wheel's octave, against the wheel: R1's E7 had its E8 43.9 dB under it (a Hammond's wheels on
+/// its line out, freesound 244711).
+const OCTAVE: f32 = 0.0064;
+/// The contacts of a key close over this long, each at its own moment: R1's three sounding contacts
+/// closed over 4 ms.
+const CONTACTS_SPREAD: f32 = 0.004;
+/// How long a contact takes to close at `click` 0 (no click); from 0.5 on, at once.
 const SOFT_CLOSE: f32 = 0.004;
-const HARD_CLOSE: f32 = 0.0005;
+/// As it first touches, a contact chatters, shut and open at random every 21 µs (a sample at 48
+/// kHz), for 0.4 to 1.2 ms at `click` 0.5, a real organ's, before it stays shut: on R1 each contact
+/// made a cluster of spikes 0.3 to 0.8 ms long. At `click` 1 it chatters twice as long.
+const CHATTER: f32 = 0.0012;
+const CHATTER_STEP: f32 = 1.0 / 48_000.0;
+/// Each step of a contact rings past where it lands, as a contact and its busbar's wiring do: the
+/// gate plus `RING` times how far it is from itself 0.2 ms smoothed (R1's spikes rose past its sines).
+const RING: f32 = 1.0;
+const RING_TIME: f32 = 0.0002;
 /// How long a contact takes to open.
 const OPEN: f32 = 0.010;
-/// The contact noise: its level for a contact at drawbar 8 and `click` 1, and its time to −60 dB.
-const CLICK_LEVEL: f32 = 0.06;
-const CLICK_TIME: f32 = 0.003;
-/// Leakage at `leak` 1: from the wheel that shares a compartment (48 away) and from each neighbour.
-const LEAK_PARTNER: f32 = 0.0056;
-const LEAK_NEIGHBOUR: f32 = 0.0032;
+/// Leakage at `leak` 1: a drawbar pushed in, against one at 8, and a contact's wheel's neighbours and
+/// the wheel that shares its compartment (48 away), against its own. At `leak` 0.3, its opening, as
+/// R1 measured: the pushed-in drawbars 51.6 dB under, the neighbours 60.
+const LEAK_BAR: f32 = 0.0079;
+const LEAK_NEIGHBOUR: f32 = 0.0033;
+const LEAK_PARTNER: f32 = 0.0025;
 /// The percussion's time to −60 dB, fast and slow.
 const PERC_TIME: [f32; 2] = [1.0, 4.0];
 /// The scanner: its turns a second, the delay it sweeps from end to end for V1 to V3, the shortest
@@ -136,7 +153,7 @@ fn choice(x: f32, last: usize) -> usize {
     clampf(x + 0.5, 0.0, last as f32 + 0.5) as usize
 }
 
-/// Smoothstep: how a contact's gain closes and opens, with no corner at either end.
+/// Smoothstep: how a contact's gain moves, with no corner at either end.
 fn smooth(g: f32) -> f32 {
     g * g * (3.0 - 2.0 * g)
 }
@@ -163,14 +180,34 @@ fn sine(turn: u32) -> f32 {
     (z * (6.283_185 + z2 * (-41.341_656 + z2 * (81.601_006 + z2 * (-76.549_78 + z2 * 39.536_705))))).copysign(y)
 }
 
+/// A wheel's sound at a turn: its sine and a little of its octave (cos 2φ = 1 − 2 sin²φ).
+fn wheel(turn: u32) -> f32 {
+    let s = sine(turn);
+    s + OCTAVE * (1.0 - 2.0 * s * s)
+}
+
+/// A number from 0 to 1, fixed for contact `c` of key `k` and its `j`th time: when it first closes
+/// (j 0), how long each bounce is shut and open (from 1).
+fn unit(k: usize, c: usize, j: u32) -> f32 {
+    (hash(k as u32 * 16 + c as u32, j + 0x0B3) >> 8) as f32 / (1u32 << 24) as f32
+}
+
 /// One key: how many notes hold it, how long since it went down, and its nine contacts.
 #[derive(Clone, Copy)]
 struct Key {
     held: u8,
     /// Samples (on its clock) since it went down.
     age: u32,
-    /// Each contact's way from open (0) to closed (1).
+    /// Each contact's way from open (0) to closed (1), and where it was when the key last went down
+    /// (still fading out from before, or 0).
     contact: [f32; 9],
+    from: [f32; 9],
+    /// Each contact smoothed, against which it rings.
+    slow: [f32; 9],
+    /// Its contacts move (it is played sample by sample), it has just come to rest (so the next tick
+    /// sums it with the wheels at once, not from silence), and it sounds at all.
+    moving: bool,
+    joined: bool,
     sounding: bool,
 }
 
@@ -181,8 +218,14 @@ pub struct Organ {
     /// Where its clock is in a tick.
     sub: u32,
     keys: [Key; 128],
-    /// When each key's contacts close after it goes down, in samples.
-    closes: [[u32; 9]; 128],
+    /// The contacts' times in samples: how long a key's contacts take to close one by one, the
+    /// longest a bounce's shut or open lasts, and how long after it goes down every contact rests.
+    spread: f32,
+    chatter: f32,
+    chatter_step: f32,
+    settle: u32,
+    /// A contact's smoothing a sample, for its ring.
+    ring: f32,
     /// The notes held, by id: their key, so an Off finds it.
     notes: [(u32, u8); HELD],
     held: usize,
@@ -191,8 +234,8 @@ pub struct Organ {
     dt: [u32; WHEELS],
     phase: [u32; WHEELS],
     taper: [f32; WHEELS],
-    /// Each wheel's level from the drawbars and from the percussion at the last tick, and where it
-    /// heads by the next.
+    /// Each wheel's level from the resting keys' drawbars and from the percussion at the last tick,
+    /// and where it heads by the next.
     amp: [f32; WHEELS],
     amp_to: [f32; WHEELS],
     perc: [f32; WHEELS],
@@ -201,14 +244,20 @@ pub struct Organ {
     on: Sounding,
     sounding: usize,
     keys_sounding: usize,
+    /// The keys whose contacts move, `moving` of them.
+    moving_keys: [u8; 128],
+    moving: usize,
+    /// This tick's drawbar gains (the 1′'s 0 while the percussion is on), the percussion's level and
+    /// wheel, and each contact's moves a sample: closing (or bouncing) and opening; and the bounces.
+    bars: [f32; 9],
+    perc_level: f32,
+    harmonic: usize,
+    close: f32,
+    open: f32,
+    chatters: f32,
     /// The percussion's envelope and its fall a sample.
     perc_env: f32,
     perc_fall: f32,
-    /// The contact noise's level, its fall a sample, its noise and its band.
-    click_env: f32,
-    click_fall: f32,
-    noise: Noise,
-    band: Svf,
     /// The scanner: its line, its phase, its line's lowpass, and its mix and swing gliding to their
     /// settings.
     line: Ring,
@@ -238,19 +287,26 @@ impl Organ {
     fn with(sr: f32, mut line: Ring, mut events: Vec<Event>) -> Self {
         line.clear();
         events.clear();
-        let closes = std::array::from_fn(|k| {
-            std::array::from_fn(|c| {
-                let u = (hash(k as u32, c as u32 + 0x0B3) >> 8) as f32 / (1u32 << 24) as f32;
-                (u * CONTACTS_SPREAD * sr) as u32
-            })
-        });
         let to_u32 = |turns: f64| (turns.rem_euclid(1.0) * 4_294_967_296.0) as u64 as u32;
         Organ {
             sr,
             clock: 0,
             sub: 0,
-            keys: [Key { held: 0, age: 0, contact: [0.0; 9], sounding: false }; 128],
-            closes,
+            keys: [Key {
+                held: 0,
+                age: 0,
+                contact: [0.0; 9],
+                from: [0.0; 9],
+                slow: [0.0; 9],
+                moving: false,
+                joined: false,
+                sounding: false,
+            }; 128],
+            spread: CONTACTS_SPREAD * sr,
+            chatter: CHATTER * sr,
+            chatter_step: (CHATTER_STEP * sr).max(1.0),
+            ring: 1.0 - (-1.0 / (RING_TIME * sr)).exp(),
+            settle: ((CONTACTS_SPREAD + 2.0 * CHATTER) * sr) as u32 + 2,
             notes: [(0, 0); HELD],
             held: 0,
             dt: std::array::from_fn(|w| to_u32(wheel_hz(w) / sr as f64)),
@@ -274,12 +330,16 @@ impl Organ {
             },
             sounding: 0,
             keys_sounding: 0,
+            moving_keys: [0; 128],
+            moving: 0,
+            bars: [0.0; 9],
+            perc_level: 0.0,
+            harmonic: THIRD,
+            close: 1.0,
+            open: 1.0,
+            chatters: 0.0,
             perc_env: 0.0,
             perc_fall: 1.0,
-            click_env: 0.0,
-            click_fall: (-T60 / (CLICK_TIME * sr)).exp(),
-            noise: Noise::new(0xB3B3),
-            band: Svf::bandpass(sr, 3000.0_f32.min(0.4 * sr), 0.7),
             line,
             scan: 0.0,
             lp: 0.0,
@@ -299,6 +359,15 @@ impl Organ {
         }
     }
 
+    /// Key `k` moves from now: it is played sample by sample until its contacts rest.
+    fn set_moving(&mut self, k: usize) {
+        if !self.keys[k].moving {
+            self.keys[k].moving = true;
+            self.moving_keys[self.moving] = k as u8;
+            self.moving += 1;
+        }
+    }
+
     /// A note goes down: its key, folded into the organ's, held once more. The percussion starts
     /// only when no other key is held.
     fn down(&mut self, id: u32, pitch: f32) {
@@ -315,20 +384,28 @@ impl Organ {
         if self.held == 0 {
             self.perc_env = 1.0;
         }
-        let key = &mut self.keys[k as usize];
-        if key.held == 0 {
+        let k = k as usize;
+        let key = &mut self.keys[k];
+        // Let go but still resting (its fade starts at the next tick), it stays closed; let go and
+        // fading out, or silent, its contacts start over from where they are.
+        let start = key.held == 0 && (key.moving || !key.sounding);
+        if start {
             key.age = 0;
+            key.from = key.contact;
         }
         key.held = key.held.saturating_add(1);
         if !key.sounding {
             key.sounding = true;
             self.keys_sounding += 1;
         }
+        if start {
+            self.set_moving(k);
+        }
         self.notes[self.held] = (id, k as u8);
         self.held += 1;
     }
 
-    /// A note comes up: its key held once less.
+    /// A note comes up: its key held once less; let go, its contacts open.
     fn up(&mut self, id: u32) {
         if let Some(i) = self.notes[..self.held].iter().position(|n| n.0 == id) {
             let k = self.notes[i].1 as usize;
@@ -338,67 +415,140 @@ impl Organ {
         }
     }
 
-    /// A control tick: each key's contacts move, each wheel's level is summed from them, and the
-    /// scanner's and the preamp's settings move.
+    /// Where contact `c` of key `k` heads, `age` samples after the key went down: before it first
+    /// touches, what it held then, fading out; then chattering, shut or open at random; then shut.
+    fn target(&self, k: usize, c: usize, age: u32, from: f32) -> f32 {
+        let age = age as f32;
+        let first = unit(k, c, 0) * self.spread;
+        if age < first {
+            return from * (1.0 - age * self.open).max(0.0);
+        }
+        let chatter = (1.0 + 2.0 * unit(k, c, 1)) / 3.0 * self.chatter * self.chatters;
+        if age < first + chatter {
+            let n = ((age - first) / self.chatter_step) as u32;
+            return (hash(k as u32 * 16 + c as u32, n ^ 0x5EED_0000) & 1) as f32;
+        }
+        1.0
+    }
+
+    /// The moving keys' contacts take a sample's step, and their sound at clock `t`.
+    fn moving_sound(&mut self, t: u32) -> f32 {
+        let mut x = 0.0;
+        let mut i = 0;
+        while i < self.moving {
+            let k = self.moving_keys[i] as usize;
+            let key = self.keys[k];
+            let mut contact = key.contact;
+            let mut slow = key.slow;
+            let mut rest = true;
+            for c in 0..9 {
+                let (to, rate) = if key.held > 0 { (self.target(k, c, key.age, key.from[c]), self.close) } else { (0.0, self.open) };
+                let g = contact[c] + (to - contact[c]).clamp(-rate, rate);
+                contact[c] = g;
+                let s = smooth(g);
+                // It rings past each step, then settles where it landed.
+                slow[c] += self.ring * (s - slow[c]);
+                if (slow[c] - s).abs() < 1e-6 {
+                    slow[c] = s;
+                }
+                let s = s + RING * (s - slow[c]);
+                rest &= g == if key.held > 0 { 1.0 } else { 0.0 } && slow[c] == g;
+                if s != 0.0 {
+                    let w = wheel_of(k, c);
+                    let at = |w: usize| self.phase[w].wrapping_add(self.dt[w].wrapping_mul(t));
+                    x += self.bars[c] * UNIT * self.taper[w] * s * wheel(at(w));
+                    if c == ONE_FOOT && self.perc_level > 0.0 {
+                        let h = wheel_of(k, self.harmonic);
+                        x += self.perc_env * self.perc_level * UNIT * self.taper[h] * s * wheel(at(h));
+                    }
+                }
+            }
+            let key = &mut self.keys[k];
+            key.contact = contact;
+            key.slow = slow;
+            key.age = key.age.saturating_add(1);
+            // Held, it rests once past its last bounce, every contact shut; let go, once all are open.
+            rest &= key.held == 0 || key.age > self.settle;
+            i += 1;
+            if rest && self.sub == 0 {
+                // It rests: the tick that starts now sums it with the wheels, or it is silent.
+                key.moving = false;
+                if key.held == 0 {
+                    key.sounding = false;
+                    self.keys_sounding -= 1;
+                } else {
+                    key.joined = true;
+                }
+                i -= 1;
+                self.moving -= 1;
+                self.moving_keys[i] = self.moving_keys[self.moving];
+            }
+        }
+        x
+    }
+
+    /// A control tick: the settings move, each resting key's drawbars are summed onto its wheels, and
+    /// a resting key let go starts to move.
     fn tick(&mut self, at: &dyn Fn(usize) -> f32) {
         let sr = self.sr;
         let click = clampf(at(CLICK), 0.0, 1.0);
-        let close = TICK as f32 / ((SOFT_CLOSE + (HARD_CLOSE - SOFT_CLOSE) * click) * sr);
-        let open = TICK as f32 / (OPEN * sr);
+        let edge = SOFT_CLOSE * (1.0 - (2.0 * click).min(1.0)).powi(2) * sr;
+        self.close = 1.0 / edge.max(1.0);
+        self.open = 1.0 / (OPEN * sr);
+        self.chatters = 2.0 * click;
         // The percussion's level: 0 off, 0.5 a B3's soft (6 dB down), 1 its normal. While it is on
         // the drawbars play up to 3 dB down (all 3 at normal, as a B3's do) and the 1′ is silent.
         let perc_level = clampf(at(PERCUSSION), 0.0, 1.0);
         let perc_on = perc_level > 0.0;
-        let harmonic = if choice(at(HARMONIC), 1) == 0 { SECOND } else { THIRD };
+        self.perc_level = perc_level;
+        self.harmonic = if choice(at(HARMONIC), 1) == 0 { SECOND } else { THIRD };
         self.perc_fall = (-T60 / (PERC_TIME[choice(at(DECAY), 1)] * sr)).exp();
-        let mut bars: [f32; 9] = std::array::from_fn(|b| bar_gain(at(BARS + b)));
+        let leak = clampf(at(LEAK), 0.0, 1.0);
+        let mut bars: [f32; 9] = std::array::from_fn(|b| bar_gain(at(BARS + b)) + LEAK_BAR * leak);
         if perc_on {
             bars[ONE_FOOT] = 0.0;
             let down = (-0.5 * perc_level).exp2();
             bars.iter_mut().for_each(|g| *g *= down);
         }
-        let leak = clampf(at(LEAK), 0.0, 1.0);
+        self.bars = bars;
         // Each wheel lands where it was heading, and heads anew.
         self.amp = self.amp_to;
         self.perc = self.perc_to;
         self.amp_to = [0.0; WHEELS];
         self.perc_to = [0.0; WHEELS];
         for k in 0..128 {
-            let key = &mut self.keys[k];
-            if !key.sounding {
+            let key = self.keys[k];
+            if !key.sounding || key.moving {
                 continue;
             }
-            let mut any = key.held > 0;
-            for (c, (g, bar)) in key.contact.iter_mut().zip(bars).enumerate() {
-                *g = if key.held > 0 && key.age >= self.closes[k][c] {
-                    if *g == 0.0 && click > 0.0 {
-                        // A contact closing: its burst of noise.
-                        let level = if c == ONE_FOOT { bar.max(perc_level) } else { bar };
-                        self.click_env += CLICK_LEVEL * click * level;
+            if key.held == 0 {
+                // A resting key let go: from now it fades sample by sample, and the wheels' sum
+                // drops it at once.
+                self.set_moving(k);
+                for c in 0..9 {
+                    let w = wheel_of(k, c);
+                    self.amp[w] -= bars[c] * UNIT * self.taper[w];
+                    if c == ONE_FOOT && perc_level > 0.0 {
+                        let h = wheel_of(k, self.harmonic);
+                        self.perc[h] -= perc_level * UNIT * self.taper[h];
                     }
-                    (*g + close).min(1.0)
-                } else if key.held > 0 {
-                    *g
-                } else {
-                    (*g - open).max(0.0)
-                };
-                any |= *g > 0.0;
+                }
+                continue;
             }
-            key.age = key.age.saturating_add(TICK);
-            key.sounding = any;
-            if !any {
-                self.keys_sounding -= 1;
-            }
-            let contact = key.contact;
-            for c in 0..9 {
-                let e = smooth(contact[c]) * bars[c];
-                if e == 0.0 {
+            let joined = key.joined;
+            self.keys[k].joined = false;
+            for (c, &bar) in bars.iter().enumerate() {
+                if bar == 0.0 {
                     continue;
                 }
                 let w = wheel_of(k, c);
-                self.amp_to[w] += e;
+                self.amp_to[w] += bar;
+                if joined {
+                    // Played sample by sample until now: the sum takes it over at its whole level.
+                    self.amp[w] += bar * UNIT * self.taper[w];
+                }
                 if leak > 0.0 {
-                    let l = e * leak;
+                    let l = bar * leak;
                     if w >= 48 {
                         self.amp_to[w - 48] += l * LEAK_PARTNER;
                     }
@@ -413,10 +563,11 @@ impl Organ {
                     }
                 }
             }
-            if perc_level > 0.0 {
-                let e = smooth(contact[ONE_FOOT]) * perc_level;
-                if e > 0.0 {
-                    self.perc_to[wheel_of(k, harmonic)] += e;
+            if perc_on {
+                let h = wheel_of(k, self.harmonic);
+                self.perc_to[h] += perc_level;
+                if joined {
+                    self.perc[h] += perc_level * UNIT * self.taper[h];
                 }
             }
         }
@@ -427,6 +578,12 @@ impl Organ {
             let g = UNIT * self.taper[w];
             self.amp_to[w] *= g;
             self.perc_to[w] *= g;
+            if self.amp[w].abs() < 1e-9 {
+                self.amp[w] = 0.0;
+            }
+            if self.perc[w].abs() < 1e-9 {
+                self.perc[w] = 0.0;
+            }
             if self.amp[w] != 0.0 || self.amp_to[w] != 0.0 || self.perc[w] != 0.0 || self.perc_to[w] != 0.0 {
                 let o = &mut self.on;
                 o.amp[n] = self.amp[w];
@@ -464,7 +621,7 @@ impl Organ {
 
     /// Whether any key or its sound is still there.
     fn sounds(&self) -> bool {
-        self.sounding > 0 || self.click_env > 0.0 || self.keys_sounding > 0
+        self.sounding > 0 || self.keys_sounding > 0
     }
 }
 
@@ -517,23 +674,23 @@ impl Kernel for Organ {
             if self.sub == 0 {
                 self.tick(&at);
             }
-            self.sub = (self.sub + 1) % TICK;
-            // The wheels, each at its phase on the organ's clock.
+            // The wheels, each at its phase on the organ's clock: the resting keys' sum, then the
+            // moving keys' contacts, sample by sample.
             let t = self.clock;
-            self.clock = self.clock.wrapping_add(1);
             let mut x = 0.0;
             let perc = self.perc_env;
             let o = &mut self.on;
             for j in 0..self.sounding {
                 o.amp[j] += o.amp_step[j];
                 o.perc[j] += o.perc_step[j];
-                x += (o.amp[j] + perc * o.perc[j]) * sine(o.phase[j].wrapping_add(o.dt[j].wrapping_mul(t)));
+                x += (o.amp[j] + perc * o.perc[j]) * wheel(o.phase[j].wrapping_add(o.dt[j].wrapping_mul(t)));
             }
+            self.sub = (self.sub + 1) % TICK;
+            if self.moving > 0 {
+                x += self.moving_sound(t);
+            }
+            self.clock = self.clock.wrapping_add(1);
             self.perc_env = if perc * self.perc_fall < END { 0.0 } else { perc * self.perc_fall };
-            if self.click_env > 0.0 {
-                x += self.click_env * self.band.tick(self.noise.next());
-                self.click_env = if self.click_env * self.click_fall < END { 0.0 } else { self.click_env * self.click_fall };
-            }
             // The scanner: a line swept back and forth, dulled, mixed with the sound for a chorus.
             self.line.push(x);
             self.scan += SCANNER_HZ / self.sr;

@@ -118,7 +118,7 @@ export const organ = {
         // (1 is a real one's); how far apart its two mics are; its amp's drive.
         balance: control.bipolar(0).range(-1, 1),
         ramp: control.scalar(1).range(0.25, 4).log(),
-        spread: control.frac(0.8).range(0, 1).label("mic spread"),
+        spread: control.frac(0.9).range(0, 1).label("mic spread"),
         rotorDrive: control.frac(0.15).range(0, 1).label("rotor drive"),
         level: control.db(0).range(-24, 12),
       },
@@ -160,7 +160,7 @@ export const rotary = component(
       balance: control.bipolar(0).range(-1, 1),
       drive: control.frac(0.15).range(0, 1),
       ramp: control.scalar(1).range(0.25, 4).log(),
-      spread: control.frac(0.8).range(0, 1).label("mic spread"),
+      spread: control.frac(0.9).range(0, 1).label("mic spread"),
     },
     output: port.audio(),
     editor: {
