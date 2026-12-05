@@ -119,7 +119,7 @@ cargo run --locked --release -p music2-desktop
 | `core/pool` | The thread pool that renders on several cores |
 | `core/os` | Everything that differs between macOS, Linux and (later) Windows (`m2-os`) |
 | `std/`, `std/kernels-src` | The standard package, and its kernels' Rust source |
-| `packs/` | music2's own sounds, the packs it ships: `@m2/synths`, `@m2/drums`, `@m2/effects`, `@m2/mallets`, `@m2/mixing`, `@m2/notes`, `@m2/vocals`, `@m2/wavetable`; `versions.toml` records every version's hash |
+| `packs/` | music2's own sounds, the packs it ships: `@m2/synths`, `@m2/drums`, `@m2/effects`, `@m2/keys`, `@m2/mixing`, `@m2/notes`, `@m2/vocals`, `@m2/wavetable`; `versions.toml` records every version's hash |
 | `apps/m2` | The command line |
 | `apps/music2-desktop` | The desktop app (Tauri), on the Mac and Linux: window, menus, dialogs |
 | `crates/server` | The app's local server: `graph.rs` (the open song), `files.rs` (the code editor's files), `project.rs` (new songs and the songs folder), `export.rs` (Export), `resources.rs` (finding std, the packs it ships, the templates and the examples, and installing those packs), `api.rs` (the one route table) and the `routes*.rs` files (the API) |

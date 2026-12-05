@@ -1,14 +1,14 @@
 # Sounds and effects
 
 **In short**
-- music2's sounds come as packs that ship with it: `@m2/synths` (synths and FM sounds), `@m2/wavetable` (a wavetable synth), `@m2/mallets` (marimba, vibraphone, bells and more, made by maths), `@m2/guitars` (guitars, basses, a harp, banjo, mandolin, ukulele, sitar and koto, made by maths), `@m2/drums` (drums, and drum kits of them), `@m2/effects` (delay, reverb, chorus and eight more, the Flanger, Grains and the Clipper among them), `@m2/mixing` (an EQ, a gate, a transient shaper, a de-esser, a multiband compressor and Pump), `@m2/vocals` (Tune, which moves a voice onto the song's key, the Voice changer and the Vocoder: [Tune a voice](audio.md#tune-a-voice), [Change a voice](audio.md#change-a-voice), [Make a synth talk](audio.md#make-a-synth-talk)), `@m2/notes` (note effects, which go before an instrument: an arpeggiator, chords, a note echo and Lock to key, [Note effects](#note-effects)) and `@m2/keys` (vintage keyboards: an organ and its spinning speaker, an electric piano and a clavinet).
+- music2's sounds come as packs that ship with it: `@m2/synths` (synths and FM sounds), `@m2/wavetable` (a wavetable synth), `@m2/drums` (drums, and drum kits of them), `@m2/effects` (delay, reverb, chorus and eight more, the Flanger, Grains and the Clipper among them), `@m2/mixing` (an EQ, a gate, a transient shaper, a de-esser, a multiband compressor and Pump), `@m2/vocals` (Tune, which moves a voice onto the song's key, the Voice changer and the Vocoder: [Tune a voice](audio.md#tune-a-voice), [Change a voice](audio.md#change-a-voice), [Make a synth talk](audio.md#make-a-synth-talk)), `@m2/notes` (note effects, which go before an instrument: an arpeggiator, chords, a note echo and Lock to key, [Note effects](#note-effects)) and `@m2/keys` (vintage keyboards: an organ and its spinning speaker, an electric piano and a clavinet).
 - std is the toolbox they are built from: oscillators, filters, envelopes, the Sampler, the mixer, and the four effects every mix starts with (`eq3`, `compress`, `limit`, `duck`). With the packs' effects that is 31 effects in eight groups (the Rotary among them).
 - The packs install into your packs folder when music2 starts, and a song uses them as it uses any pack: listed in `music2.toml`, locked in `music2.lock`.
 
 | Word | Meaning |
 |---|---|
 | **std** | music2's toolbox, in `std/`: what sounds are made of. TypeScript in `std/src`, kernels (the code that makes the sound) in `std/kernels/std.wasm`, built from Rust in `std/kernels-src` |
-| **`@m2/` packs** | music2's own sounds, in `packs/@m2/`: ordinary [packs](packs.md) that call std's kernels, and their own (the synth, FM and drum voices, nine of `@m2/effects`' effects, `@m2/mixing`'s tools, `@m2/wavetable`'s whole synth, `@m2/mallets`' struck bars, `@m2/guitars`' plucked string, `@m2/notes`' four note effects, `@m2/vocals`' voice tools and `@m2/keys`' keyboards, built from Rust beside them). They come with the app and with `m2` |
+| **`@m2/` packs** | music2's own sounds, in `packs/@m2/`: ordinary [packs](packs.md) that call std's kernels, and their own (the synth, FM and drum voices, nine of `@m2/effects`' effects, `@m2/mixing`'s tools, `@m2/wavetable`'s whole synth, `@m2/notes`' four note effects, `@m2/vocals`' voice tools and `@m2/keys`' keyboards, built from Rust beside them). They come with the app and with `m2` |
 
 A song that plays them lists them, as the templates do:
 
@@ -65,52 +65,6 @@ A song made before std 0.8 is moved to the packs in one step by **Upgrade it** i
   | **Clavinet** | `clav.vintage(notes)` | the funk keyboard: `pickup` (neck warm, bridge bright, both, or out of phase: thin and funky), `mute` (short and choked), `brightness` |
 
   Each has a `.custom` too (`organ.custom`, `epiano.custom`, `clav.custom`, "every knob" in **+ Track**) with the rest: the organ's leakage and its speaker's ramp, mics and drive (`rotor: false` plays it dry), the piano's velocity reach, damper and thump, the clavinet's decay and key-off thunk. Presets: the Organ's Jazz, Gospel, Rock and Ballad; the Electric Piano's Classic, Bark, Soft and Suitcase; the Clavinet's Funk and Muted. Play the piano and the clavinet harder for a brighter sound, not only a louder one. The organ has no velocity and no sustain pedal, as the real one: it plays while a key is down. The mod wheel spins its speaker fast.
-- **Mallets** (`@m2/mallets`: `import { mallets } from "@m2/mallets"`), instruments you hit with a mallet, made by maths, not recordings. A struck bar rings at a few pitches at once, its **modes** (each a pure tone that fades at its own speed); each sound is a material, its own list of them. Every note is a little different, as on the real thing, and the same song always plays the same.
-
-  | Sound | What it is |
-  |---|---|
-  | `mallets.marimba` | wooden bars over tubes, soft mallets: warm and round |
-  | `mallets.xylophone` | wooden bars, hard mallets: bright, dry, short |
-  | `mallets.vibraphone` | metal bars that ring and pulse (its motor). A note fades a quarter of a second after you let go of its key (`damper`: 1 stops it at once, 0 lets it ring); hold the sustain pedal to let it ring |
-  | `mallets.glockenspiel` | small steel bars: bright, glassy, long |
-  | `mallets.celesta` | steel plates and felt hammers, played from keys: soft and sweet; fades soon after you let go |
-  | `mallets.tubularBells` | long metal tubes: church-like bells that ring a long time |
-  | `mallets.kalimba` | metal tines plucked by thumbs, with a little buzz |
-  | `mallets.steelPan` | a steel drum's notes: sweet and singing |
-  | `mallets.musicBox` | a music box's tiny tines: high, bright, short |
-  | `mallets.custom` | **Mallets**: every knob, and `material`, a menu of the nine |
-
-  Their knobs: `hardness` (a soft mallet is warm, a hard one bright with a click; playing harder is brighter too), `position` (where the bar is hit: 0 its usual place, 1 its end, thinner), `decay` (how long it rings, times the real one's: low notes ring longer), `brightness`, `variation` (how different each hit is), `velSens` and `level`. Some have more: `resonator` (the tube under the bar: a fuller note), `tremolo` and `rate` (the vibraphone's motor), `damper` (stops a note when its key is let go; 0 lets it ring) and `buzz` (the kalimba's rattle). Each card shows its modes: a bar for each, how loud it starts (pale) and what is left half a second later (dark), and how far the mallet reaches; drag its dot up for a harder mallet. Presets: Soft mallets and Hard mallets (Marimba), Motor off and Fast motor (Vibraphone), Soft mallets (Xylophone, Glockenspiel), No buzz (Kalimba).
-- **Guitars and other plucked strings** (`@m2/guitars`: `import { guitar } from "@m2/guitars"`), made by maths, not recordings: each note is a string worked out as it plays (a *physical model*: the sound's physics, copied). So every note is a little different, playing harder makes it brighter as well as louder, and a bend (the pitch wheel) or the mod wheel's vibrato moves the string itself.
-
-  | Sound | In code | What it is | Its knobs |
-  |---|---|---|---|
-  | **Acoustic guitar** | `guitar.acoustic` | steel strings, picked, a big body | `position`, `brightness`, `mute`, `decay`, `velSens` |
-  | **Nylon guitar** | `guitar.nylon` | a classical guitar, fingers: soft and warm | the same |
-  | **Electric guitar** | `guitar.electric` | clean, through a pickup | `pickup` and the same |
-  | **Crunch guitar** | `guitar.crunch` | an electric through a driven amp | `pickup`, `position`, `drive`, `tone`, `mute`, `decay`, `velSens` |
-  | **12-string guitar** | `guitar.twelveString` | each note with its octave above | `strum` and the same as Acoustic |
-  | **Bass guitar**, **Pick bass**, **Slap bass** | `guitar.bass`, `guitar.pickBass`, `guitar.slapBass` | an electric bass: fingers, a pick, or slapped (a thump and a snap) | `pickup`, `position`, `brightness`, `mute`, `decay`, `velSens` |
-  | **Upright bass** | `guitar.upright` | a double bass, plucked: woody, for jazz | `position`, `brightness`, `mute`, `decay`, `velSens` |
-  | **Harp** | `guitar.harp` | soft plucks that ring on after each note | `position`, `brightness`, `decay`, `release` ("ring after"), `velSens` |
-  | **Banjo**, **Mandolin**, **Ukulele** | `guitar.banjo`, `guitar.mandolin`, `guitar.ukulele` | bright and twangy; pairs of strings; small and sweet | as Acoustic; the mandolin has `detune` for its pairs |
-  | **Sitar** | `guitar.sitar` | a buzzing bridge and strings that ring along | `position`, `buzz`, `sympathetic`, `decay`, `velSens` |
-  | **Koto** | `guitar.koto` | plucked near the bridge: bright and clear | `position`, `brightness`, `decay`, `velSens` |
-
-  What the knobs mean:
-
-  | Knob | Meaning |
-  |---|---|
-  | `position` ("pick position") | where the string is plucked, from the bridge: 0.05 is thin and bright, 0.3 round and soft. Plucked 1/5 of the way along, the 5th harmonic (an overtone: one of the higher pitches a note is made of) is missing |
-  | `brightness` | how bright the pluck is, and how long its highs ring. Like `position`, it changes the tone, not how loud the note is |
-  | `decay` | how long a note rings, in seconds, for middle C; a lower note rings longer |
-  | `mute` ("palm mute") | the side of the hand resting on the strings: short, thick notes (rock chugs, muted bass) |
-  | `pickup` | where an electric's pickup sits, from the bridge: near it (0.06) thin and bright, near the neck (0.25) round |
-  | `drive`, `tone` | the amp: how hard it is pushed (in dB) and how bright its speaker is |
-  | `strum` | how late a course's second string is plucked |
-  | `buzz`, `sympathetic` | the sitar's buzz, and how much its sympathetic strings (unplayed strings that ring along) shimmer |
-
-  The card's picture is the string as it is plucked, from the bridge (left) to the nut (right): drag the dot to move where it is plucked; the faint bars under it are its first 16 harmonics, and a gap is one the pluck leaves out. An electric shows its pickup too (P). `guitar.custom` (**Plucked string**) has every knob: `pluck` (`finger`, `pick` or `slap`), `body` (`none`, `dreadnought`, `classical`, `small`, `banjo`, `harp`, `upright`; `none` is an electric, heard through `pickup`), `course` (`single`, `octave` or `unison`) with `detune` and `strum`, `stiffness` (a stiff string's slightly sharp overtones, as on a bass or a piano), `release` (how fast a note is damped when it ends), `buzz`, `sympathetic`, the amp's `drive` and `tone`, and `level`. Presets: Bright and Dark (Acoustic guitar), Neck and Bridge (Electric guitar), Muted (Bass guitar). Strumming a chord means notes a few milliseconds apart, low to high: draw them that way in the roll.
 - **Drums** (`@m2/drums`: `import { drums } from "@m2/drums"`), 808/909-style drums. `drums.drum` (**Drum** in **+ Track**) plays one drum on every note, the one its menu picks: `drum: "kick"` (the default), `"snare"`, `"clap"`, `"hats"` (closed, with G#2 pedal and A#2 open), `"tom"` (tuned by the note: A2 plays at the drum's own pitch), `"rim"`, `"cowbell"`, `"cymbal"` (a crash) or `"shaker"`, and beside each the drum machine's other drums of its kind: `"kick 2"` (lower and softer), `"snare 2"` (higher and snappier), `"claves"` (two wooden sticks clicked together), `"cymbal 2"` (a higher crash), `"ride"` (a cymbal that rings on under a beat), `"ride 2"`, `"shaker 2"` and `"tambourine"` (a shaken frame of little cymbals). Its menu is "sound" on its card: a pick plays from the next hit, and a lane can change it as the song plays (Automate). Its knobs move whichever drum it plays: `tune` (semitones up or down from the drum's own), `decay` ("decay ×" on the card: how long it rings, times its own; 2 is twice as long), `punch` ("punch ±": more, or less, of a kick's thump or a snare's snap, and on the others of each hit's first moment; from -1 to 1) and `drive`. A kick, snare, clap, hats or crash cuts off the one before it at its next hit; a tom, rim, cowbell, ride, tambourine, shaker or claves rings on. No two hits are quite the same, as on an analog machine (each catches its noise and metal at a new place), yet every render of a song is. Several Drums make a drum kit: see [Drum kits](#drum-kits) below.
 
   `drums.kit` (**Drum machine**) is the older way: a whole beat from one notes lane, each drum on its General MIDI note. **+ Track** no longer offers it, and a song that plays it plays as before; a drum kit does what it did, with each drum on a track of its own. Its notes, the numbers drum parts usually use:
