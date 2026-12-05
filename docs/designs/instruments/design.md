@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Asked for by the owner on 2026-12-05: "create different instruments like guitars, like xylophones … everything that Logic Pro has that I don't. They should be in its own package, kind of like piano … go wild with it, and just use best practice." The owner gave the green light before bed and left the choices to us (they delegate sound and UI calls). |
+| **Status** | Asked for by the owner on 2026-12-05: "create different instruments like guitars, like xylophones … everything that Logic Pro has that I don't. They should be in its own package, kind of like piano … go wild with it, and just use best practice." The owner gave the green light before bed and left the choices to us (they delegate sound and UI calls). Changed after the owner listened (§7): the mallets and guitars are recorded now, and the keys are tuned against recordings of the real instruments. |
 | **Written** | 2026-12-05, from `main` at faed56ad |
 | **Serves** | the instruments a DAW is expected to have. Gap #22 (the rest of the Sampler) and #49 (SFZ import) limit the recorded half, §5. |
 
@@ -11,12 +11,14 @@
   guitars, basses, harps, orchestral strings, brass, woodwinds and world instruments**. This note adds them.
 - Each family is **its own pack**, as the piano is. The core and std don't change.
 - Two kinds, as Logic does it:
-  - **Modelled** (made by maths, like Logic's Vintage B3, Vintage Electric Piano and Sculpture): `@m2/keys`,
-    `@m2/mallets`, `@m2/guitars`. Small, so they **ship with music2**, beside `@m2/synths`. Every knob does what the
-    real instrument does: drawbars, mallet hardness, pick position.
-  - **Recorded** (samples, like Logic's Studio Strings and its sampler library): seven packs from free libraries
-    whose recordings are **CC0** (anyone may use them for anything). They are hundreds of MB each, so they stay
-    **outside the repo**, as `@m2/grand-piano` does, ready for the registry on R2 when the owner says so.
+  - **Modelled** (made by maths, like Logic's Vintage B3 and Vintage Clav): `@m2/keys`, the organ, its rotary
+    speaker, the electric pianos and the clavinet. Small, so it **ships with music2**, beside `@m2/synths`. Every
+    knob does what the real instrument does: drawbars, bark, pickups. Each sound is tuned against recordings of the
+    real instrument (§7).
+  - **Recorded** (samples, like Logic's Studio Strings and its sampler library): everything acoustic, mallets and
+    guitars too, from free libraries whose recordings are **CC0** or **CC-BY** (anyone may use them; CC-BY asks
+    for a credit). They are hundreds of MB each, so they stay **outside the repo**, as `@m2/grand-piano` does,
+    ready for the registry on R2 when the owner says so.
 - Nothing here is published. The bundled packs merge into `main`; the recorded packs wait on the server as folders
   and `.tar.gz` files.
 
@@ -25,14 +27,14 @@
 | | Modelled | Recorded |
 |---|---|---|
 | Size | tens of KB of WebAssembly | 100 to 700 MB a pack |
-| Sounds real for | plucked and struck things, tonewheel organs, electric pianos: physics that maths copies well | bowed and blown things (violins, horns, flutes): breath and bow noise maths copies badly |
+| Sounds real for | tonewheel organs, electric pianos, clavinets: electric instruments of few parts, once tuned against recordings | acoustic instruments: a guitar's body, a marimba's bar and its room, a bow, a breath hold more than a short model copies |
 | Expressive | every note is new; velocity changes the tone, not just the level | as good as its recordings; few velocity layers |
 | Ships | with music2, works with no download | from the library (R2), later |
 
-So: what maths does well is modelled and ships; what it does badly is recorded and waits for the library. Mallets
-and a few keys are in both, as in Logic (its Sculpture and its sampled mallets).
+So: what maths does well is modelled and ships; what it does badly is recorded and waits for the library. This note
+first put plucked and struck things on the modelled side; heard, they weren't good enough (§7).
 
-## 2. The modelled packs (ship with music2)
+## 2. The modelled pack (ships with music2)
 
 Each follows the packs already built (`@m2/wavetable`, `@m2/synths`): one kernel a voice of the pack's own
 ([PACK-21](../../architecture.md#packs)), written in Rust in `kernels-src/`, built by `std/build.sh`; named sounds
@@ -50,50 +52,21 @@ with good defaults; a `.custom` sound with every knob; presets; a card face; tes
 Presets: organ Jazz (88 8000 000), Gospel (88 8888 888), Rock (with drive and the fast rotor), Ballad; piano Classic,
 Bark, Soft, Wurli, Suitcase; clav Funk, Muted.
 
-### 2.2 `@m2/mallets` — struck bars, tubes and tines (PACK-38)
+### 2.2 Modelled mallets and guitars: dropped
 
-One **modal** voice: a struck object rings at a few frequencies (its modes), each fading at its own rate. A material
-is a list of mode ratios and decays; a mallet is how long it touches (a soft mallet only reaches the low modes); a
-resonator tube under a bar makes its first mode louder and longer.
+The first round also built `@m2/mallets` (a modal voice: marimba, xylophone, vibraphone, glockenspiel, celesta,
+tubular bells, kalimba, steel pan, music box; PACK-38) and `@m2/guitars` (a waveguide string and an amp: guitars,
+basses, harp, banjo, mandolin, ukulele, sitar, koto; PACK-39). They passed their tests (pitch, decay, level), but the
+owner heard them, and they didn't sound like the real instruments. They are taken out before they ship. Their code
+stays in the history of branch `instruments` (at a1a3b892), for a synth like Logic's Sculpture one day. The
+instruments come back recorded (§3).
 
-| Sound | Modes | Extra |
-|---|---|---|
-| **Marimba** | wood bar tuned 1 : 4 : 10 | resonator; soft yarn mallets |
-| **Xylophone** | wood bar tuned 1 : 3 : 6 | hard mallets; short |
-| **Vibraphone** | aluminium bar 1 : 4 : 10 | motor tremolo; damper (sustain) |
-| **Glockenspiel** | steel bar, untuned upper modes | very bright, long |
-| **Celesta** | struck plate over a resonator box | soft and round |
-| **Tubular bells** | a tube's modes, strike tone an octave down | very long |
-| **Kalimba** | plucked tine 1 : 5.4 : 13 | buzz |
-| **Steel pan** | a pan's note area: harmonic modes | |
-| **Music box** | comb tines, high | short |
+### 2.3 The rules
 
-Knobs: material (the list), hardness, position (where the bar is hit), decay, resonator, tremolo, brightness.
-
-### 2.3 `@m2/guitars` — plucked strings (PACK-39)
-
-One **waveguide** voice (Karplus–Strong grown up): a delay line the length of the string, a loss filter, stiffness
-(dispersion) for steel strings, a fractional delay for exact tuning, the pick position (a comb), the pluck (finger,
-pick, slap), and the body's resonances. An electric has no body but a pickup position.
-
-| Sound | | Sound | |
-|---|---|---|---|
-| **Acoustic guitar** | steel strings, a dreadnought body | **Bass guitar** | finger; **Pick bass**; **Slap bass** |
-| **Nylon guitar** | classical, softer, warmer | **Upright bass** | plucked, woody |
-| **Electric guitar** | clean, single-coil pickup | **Harp** | long, soft, no body knock |
-| **Crunch guitar** | electric through drive | **Banjo** | bright, short, a drum head body |
-| **12-string** | doubled courses an octave up | **Mandolin** | doubled courses, bright |
-| **Ukulele** | nylon, small body | **Sitar** / **Koto** | sitar's buzzing bridge; koto's bright pluck |
-
-Knobs: pluck (finger, pick, slap), pick position, brightness, decay, stiffness, body (the list), mute (palm mute),
-pickup position, drive.
-
-### 2.4 The rules each writes
-
-PACK-37 to PACK-39 in the contract, one a pack, each saying its sounds, its kernel and what is tested; PACK-15 lists ten
-bundled packs. Card pictures, if a pack draws its own, take CARD-145 to CARD-149 (keys), CARD-150 to CARD-154
-(mallets), CARD-155 to CARD-159 (guitars). Category names, as Logic's library groups them: **Keys**, **Organ**,
-**Mallets**, **Guitar**, **Bass**, **Strings**, **Brass**, **Woodwinds**, **Percussion**, **World**.
+PACK-37 in the contract says the keys' sounds, kernels and what is tested; PACK-15 lists eight bundled packs. The
+keys' card pictures are CARD-145 to CARD-149. PACK-38, PACK-39 and CARD-150 to CARD-159 were the dropped packs': they
+are withdrawn, and their numbers aren't used again. Category names, as Logic's library groups them: **Keys**,
+**Organ**, **Mallets**, **Guitar**, **Bass**, **Strings**, **Brass**, **Woodwinds**, **Percussion**, **World**.
 
 ## 3. The recorded packs (for the library, outside the repo)
 
@@ -106,13 +79,18 @@ checked (`m2 pack check`), installed in a scratch store, played and rendered.
 | `@m2/strings` | violins, violas, cellos (sections), solo violin, double bass: sustain, short and pizzicato; harp | VSCO 2 CE |
 | `@m2/brass` | trumpet, French horn, trombone, tuba | VSCO 2 CE |
 | `@m2/woodwinds` | flute, piccolo, oboe, clarinet, bassoon, tenor sax, recorders | VSCO 2 CE, VCSL |
-| `@m2/orchestral-percussion` | timpani, glockenspiel, xylophone, marimba, vibraphone, tubular bells, gong, cymbals, triangle | VSCO 2 CE, VCSL |
+| `@m2/orchestral-percussion` | timpani, the orchestra's drums and cymbals, gong, triangle | VSCO 2 CE, VCSL |
+| `@m2/mallets` | marimba, xylophone, vibraphone, glockenspiel, tubular bells, celesta, music box, steel pan | VSCO 2 CE, VCSL, §7's |
 | `@m2/classic-keys` | harpsichord, pipe organ, upright piano | VCSL, VSCO 2 CE |
-| `@m2/world` | kalimba, mbira, balafon, dan tranh, harmonica, didgeridoo, ocarina, strumstick | VCSL |
-| `@m2/acoustic-guitars` | Karoryfer's Black and Green guitars | Karoryfer (CC0) |
+| `@m2/world` | kalimba, mbira, balafon, dan tranh, harmonica, didgeridoo, ocarina, strumstick; sitar, koto | VCSL, §7's |
+| `@m2/hollow-body-guitars` | Karoryfer's Black and Green guitars | Karoryfer (CC0) |
+| `@m2/acoustic-guitars` | steel-string, nylon and 12-string guitars, ukulele, mandolin, banjo | §7's |
+| `@m2/electric-guitars` | clean electric guitars | §7's |
+| `@m2/basses` | electric bass (finger, pick, slap), upright bass | §7's |
 
 All three sources are CC0: VSCO 2 Community Edition and the Versilian Community Sample Library (Sam Gossner,
-Versilian Studios), and Karoryfer Samples' Black and Green Guitars. Each pack's README credits them anyway.
+Versilian Studios), and Karoryfer Samples' Black and Green Guitars. Each pack's README credits them anyway. The
+second round's sources (§7) are CC0 or CC-BY; each pack's README names them and their licences.
 
 ## 4. What it costs the core
 
@@ -135,3 +113,21 @@ Five tracks at once, each in its own worktree: keys, mallets, guitars (each a bu
 the recorded packs (the orchestra from VSCO 2 CE; the rest from VCSL and Karoryfer). The bundled packs merge into one
 branch, `instruments`, checked once with `ci/check.sh --pr` and the nightly suites, then landed. A demo song plays
 every new instrument, rendered for the owner to hear.
+
+## 7. The second round, after the owner listened
+
+The owner heard the first round on a listening page and said the modelled instruments "don't sound very good". The
+cause: each was checked by numbers (pitch, decay, level), never side by side with a recording of the real
+instrument. So:
+
+- **Mallets and guitars are recorded.** Free recordings (CC0 or CC-BY) for what VSCO 2 CE and VCSL don't have:
+  steel-string, nylon, 12-string and electric guitars, electric and upright basses, banjo, mandolin, ukulele, sitar,
+  koto, celesta, music box, steel pan. One of each instrument, in its family's pack (§3), so the browser never
+  shows two marimbas.
+- **The keys are tuned against recordings.** For each sound (the organ, the rotary, the two electric pianos, the
+  clavinet): recordings of the real instrument at several notes and velocities. Measured on both: the partials over
+  time, the attack, the noises (key click, thump, release), how velocity changes the tone, and for the rotary its
+  speeds and how fast it changes. The model changes until they match. Tests keep the recording's numbers (not the
+  recording) and how close the model must be.
+- **The ears decide.** Each keys sound is rendered beside its recording, the same notes, for the owner to hear
+  before it ships.
