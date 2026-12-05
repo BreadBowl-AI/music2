@@ -5,7 +5,7 @@
   "values": {
     "bark": 0.15,
     "bell": 0.25,
-    "decay": 8,
+    "decay": 21,
     "depth": 0,
     "tone": 0.35
   }

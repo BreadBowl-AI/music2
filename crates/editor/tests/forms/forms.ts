@@ -1624,7 +1624,7 @@ export default song(({ lane, time }) => {
     // song.ts:84 `epiano.vintage` leaves out bell: a cable written in
     epiano.vintage(lane.notes("rhodes"), { bark: level, bell: wobble }),
     // song.ts:84 `epiano.vintage` leaves out decay: a value written in
-    epiano.vintage(lane.notes("rhodes"), { bark: level, decay: 6 }),
+    epiano.vintage(lane.notes("rhodes"), { bark: level, decay: 19 }),
     // song.ts:84 `epiano.vintage` leaves out decay: a cable written in
     epiano.vintage(lane.notes("rhodes"), { bark: level, decay: wobble }),
     // song.ts:84 `epiano.vintage` leaves out depth: a value written in
@@ -1650,7 +1650,7 @@ export default song(({ lane, time }) => {
     // song.ts:84 `epiano.reed` leaves out bell: a cable written in
     epiano.reed(lane.notes("wurli"), { bell: wobble }),
     // song.ts:84 `epiano.reed` leaves out decay: a value written in
-    epiano.reed(lane.notes("wurli"), { decay: 6 }),
+    epiano.reed(lane.notes("wurli"), { decay: 19 }),
     // song.ts:84 `epiano.reed` leaves out decay: a cable written in
     epiano.reed(lane.notes("wurli"), { decay: wobble }),
     // song.ts:84 `epiano.reed` leaves out depth: a value written in
@@ -1660,7 +1660,7 @@ export default song(({ lane, time }) => {
     // song.ts:84 `epiano.reed` leaves out model: a value written in
     epiano.reed(lane.notes("wurli"), { model: "reed" }),
     // song.ts:84 `epiano.reed` leaves out rate: a value written in
-    epiano.reed(lane.notes("wurli"), { rate: 4.5 }),
+    epiano.reed(lane.notes("wurli"), { rate: 6 }),
     // song.ts:84 `epiano.reed` leaves out rate: a cable written in
     epiano.reed(lane.notes("wurli"), { rate: wobble }),
     // song.ts:84 `epiano.reed` leaves out tone: a value written in
@@ -1680,7 +1680,7 @@ export default song(({ lane, time }) => {
     // song.ts:84 `epiano.custom` leaves out damper: a cable written in
     epiano.custom(lane.notes("piano"), { stereo: false, damper: wobble }),
     // song.ts:84 `epiano.custom` leaves out decay: a value written in
-    epiano.custom(lane.notes("piano"), { stereo: false, decay: 6 }),
+    epiano.custom(lane.notes("piano"), { stereo: false, decay: 19 }),
     // song.ts:84 `epiano.custom` leaves out decay: a cable written in
     epiano.custom(lane.notes("piano"), { stereo: false, decay: wobble }),
     // song.ts:84 `epiano.custom` leaves out depth: a value written in
@@ -1722,7 +1722,7 @@ export default song(({ lane, time }) => {
     // song.ts:85 `clav.custom` leaves out brightness: a cable written in
     clav.custom(lane.notes("clav2"), { mute: 0.5, brightness: wobble }),
     // song.ts:85 `clav.custom` leaves out decay: a value written in
-    clav.custom(lane.notes("clav2"), { mute: 0.5, decay: 3 }),
+    clav.custom(lane.notes("clav2"), { mute: 0.5, decay: 25 }),
     // song.ts:85 `clav.custom` leaves out decay: a cable written in
     clav.custom(lane.notes("clav2"), { mute: 0.5, decay: wobble }),
     // song.ts:85 `clav.custom` leaves out level: a value written in

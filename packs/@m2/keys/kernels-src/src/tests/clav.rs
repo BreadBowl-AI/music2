@@ -116,6 +116,18 @@ fn levels() {
     assert!(peak(&sum) < 1.0, "a chord peaks at {} dBFS", db(peak(&sum)));
 }
 
+// Design §7: the keyboard plays evenly: each key's note at velocity 0.8, over the D6's F1 to E6, peaks
+// within 4 dB of middle C's.
+#[test]
+fn levels_are_even_across_the_keyboard() {
+    let p = clav_patch(&[]);
+    let c = db(peak(&note(&p, 60.0, 0.8, 1.0, 1.0)));
+    for key in (29..89).step_by(6) {
+        let got = db(peak(&note(&p, key as f32, 0.8, 1.0, 1.0)));
+        assert!((got - c).abs() < 4.0, "key {key}: peaks at {got:.1} dBFS, middle C at {c:.1}");
+    }
+}
+
 // RENDER-2, ABI-5: the same bits whatever its blocks, a reset starts over, nothing allocates while it
 // plays, no sound without a note, and no NaN at any extreme.
 #[test]
@@ -180,5 +192,75 @@ fn what_every_voice_keeps() {
             .left();
             assert!(x.iter().all(|v| v.is_finite()) && peak(&x) < 8.0, "{set:?} at {pitch}: {}", peak(&x));
         }
+    }
+}
+
+// ---------------------------------------------------------------- against the real instrument (design §7)
+//
+// Measured on Markus Ruffing's recording of a Hohner Clavinet D6 (Wikimedia Commons,
+// File:Hohner_Clavinet_D6.ogg, free to use) with the track's analysis, and from Gabrielli,
+// Välimäki, Penttinen, Squartini and Bilbao, "A digital waveguide-based approach for Clavinet
+// modeling and synthesis", EURASIP J. Adv. Signal Process. 2013:103 (open access), who measured a D6.
+
+/// The power at `f` over half a second from `t`, dB.
+fn power_from(x: &[f32], t: f32, f: f64) -> f64 {
+    power_at(&spectrum(&x[s(t)..s(t + 0.5)], SR), f)
+}
+
+// Design §7: unmuted, a D6's string rings long, its upper partials dying first: in the recording a
+// held F3–B3–D4–F4 chord's D4 falls 60 dB in 29.5 s and its F4 in 19.6 s (each within 40 % here), and
+// the partial near 2.1 kHz falls 18.8 dB a second (here at least 10).
+#[test]
+fn an_open_string_rings_as_a_d6s() {
+    for (key, want) in [(62.0, 29.5), (65.0, 19.6)] {
+        let x = note(&clav_patch(&[]), key, 0.8, 4.5, 4.5);
+        let f0 = hz(key);
+        let got = -60.0 * 3.0 / (power_from(&x, 3.5, f0) - power_from(&x, 0.5, f0));
+        assert!((got / want - 1.0).abs() < 0.4, "key {key}: {got:.1} s to −60 dB, the D6's {want}");
+    }
+    let x = note(&clav_patch(&[]), 65.0, 0.8, 4.5, 4.5);
+    let f6 = 6.0 * hz(65.0);
+    let fall = (power_from(&x, 2.0, f6) - power_from(&x, 0.5, f6)) / 1.5;
+    assert!(fall < -10.0, "F4's 6th partial falls {fall:.1} dB a second, the D6's −18.8");
+}
+
+// Design §7: let go, the tangent leaves the string, which drops three semitones (Gabrielli et al.
+// §2.3.1: "three semitones for the whole keyboard") as the yarn damps it: in the recording a released
+// note falls 18 to 20 dB in its first 40 ms (here within 6 dB of 19).
+#[test]
+fn the_key_off_drops_three_semitones_as_a_d6s() {
+    // The level at `f` over 5 to 85 ms after the release (a Hann window, so the note and the note
+    // three semitones down are each heard alone).
+    let level = |x: &[f32], f: f64| {
+        let (from, n) = (s(1.005), s(0.08));
+        let (mut re, mut im) = (0.0, 0.0);
+        for i in 0..n {
+            let w = 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / n as f64).cos();
+            let a = std::f64::consts::TAU * f * i as f64 / SR as f64;
+            re += w * x[from + i] as f64 * a.cos();
+            im += w * x[from + i] as f64 * a.sin();
+        }
+        10.0 * (re * re + im * im).max(1e-300).log10()
+    };
+    for key in [57.0, 69.0, 81.0] {
+        let x = note(&clav_patch(&[]), key, 0.8, 1.0, 1.5);
+        let f0 = hz(key);
+        let (lo, hi) = (level(&x, f0 * 2f64.powf(-3.0 / 12.0)), level(&x, f0));
+        assert!(lo > hi + 6.0, "key {key}: after the release, three semitones down {lo:.1} dB, the note {hi:.1}");
+        let fall = db(rms(&x[s(1.03)..s(1.04)]) / rms(&x[s(0.98)..s(0.99)])) as f64;
+        assert!((fall + 19.0).abs() < 6.0, "key {key}: the release falls {fall:.1} dB in 40 ms, the D6's −19");
+    }
+}
+
+// Design §7: "The second partial always has a magnitude more than 3 dB higher than the first"
+// (Gabrielli et al. §2.3.4), both pickups on, across the keyboard.
+#[test]
+fn its_second_partial_is_over_its_first() {
+    for key in [41.0, 53.0, 62.0] {
+        let x = note(&clav_patch(&[]), key, 0.8, 1.0, 0.5);
+        let f0 = hz(key);
+        let spec = spectrum(&x[s(0.02)..s(0.4)], SR);
+        let over = power_at(&spec, 2.0 * f0) - power_at(&spec, f0);
+        assert!(over > 3.0, "key {key}: the 2nd partial {over:.1} dB over the 1st");
     }
 }
