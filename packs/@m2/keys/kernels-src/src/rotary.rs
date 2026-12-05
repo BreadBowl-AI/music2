@@ -176,7 +176,7 @@ impl Rotary {
             high: Svf::highpass(sr, CROSSOVER, 0.5),
             top: Self::top(sr),
             colour: Self::colour(sr),
-            woofer: Svf::lowpass(sr, DRUM_TOP, 0.7071),
+            woofer: Svf::lowpass(sr, DRUM_TOP, std::f32::consts::FRAC_1_SQRT_2),
             horn_line,
             drum_line,
             dull: [0.0; 2],
@@ -273,7 +273,7 @@ impl Kernel for Rotary {
                     self.high = Svf::highpass(sr, CROSSOVER, 0.5);
                     self.top = Self::top(sr);
                     self.colour = Self::colour(sr);
-                    self.woofer = Svf::lowpass(sr, DRUM_TOP, 0.7071);
+                    self.woofer = Svf::lowpass(sr, DRUM_TOP, std::f32::consts::FRAC_1_SQRT_2);
                     self.dull = [0.0; 2];
                     self.clip = Self::amp();
                     self.dc = DcBlock::default();

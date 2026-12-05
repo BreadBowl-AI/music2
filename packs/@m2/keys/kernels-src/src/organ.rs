@@ -525,9 +525,9 @@ impl Organ {
                 // A resting key let go: from now it fades sample by sample, and the wheels' sum
                 // drops it at once.
                 self.set_moving(k);
-                for c in 0..9 {
+                for (c, &bar) in bars.iter().enumerate() {
                     let w = wheel_of(k, c);
-                    self.amp[w] -= bars[c] * UNIT * self.taper[w];
+                    self.amp[w] -= bar * UNIT * self.taper[w];
                     if c == ONE_FOOT && perc_level > 0.0 {
                         let h = wheel_of(k, self.harmonic);
                         self.perc[h] -= perc_level * UNIT * self.taper[h];
