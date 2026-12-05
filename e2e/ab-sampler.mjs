@@ -79,7 +79,7 @@ await page.waitForSelector("[data-browser]");
 const listed = await page.$$eval('[data-browser-category="instruments:Sampler"] [data-browser-instrument]', (els) => els.map((e) => e.dataset.browserInstrument));
 check(JSON.stringify(listed) === '["std:sampler"]', `the side browser lists Sampler in a group of its own: ${JSON.stringify(listed)}`);
 const groups = await page.$$eval("[data-browser-category^='instruments:']", (els) => els.map((e) => e.getAttribute("aria-label")));
-// After Instruments the groups go by name (Bass, Guitar, Keys, … since the instruments packs), Sampler among them.
+// After Instruments the groups go by name (Keys, Organ, … since @m2/keys), Sampler among them.
 const named = groups.slice(groups.indexOf("Instruments") + 1);
 check(
   groups.indexOf("Instruments") >= 0 && named.includes("Sampler") && named.join() === [...named].sort((a, b) => a.localeCompare(b)).join(),
