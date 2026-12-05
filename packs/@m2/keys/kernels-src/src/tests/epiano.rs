@@ -513,9 +513,10 @@ fn a_hard_low_reed_is_as_bright_as_the_ep200s() {
     }
 }
 
-// Design §7: the reed's 2nd harmonic never drops out: from D3 to D5, at velocities from 0.3 to 0.9, it stays
-// above −30 dB against the note (the EP200's and the 200A's lowest there: −28.2 dB, G♭4 mp). (The first round's
-// fell into notches: −36 dB at D4 at 0.6, where the 200A's is +6.8.)
+// Design §7: the reed's 2nd harmonic doesn't drop out: on every other key from D3 to D5, at velocities 0.3, 0.5,
+// 0.7 and 0.9, it stays above −30 dB against the note (the EP200's and the 200A's lowest there: −28.2 dB, G♭4 mp).
+// (The first round's fell into notches: −36 dB at D4 at 0.6, where the 200A's is +6.8. Between the velocities
+// played here it can still dip: gaps.md.)
 #[test]
 fn the_reeds_second_harmonic_never_drops_out() {
     let p = piano_patch(&[(MODEL, 1.0)]);
