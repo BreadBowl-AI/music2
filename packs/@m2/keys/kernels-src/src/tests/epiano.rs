@@ -440,3 +440,122 @@ fn a_wurlitzer_rings_as_long_as_a_200a() {
         assert!((got / want - 1.0).abs() < 0.3, "key {key}: {got:.1} s to −60 dB, the 200A's {want}");
     }
 }
+
+// ---------------------------------------------------------------- the second round's second pass (design §7)
+//
+// Each number is measured on the recordings named above with this file's measures (the track's analysis,
+// testnums2.py). The pickups' curves are read out of the recordings themselves: a period of a note's sound,
+// integrated, against its tine's or reed's swing, traces the pickup's curve (invert2.py).
+
+/// The power from `lo` to `hi` Hz against the note's, over 0.05 to 0.5 s, in dB.
+fn band_db(x: &[f32], f0: f64, lo: f64, hi: f64) -> f64 {
+    let spec = spectrum(&x[s(0.05)..s(0.5)], SR);
+    power_between(&spec, lo, hi) - power_at(&spec, f0)
+}
+
+// Design §7: a hard low tine is as bright as jRhodes3d's: its pickup's field has a sharp core (the pole's
+// chisel tip, near the tine) in a broad one (the magnet's body), so a big swing's pulses are sharp. The power
+// from 1.6 to 4.5 kHz against the note within 8 dB of the recording's: F1 +6.1 dB at velocity 0.945 and −13.4
+// at 0.819, B1 −18.3 at 0.819. (The first round's single bump, 1 / (1 + u²), left F1 16 to 22 dB under.)
+#[test]
+fn a_hard_low_tine_is_as_bright_as_jrhodes3ds() {
+    for (key, v, want) in [(29.0, 0.945, 6.1), (29.0, 0.819, -13.4), (35.0, 0.819, -18.3)] {
+        let x = note(&piano_patch(&[]), key, v, 2.0, 0.6);
+        let got = band_db(&x, hz(key), 1600.0, 4500.0);
+        assert!((got - want).abs() < 8.0, "key {key} at {v}: 1.6 to 4.5 kHz {got:.1} dB against the note, jRhodes3d's {want}");
+    }
+}
+
+// Design §7: the soft bass plays as loud as the middle: at velocity 0.3, F1's, B1's and E2's level over the
+// first half second against D4's within 4 dB of jRhodes3d's, whose layers were each recorded level across the
+// keys: +1.8, +2.3 and +3.1 dB. (The first round's F1 and B1 were 4.5 and 8.4 dB under D4.)
+#[test]
+fn the_soft_bass_plays_as_loud_as_the_middle() {
+    let p = piano_patch(&[]);
+    let level = |key: f32| db(rms(&note(&p, key, 0.3, 1.0, 0.6)[..s(0.5)])) as f64;
+    let mid = level(62.0);
+    for (key, want) in [(29.0, 1.8), (35.0, 2.3), (40.0, 3.1)] {
+        let got = level(key) - mid;
+        assert!((got - want).abs() < 4.0, "key {key} at 0.3: {got:.1} dB against D4, jRhodes3d's {want}");
+    }
+}
+
+// Design §7: the bell is as loud as jRhodes3d's key by key, soft and hard: B4's strong, at 7.16 times the
+// note, A5's faint, D6's −33.6 dB played hard (the first round's was 10 dB under), C7's −79 dB; its power
+// against the note over the first 0.1 s within 6 dB of the recording's.
+#[test]
+fn the_bell_is_as_loud_as_jrhodes3ds_key_by_key() {
+    // (key, velocity, the bell's ratio, its power against the note, dB)
+    for (key, v, ratio, want) in [
+        (71.0, 0.3, 7.157, -24.0),
+        (71.0, 0.819, 7.157, -26.2),
+        (81.0, 0.819, 7.016, -63.9),
+        (86.0, 0.819, 6.52, -33.6),
+        (96.0, 0.819, 6.313, -79.2),
+    ] {
+        let x = note(&piano_patch(&[]), key, v, 2.0, 0.2);
+        let spec = spectrum(&x[..s(0.1)], SR);
+        let got = power_at(&spec, ratio * hz(key)) - power_at(&spec, hz(key));
+        assert!((got - want).abs() < 6.0, "key {key} at {v}: the bell {got:.1} dB, jRhodes3d's {want}");
+    }
+}
+
+// Design §7: a hard low reed is as bright as the EP200's: its capacitance against the reed's place has a sharp
+// peak where the reed lies in the plate's slot, so a big swing's pulses are sharp. The power from 2 to 6 kHz
+// against the note within 10 dB of the recording's: A1 ff −2.4 dB, C2 ff −1.7, B2 ff −5.0. (The first round's
+// were 25 to 37 dB under.)
+#[test]
+fn a_hard_low_reed_is_as_bright_as_the_ep200s() {
+    for (key, want) in [(33.0, -2.4), (36.0, -1.7), (47.0, -5.0)] {
+        let x = note(&piano_patch(&[(MODEL, 1.0)]), key, 0.882, 2.0, 0.6);
+        let got = band_db(&x, hz(key), 2000.0, 6000.0);
+        assert!((got - want).abs() < 10.0, "key {key} ff: 2 to 6 kHz {got:.1} dB against the note, the EP200's {want}");
+    }
+}
+
+// Design §7: the reed's 2nd harmonic doesn't drop out: on every other key from D3 to D5, at velocities 0.3, 0.5,
+// 0.7 and 0.9, it stays above −30 dB against the note (the EP200's and the 200A's lowest there: −28.2 dB, G♭4 mp).
+// (The first round's fell into notches: −36 dB at D4 at 0.6, where the 200A's is +6.8. Between the velocities
+// played here it can still dip: gaps.md.)
+#[test]
+fn the_reeds_second_harmonic_never_drops_out() {
+    let p = piano_patch(&[(MODEL, 1.0)]);
+    for key in (50..=74).step_by(2) {
+        for v in [0.3, 0.5, 0.7, 0.9] {
+            let x = note(&p, key as f32, v, 2.0, 0.45);
+            let b = if key < 60 { 0.4 } else { 0.2 };
+            let got = harmonics(&x, hz(key as f32), 0.02, b, &[2.0])[0];
+            assert!(got > -30.0, "key {key} at {v}: harmonic 2 is {got:.1} dB");
+        }
+    }
+}
+
+// Design §7: the reed is voiced on both Wurlitzers, the EP200 and OldBassMan's 200A: the 200A's nine notes from
+// D2 to D5 (played at an unknown velocity, 0.7 here, where its waveforms fit best) have their 2nd and 3rd
+// harmonics within 7 dB of the model's on average (5.8 dB; the first pass's: 8.7 dB, voiced on the EP200 alone), as
+// the EP200's do theirs (the_reed_growls_as_a_wurlitzer_does). The two disagree at D4: the 200A's 2nd is +6.8
+// dB, the EP200's D♭4 f −9.7.
+#[test]
+fn the_reed_sits_close_to_the_200a_too() {
+    // (key, harmonics 2 and 3 against the note, dB, as the 200A's)
+    let cases = [
+        (38.0, [9.5, 6.8]),
+        (42.0, [5.4, 7.2]),
+        (50.0, [3.8, 3.3]),
+        (54.0, [-8.8, -2.3]),
+        (58.0, [5.5, -6.2]),
+        (62.0, [6.8, -12.0]),
+        (66.0, [0.5, -2.0]),
+        (70.0, [-8.6, -19.7]),
+        (74.0, [-15.7, -27.0]),
+    ];
+    let mut off = vec![];
+    for (key, want) in cases {
+        let x = note(&piano_patch(&[(MODEL, 1.0)]), key, 0.7, 2.0, 0.5);
+        let b = if key < 60.0 { 0.4 } else { 0.2 };
+        let got = harmonics(&x, hz(key), 0.02, b, &[2.0, 3.0]);
+        off.extend(got.iter().zip(want).map(|(g, w)| (g - w).abs()));
+    }
+    let mean = off.iter().sum::<f64>() / off.len() as f64;
+    assert!(mean < 7.0, "the 200A's harmonics 2 and 3 are {mean:.1} dB off on average: {off:.1?}");
+}
