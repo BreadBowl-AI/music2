@@ -85,7 +85,7 @@ checked (`m2 pack check`), installed in a scratch store, played and rendered.
 | `@m2/world` | kalimba, mbira, balafon, dan tranh, harmonica, didgeridoo, ocarina, strumstick, sitar | VCSL; the sitar from the Discord SFZ GM bank (CC0) |
 | `@m2/hollow-body-guitars` | Karoryfer's Black and Green guitars | Karoryfer (CC0) |
 | `@m2/guitars` | steel-string, nylon, electric and 12-string guitars, banjo, ukulele | Meta's steel and nylon guitars, FreePats (FSBS Clean, ukulele), ganjo (all CC0) |
-| `@m2/basses` | bass guitar (finger, pick), hollow-body bass, upright bass | Karoryfer Samples (CC0) |
+| `@m2/basses` | bass guitar (a hollow-body, played with fingers), bright bass (a solid-body), pick bass, upright bass | Karoryfer Samples (CC0) |
 
 All three sources are CC0: VSCO 2 Community Edition and the Versilian Community Sample Library (Sam Gossner,
 Versilian Studios), and Karoryfer Samples' Black and Green Guitars. Each pack's README credits them anyway. The
