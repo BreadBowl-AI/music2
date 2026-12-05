@@ -349,6 +349,83 @@ fn a_release_ends_in_exact_silence_with_no_click() {
     assert!(play_organ(SR, BLOCK, &organ_patch(&[]), &[], &[], s(0.3)).sound.iter().all(|&v| v == 0.0), "no key, no sound");
 }
 
+// ---------------------------------------------------------------- against the recordings
+// R1: a Hammond M-100's "flute" C (C5, MIDI 72), recorded dry from its line out (freesound 244711 by
+// Olichite, CC0): a tonewheel organ's wheels and contacts with no speaker or room. Its registration,
+// from its partials: the 2⅔′ strongest, the 1⅗′ 4.1 dB and the 8′ 7.5 dB under it. R2: twelve notes of
+// a real organ through a Leslie turning slow (freesound pack 18844 by hammondman, CC0), the 8′, 4′
+// and 2⅔′ about even. Measured by the organ track's analysis as these tests measure (`click_of`,
+// `power_at`).
+
+/// R1's registration: the 8′ at 5, the 2⅔′ at 8, the 1⅗′ at 7, the rest in, as the organ opens.
+fn r1(changes: &[(usize, f32)]) -> Vec<f32> {
+    let mut c = vec![(D16, 0.0), (2, 0.0), (D8, 5.0), (D4, 0.0), (5, 8.0), (6, 0.0), (7, 7.0), (8, 0.0), (D1, 0.0)];
+    c.extend_from_slice(&[(PERCUSSION, 0.0), (VIBRATO, 0.0), (DRIVE, 0.0)]);
+    c.extend_from_slice(changes);
+    organ_patch(&c)
+}
+
+// PACK-37: the key click is as loud and as short as R1's: its level above 6 kHz peaks 7.4 dB under the
+// steady note's and stays within 20 dB of that for 4.0 ms. Over five presses (the wheels' phases
+// differ each time), the median within 4 dB and between 2 and 7 ms. Before, it peaked 24.7 dB under:
+// a noise burst, where the real click is the wheels' own sound switched hard by bouncing contacts.
+#[test]
+fn the_key_click_is_as_loud_and_short_as_a_real_ones() {
+    let keys: Vec<Key> = (0..5).map(|i| Key(72.0, s(0.2 + 0.9 * i as f32), s(0.2 + 0.9 * i as f32 + 0.6))).collect();
+    let x = play_organ(SR, BLOCK, &r1(&[]), &keys, &[], s(4.8)).sound;
+    let (peaks, lengths): (Vec<f64>, Vec<f64>) = keys.iter().map(|k| click_of(&x, SR, k.1)).unzip();
+    let (peak, length) = (median(&peaks), median(&lengths));
+    assert!((peak + 7.4).abs() < 4.0, "the click peaks {peak:.1} dB against the note, R1's -7.4 ({peaks:?})");
+    assert!((2.0..=7.0).contains(&length), "the click lasts {length:.1} ms, R1's 4.0 ({lengths:?})");
+}
+
+// PACK-37: a drawbar pushed in still leaks its contact's wheel as R1's do, at `leak`'s opening: on
+// R1, the 5⅓′, 2′ and 1′ (all in) sound 51.5, 54.0 and 49.3 dB under the 2⅔′; here each within 4 dB of
+// their mean, 51.6. A wheel's neighbours leak less: R1's F♯6 beside its G6, 57.2 dB under; under 55.
+#[test]
+fn a_pushed_in_drawbar_leaks_as_a_real_ones() {
+    let x = held(&r1(&[(D8, 0.0), (7, 0.0)]), 72.0, 1.0);
+    let spec = spectrum(&x[s(0.2)..], SR);
+    let at = |w: i32| power_at(&spec, wheel_hz(w));
+    let g6 = at(72 - 23 + 19);
+    for (name, w) in [("5 1/3'", 72 - 23 + 7), ("2'", 72 - 23 + 24), ("1'", 72 - 23 + 36)] {
+        let leak = at(w) - g6;
+        assert!((leak + 51.6).abs() < 4.0, "the {name} leaks {leak:.1} dB under the 2 2/3', R1's -51.6");
+    }
+    for w in [72 - 23 + 18, 72 - 23 + 20] {
+        assert!(at(w) - g6 < -55.0, "wheel {w} beside it leaks {:.1} dB", at(w) - g6);
+    }
+}
+
+// PACK-37: a wheel has a little of its octave, as R1's: its E7 (the 1⅗′) has 43.9 dB under it at E8,
+// which is no drawbar of that key; within 3 dB.
+#[test]
+fn a_wheel_has_a_little_of_its_octave() {
+    let x = held(&r1(&[(D8, 0.0), (5, 0.0), (7, 8.0)]), 72.0, 1.0);
+    let spec = spectrum(&x[s(0.2)..], SR);
+    let e7 = 72 - 23 + 28;
+    let octave = power_at(&spec, wheel_hz(e7 + 12)) - power_at(&spec, wheel_hz(e7));
+    assert!((octave + 43.9).abs() < 3.0, "its octave is {octave:.1} dB under it, R1's -43.9");
+}
+
+// PACK-37: through the rotary turning slow, the click is as R2's: its level above 6 kHz peaks a median
+// 35.9 dB under the steady note over R2's twelve notes (from -25.8 to -46.0), here within 6 dB over
+// the same notes. The real horn passes little above 6 kHz, so the click it plays is far quieter than
+// R1's dry one.
+#[test]
+fn through_the_rotary_the_click_is_as_a_real_ones() {
+    let notes = [43.0, 50.0, 52.0, 53.0, 55.0, 62.0, 64.0, 65.0, 67.0, 74.0, 76.0, 77.0];
+    let keys: Vec<Key> = notes.iter().enumerate().map(|(i, &p)| Key(p, s(0.2 + 0.8 * i as f32), s(0.2 + 0.8 * i as f32 + 0.6))).collect();
+    let p = organ_patch(&[(D16, 0.0), (2, 0.0), (D8, 8.0), (D4, 8.0), (5, 8.0), (PERCUSSION, 0.0), (VIBRATO, 0.0)]);
+    let dry = play_organ(SR, BLOCK, &p, &keys, &[], s(10.0)).sound;
+    let rot = super::patch("rotary", &["in", "speed", "wheel", "balance", "ramp", "drive", "spread", "playing"], &[]);
+    let x = play_at::<crate::Rotary>(SR, 1, dry.len(), BLOCK, &|port, _, t| if port == 0 { dry[t] } else { rot[port] });
+    let wet: Vec<f32> = x.main().iter().map(|f| 0.5 * (f[0] + f[1])).collect();
+    let peaks: Vec<f64> = keys.iter().map(|k| click_of(&wet, SR, k.1).0).collect();
+    let peak = median(&peaks);
+    assert!((peak + 35.9).abs() < 6.0, "through the rotary the click peaks {peak:.1} dB against the note, R2's -35.9 ({peaks:?})");
+}
+
 // ---------------------------------------------------------------- velocity, wheel, clock
 
 // PACK-37: an organ has no velocity: a key played softly sounds as one played hard, bit for bit.

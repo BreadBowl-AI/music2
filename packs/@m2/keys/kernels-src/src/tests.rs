@@ -84,6 +84,98 @@ pub(crate) fn phase_hz(x: &[f32], sr: f32, from: usize, f0: f64) -> f64 {
     f0 + d / (std::f64::consts::TAU * gap as f64 / sr as f64)
 }
 
+// ---------------------------------------------------------------- measured as on the recordings
+// The measurements the tests against recordings of a real organ make, made here exactly as the
+// organ track's analysis made them on the recordings (forward filters, no look-ahead), so a number
+// taken from a recording is the number a test holds.
+
+/// A 4th-order Butterworth high- or low-pass at `fc`: two biquads (Q 0.5412 and 1.3066), run forward.
+pub(crate) fn butter4(x: &[f32], sr: f32, fc: f64, high: bool) -> Vec<f32> {
+    let mut y: Vec<f64> = x.iter().map(|&v| v as f64).collect();
+    for q in [0.5412, 1.3066] {
+        let w = std::f64::consts::TAU * fc / sr as f64;
+        let (cw, alpha) = (w.cos(), w.sin() / (2.0 * q));
+        let b = if high { [(1.0 + cw) / 2.0, -(1.0 + cw), (1.0 + cw) / 2.0] } else { [(1.0 - cw) / 2.0, 1.0 - cw, (1.0 - cw) / 2.0] };
+        let a0 = 1.0 + alpha;
+        let (a1, a2) = (-2.0 * cw / a0, (1.0 - alpha) / a0);
+        let (b0, b1, b2) = (b[0] / a0, b[1] / a0, b[2] / a0);
+        let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
+        for v in y.iter_mut() {
+            let out = b0 * *v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            (x2, x1, y2, y1) = (x1, *v, y1, out);
+            *v = out;
+        }
+    }
+    y.iter().map(|&v| v as f32).collect()
+}
+
+/// The RMS of each `n` samples of `x`.
+pub(crate) fn rms_every(x: &[f32], n: usize) -> Vec<f64> {
+    x.chunks_exact(n).map(|c| (c.iter().map(|&v| (v as f64).powi(2)).sum::<f64>() / n as f64).sqrt()).collect()
+}
+
+/// The `p`th percentile (0 to 100) of `v`, between neighbours as numpy's default.
+pub(crate) fn percentile(v: &[f64], p: f64) -> f64 {
+    let mut s = v.to_vec();
+    s.sort_by(f64::total_cmp);
+    let at = p / 100.0 * (s.len() - 1) as f64;
+    let (i, t) = (at.floor() as usize, at.fract());
+    if i + 1 < s.len() { s[i] + t * (s[i + 1] - s[i]) } else { s[i] }
+}
+
+/// The median of `v`.
+pub(crate) fn median(v: &[f64]) -> f64 {
+    percentile(v, 50.0)
+}
+
+fn db64(v: f64) -> f64 {
+    20.0 * v.max(1e-12).log10()
+}
+
+/// The key click of a note that starts at sample `at` of `x`: its level above 6 kHz every 0.25 ms,
+/// against the steady note's RMS (150 to 350 ms on): (that level's peak in dB, and how many ms it
+/// stays within 20 dB of its peak in the 25 ms from 1 ms before the note).
+pub(crate) fn click_of(x: &[f32], sr: f32, at: usize) -> (f64, f64) {
+    let pre = (0.004 * sr) as usize;
+    let mut seg = vec![0.0; pre.saturating_sub(at)];
+    seg.extend_from_slice(&x[at.saturating_sub(pre)..at + (0.4 * sr) as usize]);
+    let steady = &seg[pre + (0.15 * sr) as usize..pre + (0.35 * sr) as usize];
+    let note = (steady.iter().map(|&v| (v as f64).powi(2)).sum::<f64>() / steady.len() as f64).sqrt();
+    let n = (0.00025 * sr) as usize;
+    let l: Vec<f64> = rms_every(&butter4(&seg, sr, 6000.0, true), n).iter().map(|&e| db64(e) - db64(note)).collect();
+    let w = &l[pre / n - 4..pre / n + (0.025 * sr) as usize / n];
+    let peak = w.iter().copied().fold(f64::MIN, f64::max);
+    (peak, w.iter().filter(|&&v| v > peak - 20.0).count() as f64 * n as f64 / sr as f64 * 1000.0)
+}
+
+/// A band's level every ms (dB), averaged over 25 ms.
+pub(crate) fn band_level(x: &[f32], sr: f32, lo: f64, hi: f64) -> Vec<f64> {
+    let y = butter4(&butter4(x, sr, lo, true), sr, hi, false);
+    let l: Vec<f64> = rms_every(&y, (sr / 1000.0) as usize).iter().map(|&e| db64(e)).collect();
+    l.windows(25).map(|w| w.iter().sum::<f64>() / 25.0).collect()
+}
+
+/// How far a band's level swings, in dB: from its 5th to its 95th percentile.
+pub(crate) fn band_swing(x: &[f32], sr: f32, lo: f64, hi: f64) -> f64 {
+    let l = band_level(x, sr, lo, hi);
+    percentile(&l, 95.0) - percentile(&l, 5.0)
+}
+
+/// How far a lone sine's pitch swings, in cents from its 5th to its 95th percentile: its frequency
+/// from each period between rising zero crossings, averaged over 25 ms.
+pub(crate) fn pitch_swing(x: &[f32], sr: f32) -> f64 {
+    let ups: Vec<f64> = (1..x.len())
+        .filter(|&i| x[i - 1] < 0.0 && x[i] >= 0.0)
+        .map(|i| (i - 1) as f64 + x[i - 1] as f64 / (x[i - 1] - x[i]) as f64)
+        .collect();
+    let f: Vec<f64> = ups.windows(2).map(|w| sr as f64 / (w[1] - w[0])).collect();
+    let k = ((0.025 * f.iter().sum::<f64>() / f.len() as f64) as usize).max(1);
+    let smooth: Vec<f64> = f.windows(k).map(|w| w.iter().sum::<f64>() / k as f64).collect();
+    let mid = median(&smooth);
+    let c: Vec<f64> = smooth.iter().map(|&v| 1200.0 * (v / mid).log2()).collect();
+    percentile(&c, 95.0) - percentile(&c, 5.0)
+}
+
 pub(crate) mod counting {
     //! A count of what this thread allocates and frees.
     use std::alloc::{GlobalAlloc, Layout, System};

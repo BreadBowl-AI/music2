@@ -32,11 +32,17 @@ fn side(x: &Played, c: usize) -> Vec<f32> {
     x.main().iter().map(|f| f[c]).collect()
 }
 
-// PACK-37: once at speed, the horn turns at 0.80 Hz slow and 6.75 fast, the drum at 0.67 and 5.83:
-// each mic hears its level rise and fall that often.
+// PACK-37: once at speed, the horn turns at 0.67 Hz slow and 6.6 fast, the drum at 0.67 and 5.95:
+// each mic hears its level rise and fall that often. Measured: the horn's 6.6 fast on two recordings
+// of a Hammond through a Leslie (Wikimedia Commons, public domain: LeslieCabinetSlowFastSlow.ogg 6.59
+// Hz, LezlieCabinetSequence.ogg 6.60 and 6.61 Hz; 6.75 before, which they contradict); its 0.67 slow
+// and the drum's 5.95 fast as Herrera, Hanson and Abel measured a Leslie 122 ("Discrete Time
+// Emulation of the Leslie Speaker", AES 127th Convention, 2009: 0.672 and 5.955 Hz; the recordings'
+// slow horn turned slower still, about 0.52 Hz, and 0.80 before was faster than both); the drum's
+// 0.67 slow as John Fisher measured a Leslie 147 (HammondWiki, LeslieRotationSpeed: 40 RPM).
 #[test]
 fn the_rotors_turn_at_their_speeds() {
-    for (hz, slow, fast) in [(4000.0, 0.80, 6.75), (150.0, 0.67, 5.83)] {
+    for (hz, slow, fast) in [(4000.0, 0.67, 6.6), (150.0, 0.67, 5.95)] {
         for (speed, want) in [(0.0, slow), (1.0, fast)] {
             // Past the drum's slowest ramp, then 20 s to measure.
             let x = side(&through(&rotary_patch(&[(SPEED, speed), (RAMP, 0.25)]), hz, s(25.0), BLOCK), 0);
@@ -46,8 +52,12 @@ fn the_rotors_turn_at_their_speeds() {
     }
 }
 
-// PACK-37: the horn heads for a new speed in a fraction of a second, the drum over seconds: time
-// constants 0.16 s up and 0.32 s down for the horn, 4.1 s up and 1.4 s down for the drum, times ramp.
+// PACK-37: the horn heads for a new speed in about a second, the drum over seconds, as on the
+// recording LeslieCabinetSlowFastSlow.ogg (Wikimedia Commons, public domain): its rotors' rates over
+// time, fitted, put the horn 90% of the way from slow to fast in 1.25 s and back in 1.48 s, and the
+// drum in about 7.3 s up (its median rate turn by turn) and 6.6 s down (both from noisier data).
+// Before, the horn did it in 0.37 and 0.74 s and the drum came down in 3.2 s (Herrera et al.'s time
+// constants), which that recording contradicts. Times `ramp`; each within 2%, as before.
 #[test]
 fn the_horn_ramps_faster_than_the_drum() {
     let ninety = |mut r: Rotor, fast: bool, ramp: f32| {
@@ -61,15 +71,118 @@ fn the_horn_ramps_faster_than_the_drum() {
         }
         t
     };
-    let ln10 = 10f32.ln();
-    for (rotor, up, down) in [(Rotor::horn(), 0.161, 0.321), (Rotor::drum(), 4.127, 1.371)] {
+    for (rotor, up, down) in [(Rotor::horn(), 1.25, 1.48), (Rotor::drum(), 7.3, 6.6)] {
         for ramp in [1.0, 2.0] {
             let (u, d) = (ninety(rotor, true, ramp), ninety(rotor, false, ramp));
-            assert!((u / (ln10 * up * ramp) - 1.0).abs() < 0.02, "up in {u} s");
-            assert!((d / (ln10 * down * ramp) - 1.0).abs() < 0.02, "down in {d} s");
+            assert!((u / (up * ramp) - 1.0).abs() < 0.02, "up in {u} s, not {}", up * ramp);
+            assert!((d / (down * ramp) - 1.0).abs() < 0.02, "down in {d} s, not {}", down * ramp);
         }
     }
-    assert!(Rotor::horn().fast > 6.7 && Rotor::drum().slow < 0.7);
+    assert!(Rotor::horn().fast > 6.5 && Rotor::drum().slow < 0.7);
+}
+
+// ---------------------------------------------------------------- against the recordings
+// Two recordings of a Hammond through a Leslie, public domain on Wikimedia Commons:
+// LeslieCabinetSlowFastSlow.ogg (a chord held, the rotors slow, fast from 3.8 s, slow from 13.6 s)
+// and LezlieCabinetSequence.ogg (a chord, fast three times). Measured on both sides of each by the
+// organ track's analysis, as these tests measure (`band_swing`, `pitch_swing`). The chord the tests
+// play in is that recording's: its partials, at their levels (dB under its strongest).
+
+/// LeslieCabinetSlowFastSlow.ogg's chord, its first 3.4 s (slow): Hz and dB under the strongest.
+const CHORD: [(f32, f32); 14] = [
+    (73.37, 0.0),
+    (146.74, -7.5),
+    (220.11, -12.7),
+    (293.52, -23.7),
+    (440.09, -20.0),
+    (587.32, -11.3),
+    (660.72, -30.4),
+    (879.82, -15.3),
+    (1174.36, -22.2),
+    (1317.61, -21.6),
+    (1761.52, -19.7),
+    (2348.73, -30.4),
+    (2639.58, -34.7),
+    (3519.38, -36.4),
+];
+
+/// That chord (peaking near 0.35) through the rotary set `p`, `secs` long: both sides.
+fn chord_through(p: &[f32], secs: f32) -> (Vec<f32>, Vec<f32>) {
+    let p = p.to_vec();
+    let x = play_at::<Rotary>(SR, 1, s(secs), BLOCK, &move |port, _, t| {
+        if port != IN {
+            return p[port];
+        }
+        let t = t as f32 / SR;
+        CHORD.iter().enumerate().map(|(i, &(f, l))| 0.12 * 10f32.powf(l / 20.0) * (std::f32::consts::TAU * f * t + i as f32).sin()).sum()
+    });
+    (side(&x, 0), side(&x, 1))
+}
+
+// PACK-37: the horn's level swings as the recordings' does as it turns: above 1.2 kHz, from its 5th
+// to its 95th percentile, 5.1 to 6.1 dB fast (mean 5.9, six sides) and 6.0 to 7.1 dB slow (mean 6.7,
+// four); the drum's, from 80 to 500 Hz, 3.8 to 5.1 dB fast (mean 4.7) and 3.6 to 4.2 dB slow (mean
+// 3.9). Each within 1.5 dB of the mean. Before, the horn swung 10.4 dB fast and 12.3 slow.
+#[test]
+fn the_rotors_swing_the_level_as_a_real_ones_do() {
+    for (speed, horn, drum) in [(1.0, 5.9, 4.7), (0.0, 6.7, 3.9)] {
+        // Past the drum's ramp, then a few turns at slow.
+        let (l, r) = chord_through(&rotary_patch(&[(SPEED, speed), (RAMP, 0.25)]), 9.0);
+        for x in [&l, &r] {
+            let tail = &x[s(4.0)..];
+            let (h, d) = (band_swing(tail, SR, 1200.0, 6000.0), band_swing(tail, SR, 80.0, 500.0));
+            assert!((h - horn).abs() < 1.5, "speed {speed}: the horn swings {h:.1} dB, the recordings {horn}");
+            assert!((d - drum).abs() < 1.5, "speed {speed}: the drum swings {d:.1} dB, the recordings {drum}");
+        }
+    }
+}
+
+// PACK-37: fast, the horn's Doppler shift swings a partial's pitch as on the recordings: their A6
+// (1761.5 Hz), alone in a band about it, 39.8 to 44.6 cents from its 5th to its 95th percentile
+// (mean 42.4, six sides); within 8 cents. Before, 68 cents.
+#[test]
+fn the_horn_shifts_the_pitch_as_a_real_one_does() {
+    let x = side(&through(&rotary_patch(&[(SPEED, 1.0), (RAMP, 0.25), (BALANCE, 1.0)]), 1761.5, s(5.0), BLOCK), 0);
+    let swing = pitch_swing(&x[s(2.0)..], SR);
+    assert!((swing - 42.4).abs() < 8.0, "it swings {swing:.1} cents, the recordings 42.4");
+}
+
+// PACK-37: the two mics hear the horn's beam half a turn or a little less apart, as on the recordings
+// (the lag between their two sides' horn levels: 0.45 and 0.45 to 0.50 of a turn on the first, 0.35
+// and 0.42 on the second), and the two sides' highs alike only by chance, where the cabinet makes
+// them differ: above 1.2 kHz they correlated 0.00 to 0.11, and from 500 Hz to 1.2 kHz 0.04 to 0.26
+// (a band's sides, through `butter4`). Below 500 Hz the recordings' two sides differ more than a
+// cabinet can make them (0.31 to 0.85): their room's, which no cabinet has, so not tested here.
+#[test]
+fn the_mics_hear_it_as_on_the_recordings() {
+    for (speed, rate) in [(1.0, 6.6), (0.0, 0.67)] {
+        let (l, r) = chord_through(&rotary_patch(&[(SPEED, speed), (RAMP, 0.25)]), 9.0);
+        let (l, r) = (&l[s(4.0)..], &r[s(4.0)..]);
+        let (hl, hr) = (band_level(l, SR, 1200.0, 6000.0), band_level(r, SR, 1200.0, 6000.0));
+        let (ml, mr) = (hl.iter().sum::<f64>() / hl.len() as f64, hr.iter().sum::<f64>() / hr.len() as f64);
+        let half = (500.0 / rate) as i64;
+        let at = |k: i64| -> f64 {
+            (0..hl.len() as i64)
+                .filter(|&i| i + k >= 0 && i + k < hr.len() as i64)
+                .map(|i| (hl[i as usize] - ml) * (hr[(i + k) as usize] - mr))
+                .sum()
+        };
+        let lag = (-half..=half).map(|k| (k, at(k))).max_by(|a, b| a.1.total_cmp(&b.1)).unwrap().0;
+        let turns = (lag as f64 * rate / 1000.0).abs();
+        assert!((0.33..=0.5).contains(&turns), "speed {speed}: the mics hear the horn {turns:.2} of a turn apart");
+        let correlation = |lo: f64, hi: f64| {
+            let band = |x: &[f32]| butter4(&butter4(x, SR, lo, true), SR, hi, false);
+            let (a, b) = (band(l), band(r));
+            let (ma, mb) =
+                (a.iter().map(|&v| v as f64).sum::<f64>() / a.len() as f64, b.iter().map(|&v| v as f64).sum::<f64>() / b.len() as f64);
+            let cov: f64 = a.iter().zip(&b).map(|(&x, &y)| (x as f64 - ma) * (y as f64 - mb)).sum();
+            let var = |x: &[f32], m: f64| x.iter().map(|&v| (v as f64 - m).powi(2)).sum::<f64>();
+            cov / (var(&a, ma) * var(&b, mb)).sqrt()
+        };
+        let (high, middle) = (correlation(1200.0, 6000.0), correlation(500.0, 1200.0));
+        assert!((-0.15..=0.25).contains(&high), "speed {speed}: above 1.2 kHz the two sides correlate {high:.2}");
+        assert!((-0.1..=0.45).contains(&middle), "speed {speed}: from 500 Hz to 1.2 kHz the two sides correlate {middle:.2}");
+    }
 }
 
 // PACK-37: the mod wheel at half or more turns it fast, as the speed menu does.
