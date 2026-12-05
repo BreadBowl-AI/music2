@@ -1,0 +1,9 @@
+{
+  "m2preset": 1,
+  "name": "Fast motor",
+  "sound": "@m2/mallets:vibraphone",
+  "values": {
+    "rate": 8,
+    "tremolo": 0.7
+  }
+}

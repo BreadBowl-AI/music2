@@ -5,6 +5,7 @@ import { choose, lfo, when } from "std/control";
 import { adsr, follow, gain, mono, noise, osc, pan, svf, vca } from "std/dsp";
 import { bandpass, highpass, lowpass, notch } from "std/filter";
 import { drums } from "@m2/drums";
+import { mallets } from "@m2/mallets";
 import { bass, fm, pad, pluck, synth } from "@m2/synths";
 import { bitcrush, chorus, clip, delay, drive, flanger, grains, phaser, reverb, tremolo, widen } from "@m2/effects";
 import { deesser, eq, gate, multiband, pump, transient } from "@m2/mixing";
@@ -15,6 +16,8 @@ import { master, mixer } from "std/mix";
 import { sampler } from "std/sampler";
 import { tune, vocoder, voiceChanger } from "@m2/vocals";
 import { wavetable } from "@m2/wavetable";
+import { clav, epiano, organ, rotary } from "@m2/keys";
+import { guitar } from "@m2/guitars";
 
 export default song(({ lane, time }) => {
   const sweep = lfo(time.beats, { period: 2 });
@@ -77,5 +80,64 @@ export default song(({ lane, time }) => {
   const loud = clip(add(hit, pulse), { gain: 6 });
   const jet = flanger(soft, { feedback: -0.4 });
   const cloud = grains(buzz, { pitch: 7 });
-  return master(mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }));
+  const organs = rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2 });
+  const pianos = add(add(epiano.vintage(lane.notes("rhodes"), { bark: level }), epiano.reed(lane.notes("wurli"))), epiano.custom(lane.notes("piano"), { stereo: false }));
+  const clavs = add(clav.vintage(lane.notes("clav"), { pickup: "bridge" }), clav.custom(lane.notes("clav2"), { mute: 0.5 }));
+  const struck = sum(
+    mallets.marimba(lane.notes("marimba"), { hardness: level }),
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3 }),
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5 }),
+    mallets.glockenspiel(lane.notes("glockenspiel")),
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5 }),
+    mallets.tubularBells(lane.notes("bells"), { decay: 2 }),
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6 }),
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3 }),
+    mallets.musicBox(lane.notes("box"), { variation: 0 }),
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8 }),
+  );
+  const plucked = sum(
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level }),
+    guitar.nylon(lane.notes("nylon"), { position: 0.25 }),
+    guitar.electric(lane.notes("electric"), { pickup: 0.25 }),
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level }),
+    guitar.twelveString(lane.notes("twelve")),
+    guitar.bass(lane.notes("bassline"), { mute: 0.5 }),
+    guitar.pickBass(lane.notes("pickbass")),
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9 }),
+    guitar.upright(lane.notes("upright"), { decay: 1.5 }),
+    guitar.harp(lane.notes("harp"), { release: 2 }),
+    guitar.banjo(lane.notes("banjo")),
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5 }),
+    guitar.ukulele(lane.notes("ukulele")),
+    guitar.sitar(lane.notes("sitar"), { buzz: level }),
+    guitar.koto(lane.notes("koto")),
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12 }),
+  );
+  return master(
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+  );
 });

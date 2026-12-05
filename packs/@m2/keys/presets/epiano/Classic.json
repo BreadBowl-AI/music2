@@ -1,0 +1,12 @@
+{
+  "m2preset": 1,
+  "name": "Classic",
+  "sound": "@m2/keys:epiano",
+  "values": {
+    "bark": 0.5,
+    "bell": 0.5,
+    "decay": 6,
+    "depth": 0,
+    "tone": 0.5
+  }
+}

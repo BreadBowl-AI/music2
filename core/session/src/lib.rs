@@ -683,8 +683,8 @@ export default song(() => v.out);
             .collect();
         assert_eq!(
             bundled.len(),
-            8,
-            "@m2/drums, @m2/effects, @m2/guitars, @m2/mixing, @m2/notes, @m2/synths, @m2/vocals and @m2/wavetable"
+            10,
+            "@m2/drums, @m2/effects, @m2/guitars, @m2/keys, @m2/mallets, @m2/mixing, @m2/notes, @m2/synths, @m2/vocals and @m2/wavetable"
         );
         let (mut songs, mut wrong) = (0, vec![]);
         let mut stack: Vec<PathBuf> = ["examples", "templates", "core/session/tests/fixtures", "e2e/fixtures"].map(|r| repo.join(r)).into();

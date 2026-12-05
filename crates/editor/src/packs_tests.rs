@@ -423,8 +423,8 @@ fn the_bundled_packs_pass_check() {
     let packs = m2_song::pack::bundled(&m2_song::pack::source_packs());
     assert_eq!(
         packs.len(),
-        8,
-        "@m2/drums, @m2/effects, @m2/guitars, @m2/mixing, @m2/notes, @m2/synths, @m2/vocals and @m2/wavetable: {packs:?}"
+        10,
+        "@m2/drums, @m2/effects, @m2/guitars, @m2/keys, @m2/mallets, @m2/mixing, @m2/notes, @m2/synths, @m2/vocals and @m2/wavetable: {packs:?}"
     );
     for dir in packs {
         assert_eq!(check(&dir, &std_dir), Vec::<String>::new(), "{}", dir.display());

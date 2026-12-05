@@ -6,6 +6,7 @@ import { choose, lfo, when } from "std/control";
 import { adsr, follow, gain, mono, noise, osc, pan, svf, vca } from "std/dsp";
 import { bandpass, highpass, lowpass, notch } from "std/filter";
 import { drums } from "@m2/drums";
+import { mallets } from "@m2/mallets";
 import { bass, fm, pad, pluck, synth } from "@m2/synths";
 import { bitcrush, chorus, clip, delay, drive, flanger, grains, phaser, reverb, tremolo, widen } from "@m2/effects";
 import { deesser, eq, gate, multiband, pump, transient } from "@m2/mixing";
@@ -16,6 +17,8 @@ import { master, mixer } from "std/mix";
 import { sampler } from "std/sampler";
 import { tune, vocoder, voiceChanger } from "@m2/vocals";
 import { wavetable } from "@m2/wavetable";
+import { clav, epiano, organ, rotary } from "@m2/keys";
+import { guitar } from "@m2/guitars";
 import { bus, plugin, track } from "@m2/core";
 export default song(({ lane, time }) => {
   const sweep = lfo(time.beats, { period: 2 });
@@ -78,1517 +81,4704 @@ export default song(({ lane, time }) => {
   const loud = clip(add(hit, pulse), { gain: 6 });
   const jet = flanger(soft, { feedback: -0.4 });
   const cloud = grains(buzz, { pitch: 7 });
+  const organs = rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2 });
+  const pianos = add(add(epiano.vintage(lane.notes("rhodes"), { bark: level }), epiano.reed(lane.notes("wurli"))), epiano.custom(lane.notes("piano"), { stereo: false }));
+  const clavs = add(clav.vintage(lane.notes("clav"), { pickup: "bridge" }), clav.custom(lane.notes("clav2"), { mute: 0.5 }));
+  const struck = sum(
+    mallets.marimba(lane.notes("marimba"), { hardness: level }),
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3 }),
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5 }),
+    mallets.glockenspiel(lane.notes("glockenspiel")),
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5 }),
+    mallets.tubularBells(lane.notes("bells"), { decay: 2 }),
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6 }),
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3 }),
+    mallets.musicBox(lane.notes("box"), { variation: 0 }),
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8 }),
+  );
+  const plucked = sum(
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level }),
+    guitar.nylon(lane.notes("nylon"), { position: 0.25 }),
+    guitar.electric(lane.notes("electric"), { pickup: 0.25 }),
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level }),
+    guitar.twelveString(lane.notes("twelve")),
+    guitar.bass(lane.notes("bassline"), { mute: 0.5 }),
+    guitar.pickBass(lane.notes("pickbass")),
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9 }),
+    guitar.upright(lane.notes("upright"), { decay: 1.5 }),
+    guitar.harp(lane.notes("harp"), { release: 2 }),
+    guitar.banjo(lane.notes("banjo")),
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5 }),
+    guitar.ukulele(lane.notes("ukulele")),
+    guitar.sitar(lane.notes("sitar"), { buzz: level }),
+    guitar.koto(lane.notes("koto")),
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12 }),
+  );
   const planned = [
-    // song.ts:20 `lfo` leaves out phase: a value written in
+    // song.ts:23 `lfo` leaves out phase: a value written in
     lfo(time.beats, { period: 2, phase: 0 }),
-    // song.ts:25 `osc.square` leaves out width: a value written in
+    // song.ts:28 `osc.square` leaves out width: a value written in
     osc.square(110, 0.5),
-    // song.ts:25 `osc.square` leaves out width: a cable written in
+    // song.ts:28 `osc.square` leaves out width: a cable written in
     osc.square(110, wobble),
-    // song.ts:26 `osc.tri` leaves out freq: a value written in
+    // song.ts:29 `osc.tri` leaves out freq: a value written in
     osc.tri(440),
-    // song.ts:26 `osc.tri` leaves out freq: a cable written in
+    // song.ts:29 `osc.tri` leaves out freq: a cable written in
     osc.tri(wobble),
-    // song.ts:27 `adsr` leaves out decay: a value written in
+    // song.ts:30 `adsr` leaves out decay: a value written in
     adsr(lane.mask("gate"), { attack: 0.01, decay: 0.2 }),
-    // song.ts:27 `adsr` leaves out decay: a cable written in
+    // song.ts:30 `adsr` leaves out decay: a cable written in
     adsr(lane.mask("gate"), { attack: 0.01, decay: wobble }),
-    // song.ts:27 `adsr` leaves out release: a value written in
+    // song.ts:30 `adsr` leaves out release: a value written in
     adsr(lane.mask("gate"), { attack: 0.01, release: 0.2 }),
-    // song.ts:27 `adsr` leaves out release: a cable written in
+    // song.ts:30 `adsr` leaves out release: a cable written in
     adsr(lane.mask("gate"), { attack: 0.01, release: wobble }),
-    // song.ts:27 `adsr` leaves out sustain: a value written in
+    // song.ts:30 `adsr` leaves out sustain: a value written in
     adsr(lane.mask("gate"), { attack: 0.01, sustain: 0.7 }),
-    // song.ts:27 `adsr` leaves out sustain: a cable written in
+    // song.ts:30 `adsr` leaves out sustain: a cable written in
     adsr(lane.mask("gate"), { attack: 0.01, sustain: wobble }),
-    // song.ts:28 `drums.drum` leaves out decay: a value written in
+    // song.ts:31 `drums.drum` leaves out decay: a value written in
     drums.drum(lane.notes("kick"), { decay: 1 }),
-    // song.ts:28 `drums.drum` leaves out decay: a cable written in
+    // song.ts:31 `drums.drum` leaves out decay: a cable written in
     drums.drum(lane.notes("kick"), { decay: wobble }),
-    // song.ts:28 `drums.drum` leaves out drive: a value written in
+    // song.ts:31 `drums.drum` leaves out drive: a value written in
     drums.drum(lane.notes("kick"), { drive: 0 }),
-    // song.ts:28 `drums.drum` leaves out drive: a cable written in
+    // song.ts:31 `drums.drum` leaves out drive: a cable written in
     drums.drum(lane.notes("kick"), { drive: wobble }),
-    // song.ts:28 `drums.drum` leaves out drum: a value written in
+    // song.ts:31 `drums.drum` leaves out drum: a value written in
     drums.drum(lane.notes("kick"), { drum: "kick" }),
-    // song.ts:28 `drums.drum` leaves out punch: a value written in
+    // song.ts:31 `drums.drum` leaves out punch: a value written in
     drums.drum(lane.notes("kick"), { punch: 0 }),
-    // song.ts:28 `drums.drum` leaves out punch: a cable written in
+    // song.ts:31 `drums.drum` leaves out punch: a cable written in
     drums.drum(lane.notes("kick"), { punch: wobble }),
-    // song.ts:28 `drums.drum` leaves out tune: a value written in
+    // song.ts:31 `drums.drum` leaves out tune: a value written in
     drums.drum(lane.notes("kick"), { tune: 0 }),
-    // song.ts:28 `drums.drum` leaves out tune: a cable written in
+    // song.ts:31 `drums.drum` leaves out tune: a cable written in
     drums.drum(lane.notes("kick"), { tune: wobble }),
-    // song.ts:29 `follow` leaves out attack: a value written in
+    // song.ts:32 `follow` leaves out attack: a value written in
     follow(hit, { attack: 0.002 }),
-    // song.ts:29 `follow` leaves out attack: a cable written in
+    // song.ts:32 `follow` leaves out attack: a cable written in
     follow(hit, { attack: wobble }),
-    // song.ts:29 `follow` leaves out release: a value written in
+    // song.ts:32 `follow` leaves out release: a value written in
     follow(hit, { release: 0.12 }),
-    // song.ts:29 `follow` leaves out release: a cable written in
+    // song.ts:32 `follow` leaves out release: a cable written in
     follow(hit, { release: wobble }),
-    // song.ts:30 `drums.drum` leaves out decay: a value written in
+    // song.ts:33 `drums.drum` leaves out decay: a value written in
     drums.drum(lane.notes("hats"), { drum: "hats", decay: 1 }),
-    // song.ts:30 `drums.drum` leaves out decay: a cable written in
+    // song.ts:33 `drums.drum` leaves out decay: a cable written in
     drums.drum(lane.notes("hats"), { drum: "hats", decay: wobble }),
-    // song.ts:30 `drums.drum` leaves out drive: a value written in
+    // song.ts:33 `drums.drum` leaves out drive: a value written in
     drums.drum(lane.notes("hats"), { drum: "hats", drive: 0 }),
-    // song.ts:30 `drums.drum` leaves out drive: a cable written in
+    // song.ts:33 `drums.drum` leaves out drive: a cable written in
     drums.drum(lane.notes("hats"), { drum: "hats", drive: wobble }),
-    // song.ts:30 `drums.drum` leaves out punch: a value written in
+    // song.ts:33 `drums.drum` leaves out punch: a value written in
     drums.drum(lane.notes("hats"), { drum: "hats", punch: 0 }),
-    // song.ts:30 `drums.drum` leaves out punch: a cable written in
+    // song.ts:33 `drums.drum` leaves out punch: a cable written in
     drums.drum(lane.notes("hats"), { drum: "hats", punch: wobble }),
-    // song.ts:30 `drums.drum` leaves out tune: a value written in
+    // song.ts:33 `drums.drum` leaves out tune: a value written in
     drums.drum(lane.notes("hats"), { drum: "hats", tune: 0 }),
-    // song.ts:30 `drums.drum` leaves out tune: a cable written in
+    // song.ts:33 `drums.drum` leaves out tune: a cable written in
     drums.drum(lane.notes("hats"), { drum: "hats", tune: wobble }),
-    // song.ts:31 `bass` leaves out drive: a value written in
+    // song.ts:34 `bass` leaves out drive: a value written in
     bass(lane.notes("bass"), { cutoff: wobble, drive: 4 }),
-    // song.ts:31 `bass` leaves out drive: a cable written in
+    // song.ts:34 `bass` leaves out drive: a cable written in
     bass(lane.notes("bass"), { cutoff: wobble, drive: wobble }),
-    // song.ts:31 `pluck` leaves out brightness: a value written in
+    // song.ts:34 `pluck` leaves out brightness: a value written in
     pluck(lane.notes("chords"), { brightness: 5000 }),
-    // song.ts:31 `pluck` leaves out brightness: a cable written in
+    // song.ts:34 `pluck` leaves out brightness: a cable written in
     pluck(lane.notes("chords"), { brightness: wobble }),
-    // song.ts:31 `pad` leaves out cutoff: a value written in
+    // song.ts:34 `pad` leaves out cutoff: a value written in
     pad(lane.notes("pad"), { cutoff: 1800 }),
-    // song.ts:31 `pad` leaves out cutoff: a cable written in
+    // song.ts:34 `pad` leaves out cutoff: a cable written in
     pad(lane.notes("pad"), { cutoff: wobble }),
-    // song.ts:32 `notch` leaves out q: a value written in
+    // song.ts:35 `notch` leaves out q: a value written in
     notch(bandpass(highpass(lowpass(tones, 1200), 200, 0.9), wobble), 3000, 0.707),
-    // song.ts:32 `notch` leaves out q: a cable written in
+    // song.ts:35 `notch` leaves out q: a cable written in
     notch(bandpass(highpass(lowpass(tones, 1200), 200, 0.9), wobble), 3000, wobble),
-    // song.ts:32 `bandpass` leaves out q: a value written in
+    // song.ts:35 `bandpass` leaves out q: a value written in
     bandpass(highpass(lowpass(tones, 1200), 200, 0.9), wobble, 0.707),
-    // song.ts:32 `bandpass` leaves out q: a cable written in
+    // song.ts:35 `bandpass` leaves out q: a cable written in
     bandpass(highpass(lowpass(tones, 1200), 200, 0.9), wobble, wobble),
-    // song.ts:32 `lowpass` leaves out q: a value written in
+    // song.ts:35 `lowpass` leaves out q: a value written in
     lowpass(tones, 1200, 0.707),
-    // song.ts:32 `lowpass` leaves out q: a cable written in
+    // song.ts:35 `lowpass` leaves out q: a cable written in
     lowpass(tones, 1200, wobble),
-    // song.ts:33 `svf.highpass` leaves out q: a value written in
+    // song.ts:36 `svf.highpass` leaves out q: a value written in
     svf.highpass(svf.bandpass(svf.lowpass(buzz, 800), 900), 100, 0.707),
-    // song.ts:33 `svf.highpass` leaves out q: a cable written in
+    // song.ts:36 `svf.highpass` leaves out q: a cable written in
     svf.highpass(svf.bandpass(svf.lowpass(buzz, 800), 900), 100, wobble),
-    // song.ts:33 `svf.bandpass` leaves out q: a value written in
+    // song.ts:36 `svf.bandpass` leaves out q: a value written in
     svf.bandpass(svf.lowpass(buzz, 800), 900, 0.707),
-    // song.ts:33 `svf.bandpass` leaves out q: a cable written in
+    // song.ts:36 `svf.bandpass` leaves out q: a cable written in
     svf.bandpass(svf.lowpass(buzz, 800), 900, wobble),
-    // song.ts:33 `svf.lowpass` leaves out q: a value written in
+    // song.ts:36 `svf.lowpass` leaves out q: a value written in
     svf.lowpass(buzz, 800, 0.707),
-    // song.ts:33 `svf.lowpass` leaves out q: a cable written in
+    // song.ts:36 `svf.lowpass` leaves out q: a cable written in
     svf.lowpass(buzz, 800, wobble),
-    // song.ts:36 `widen` leaves out width: a value written in
+    // song.ts:39 `widen` leaves out width: a value written in
     widen(bitcrush(eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))))), { width: 1.5 }),
-    // song.ts:36 `widen` leaves out width: a cable written in
+    // song.ts:39 `widen` leaves out width: a cable written in
     widen(bitcrush(eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))))), { width: wobble }),
-    // song.ts:36 `bitcrush` leaves out bits: a value written in
+    // song.ts:39 `bitcrush` leaves out bits: a value written in
     bitcrush(eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))))), { bits: 8 }),
-    // song.ts:36 `bitcrush` leaves out bits: a cable written in
+    // song.ts:39 `bitcrush` leaves out bits: a cable written in
     bitcrush(eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))))), { bits: wobble }),
-    // song.ts:36 `bitcrush` leaves out mix: a value written in
+    // song.ts:39 `bitcrush` leaves out mix: a value written in
     bitcrush(eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))))), { mix: 1 }),
-    // song.ts:36 `bitcrush` leaves out mix: a cable written in
+    // song.ts:39 `bitcrush` leaves out mix: a cable written in
     bitcrush(eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))))), { mix: wobble }),
-    // song.ts:36 `bitcrush` leaves out rate: a value written in
+    // song.ts:39 `bitcrush` leaves out rate: a value written in
     bitcrush(eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))))), { rate: 12000 }),
-    // song.ts:36 `bitcrush` leaves out rate: a cable written in
+    // song.ts:39 `bitcrush` leaves out rate: a cable written in
     bitcrush(eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))))), { rate: wobble }),
-    // song.ts:36 `eq3` leaves out high: a value written in
+    // song.ts:39 `eq3` leaves out high: a value written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { high: 0 }),
-    // song.ts:36 `eq3` leaves out high: a cable written in
+    // song.ts:39 `eq3` leaves out high: a cable written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { high: wobble }),
-    // song.ts:36 `eq3` leaves out highFreq: a value written in
+    // song.ts:39 `eq3` leaves out highFreq: a value written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { highFreq: 4000 }),
-    // song.ts:36 `eq3` leaves out highFreq: a cable written in
+    // song.ts:39 `eq3` leaves out highFreq: a cable written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { highFreq: wobble }),
-    // song.ts:36 `eq3` leaves out low: a value written in
+    // song.ts:39 `eq3` leaves out low: a value written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { low: 0 }),
-    // song.ts:36 `eq3` leaves out low: a cable written in
+    // song.ts:39 `eq3` leaves out low: a cable written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { low: wobble }),
-    // song.ts:36 `eq3` leaves out lowFreq: a value written in
+    // song.ts:39 `eq3` leaves out lowFreq: a value written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { lowFreq: 200 }),
-    // song.ts:36 `eq3` leaves out lowFreq: a cable written in
+    // song.ts:39 `eq3` leaves out lowFreq: a cable written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { lowFreq: wobble }),
-    // song.ts:36 `eq3` leaves out mid: a value written in
+    // song.ts:39 `eq3` leaves out mid: a value written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { mid: 0 }),
-    // song.ts:36 `eq3` leaves out mid: a cable written in
+    // song.ts:39 `eq3` leaves out mid: a cable written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { mid: wobble }),
-    // song.ts:36 `eq3` leaves out midFreq: a value written in
+    // song.ts:39 `eq3` leaves out midFreq: a value written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { midFreq: 1000 }),
-    // song.ts:36 `eq3` leaves out midFreq: a cable written in
+    // song.ts:39 `eq3` leaves out midFreq: a cable written in
     eq3(compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))))), { midFreq: wobble }),
-    // song.ts:36 `compress` leaves out attack: a value written in
+    // song.ts:39 `compress` leaves out attack: a value written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { attack: 0.01 }),
-    // song.ts:36 `compress` leaves out attack: a cable written in
+    // song.ts:39 `compress` leaves out attack: a cable written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { attack: wobble }),
-    // song.ts:36 `compress` leaves out makeup: a value written in
+    // song.ts:39 `compress` leaves out makeup: a value written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { makeup: 0 }),
-    // song.ts:36 `compress` leaves out makeup: a cable written in
+    // song.ts:39 `compress` leaves out makeup: a cable written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { makeup: wobble }),
-    // song.ts:36 `compress` leaves out ratio: a value written in
+    // song.ts:39 `compress` leaves out ratio: a value written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { ratio: 3 }),
-    // song.ts:36 `compress` leaves out ratio: a cable written in
+    // song.ts:39 `compress` leaves out ratio: a cable written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { ratio: wobble }),
-    // song.ts:36 `compress` leaves out release: a value written in
+    // song.ts:39 `compress` leaves out release: a value written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { release: 0.15 }),
-    // song.ts:36 `compress` leaves out release: a cable written in
+    // song.ts:39 `compress` leaves out release: a cable written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { release: wobble }),
-    // song.ts:36 `compress` leaves out threshold: a value written in
+    // song.ts:39 `compress` leaves out threshold: a value written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { threshold: -18 }),
-    // song.ts:36 `compress` leaves out threshold: a cable written in
+    // song.ts:39 `compress` leaves out threshold: a cable written in
     compress(tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))))), { threshold: wobble }),
-    // song.ts:36 `tremolo` leaves out depth: a value written in
+    // song.ts:39 `tremolo` leaves out depth: a value written in
     tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))), { depth: 0.5 }),
-    // song.ts:36 `tremolo` leaves out depth: a cable written in
+    // song.ts:39 `tremolo` leaves out depth: a cable written in
     tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))), { depth: wobble }),
-    // song.ts:36 `tremolo` leaves out rate: a value written in
+    // song.ts:39 `tremolo` leaves out rate: a value written in
     tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))), { rate: 5 }),
-    // song.ts:36 `tremolo` leaves out rate: a cable written in
+    // song.ts:39 `tremolo` leaves out rate: a cable written in
     tremolo(phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })))), { rate: wobble }),
-    // song.ts:36 `phaser` leaves out depth: a value written in
+    // song.ts:39 `phaser` leaves out depth: a value written in
     phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))), { depth: 0.7 }),
-    // song.ts:36 `phaser` leaves out depth: a cable written in
+    // song.ts:39 `phaser` leaves out depth: a cable written in
     phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))), { depth: wobble }),
-    // song.ts:36 `phaser` leaves out feedback: a value written in
+    // song.ts:39 `phaser` leaves out feedback: a value written in
     phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))), { feedback: 0.5 }),
-    // song.ts:36 `phaser` leaves out feedback: a cable written in
+    // song.ts:39 `phaser` leaves out feedback: a cable written in
     phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))), { feedback: wobble }),
-    // song.ts:36 `phaser` leaves out mix: a value written in
+    // song.ts:39 `phaser` leaves out mix: a value written in
     phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))), { mix: 0.5 }),
-    // song.ts:36 `phaser` leaves out mix: a cable written in
+    // song.ts:39 `phaser` leaves out mix: a cable written in
     phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))), { mix: wobble }),
-    // song.ts:36 `phaser` leaves out rate: a value written in
+    // song.ts:39 `phaser` leaves out rate: a value written in
     phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))), { rate: 0.4 }),
-    // song.ts:36 `phaser` leaves out rate: a cable written in
+    // song.ts:39 `phaser` leaves out rate: a cable written in
     phaser(chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 }))), { rate: wobble }),
-    // song.ts:36 `chorus` leaves out depth: a value written in
+    // song.ts:39 `chorus` leaves out depth: a value written in
     chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })), { depth: 0.5 }),
-    // song.ts:36 `chorus` leaves out depth: a cable written in
+    // song.ts:39 `chorus` leaves out depth: a cable written in
     chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })), { depth: wobble }),
-    // song.ts:36 `chorus` leaves out mix: a value written in
+    // song.ts:39 `chorus` leaves out mix: a value written in
     chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })), { mix: 0.5 }),
-    // song.ts:36 `chorus` leaves out mix: a cable written in
+    // song.ts:39 `chorus` leaves out mix: a cable written in
     chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })), { mix: wobble }),
-    // song.ts:36 `chorus` leaves out rate: a value written in
+    // song.ts:39 `chorus` leaves out rate: a value written in
     chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })), { rate: 0.8 }),
-    // song.ts:36 `chorus` leaves out rate: a cable written in
+    // song.ts:39 `chorus` leaves out rate: a cable written in
     chorus(reverb(delay(drive(limit(picked, -3)), { time: 0.3 })), { rate: wobble }),
-    // song.ts:36 `reverb` leaves out damping: a value written in
+    // song.ts:39 `reverb` leaves out damping: a value written in
     reverb(delay(drive(limit(picked, -3)), { time: 0.3 }), { damping: 0.5 }),
-    // song.ts:36 `reverb` leaves out damping: a cable written in
+    // song.ts:39 `reverb` leaves out damping: a cable written in
     reverb(delay(drive(limit(picked, -3)), { time: 0.3 }), { damping: wobble }),
-    // song.ts:36 `reverb` leaves out mix: a value written in
+    // song.ts:39 `reverb` leaves out mix: a value written in
     reverb(delay(drive(limit(picked, -3)), { time: 0.3 }), { mix: 0.25 }),
-    // song.ts:36 `reverb` leaves out mix: a cable written in
+    // song.ts:39 `reverb` leaves out mix: a cable written in
     reverb(delay(drive(limit(picked, -3)), { time: 0.3 }), { mix: wobble }),
-    // song.ts:36 `reverb` leaves out size: a value written in
+    // song.ts:39 `reverb` leaves out size: a value written in
     reverb(delay(drive(limit(picked, -3)), { time: 0.3 }), { size: 0.6 }),
-    // song.ts:36 `reverb` leaves out size: a cable written in
+    // song.ts:39 `reverb` leaves out size: a cable written in
     reverb(delay(drive(limit(picked, -3)), { time: 0.3 }), { size: wobble }),
-    // song.ts:36 `delay` leaves out feedback: a value written in
+    // song.ts:39 `delay` leaves out feedback: a value written in
     delay(drive(limit(picked, -3)), { time: 0.3, feedback: 0.3 }),
-    // song.ts:36 `delay` leaves out feedback: a cable written in
+    // song.ts:39 `delay` leaves out feedback: a cable written in
     delay(drive(limit(picked, -3)), { time: 0.3, feedback: wobble }),
-    // song.ts:36 `delay` leaves out mix: a value written in
+    // song.ts:39 `delay` leaves out mix: a value written in
     delay(drive(limit(picked, -3)), { time: 0.3, mix: 0.3 }),
-    // song.ts:36 `delay` leaves out mix: a cable written in
+    // song.ts:39 `delay` leaves out mix: a cable written in
     delay(drive(limit(picked, -3)), { time: 0.3, mix: wobble }),
-    // song.ts:36 `drive` leaves out amount: a value written in
+    // song.ts:39 `drive` leaves out amount: a value written in
     drive(limit(picked, -3), 6),
-    // song.ts:36 `drive` leaves out amount: a cable written in
+    // song.ts:39 `drive` leaves out amount: a cable written in
     drive(limit(picked, -3), wobble),
-    // song.ts:39 `synth.supersaw` leaves out attack: a value written in
+    // song.ts:42 `synth.supersaw` leaves out attack: a value written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, attack: 0.003 }),
-    // song.ts:39 `synth.supersaw` leaves out attack: a cable written in
+    // song.ts:42 `synth.supersaw` leaves out attack: a cable written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, attack: wobble }),
-    // song.ts:39 `synth.supersaw` leaves out decay: a value written in
+    // song.ts:42 `synth.supersaw` leaves out decay: a value written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, decay: 0.4 }),
-    // song.ts:39 `synth.supersaw` leaves out decay: a cable written in
+    // song.ts:42 `synth.supersaw` leaves out decay: a cable written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, decay: wobble }),
-    // song.ts:39 `synth.supersaw` leaves out release: a value written in
+    // song.ts:42 `synth.supersaw` leaves out release: a value written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, release: 0.35 }),
-    // song.ts:39 `synth.supersaw` leaves out release: a cable written in
+    // song.ts:42 `synth.supersaw` leaves out release: a cable written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, release: wobble }),
-    // song.ts:39 `synth.supersaw` leaves out resonance: a value written in
+    // song.ts:42 `synth.supersaw` leaves out resonance: a value written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, resonance: 0.05 }),
-    // song.ts:39 `synth.supersaw` leaves out resonance: a cable written in
+    // song.ts:42 `synth.supersaw` leaves out resonance: a cable written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, resonance: wobble }),
-    // song.ts:39 `synth.supersaw` leaves out shape: a value written in
+    // song.ts:42 `synth.supersaw` leaves out shape: a value written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, shape: "saw" }),
-    // song.ts:39 `synth.supersaw` leaves out spread: a value written in
+    // song.ts:42 `synth.supersaw` leaves out spread: a value written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, spread: 0.85 }),
-    // song.ts:39 `synth.supersaw` leaves out spread: a cable written in
+    // song.ts:42 `synth.supersaw` leaves out spread: a cable written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, spread: wobble }),
-    // song.ts:39 `synth.supersaw` leaves out sustain: a value written in
+    // song.ts:42 `synth.supersaw` leaves out sustain: a value written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, sustain: 0.85 }),
-    // song.ts:39 `synth.supersaw` leaves out sustain: a cable written in
+    // song.ts:42 `synth.supersaw` leaves out sustain: a cable written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, sustain: wobble }),
-    // song.ts:39 `synth.supersaw` leaves out velSens: a value written in
+    // song.ts:42 `synth.supersaw` leaves out velSens: a value written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, velSens: 0.4 }),
-    // song.ts:39 `synth.supersaw` leaves out velSens: a cable written in
+    // song.ts:42 `synth.supersaw` leaves out velSens: a cable written in
     synth.supersaw(lane.notes("saws"), { cutoff: wobble, detune: 0.5, velSens: wobble }),
-    // song.ts:40 `synth.pad` leaves out cutoff: a value written in
+    // song.ts:43 `synth.pad` leaves out cutoff: a value written in
     synth.pad(lane.notes("swell"), { attack: 1.2, cutoff: 2500 }),
-    // song.ts:40 `synth.pad` leaves out cutoff: a cable written in
+    // song.ts:43 `synth.pad` leaves out cutoff: a cable written in
     synth.pad(lane.notes("swell"), { attack: 1.2, cutoff: wobble }),
-    // song.ts:40 `synth.pad` leaves out decay: a value written in
+    // song.ts:43 `synth.pad` leaves out decay: a value written in
     synth.pad(lane.notes("swell"), { attack: 1.2, decay: 0.5 }),
-    // song.ts:40 `synth.pad` leaves out decay: a cable written in
+    // song.ts:43 `synth.pad` leaves out decay: a cable written in
     synth.pad(lane.notes("swell"), { attack: 1.2, decay: wobble }),
-    // song.ts:40 `synth.pad` leaves out release: a value written in
+    // song.ts:43 `synth.pad` leaves out release: a value written in
     synth.pad(lane.notes("swell"), { attack: 1.2, release: 1.6 }),
-    // song.ts:40 `synth.pad` leaves out release: a cable written in
+    // song.ts:43 `synth.pad` leaves out release: a cable written in
     synth.pad(lane.notes("swell"), { attack: 1.2, release: wobble }),
-    // song.ts:40 `synth.pad` leaves out resonance: a value written in
+    // song.ts:43 `synth.pad` leaves out resonance: a value written in
     synth.pad(lane.notes("swell"), { attack: 1.2, resonance: 0.1 }),
-    // song.ts:40 `synth.pad` leaves out resonance: a cable written in
+    // song.ts:43 `synth.pad` leaves out resonance: a cable written in
     synth.pad(lane.notes("swell"), { attack: 1.2, resonance: wobble }),
-    // song.ts:40 `synth.pad` leaves out shape: a value written in
+    // song.ts:43 `synth.pad` leaves out shape: a value written in
     synth.pad(lane.notes("swell"), { attack: 1.2, shape: "saw" }),
-    // song.ts:40 `synth.pad` leaves out spread: a value written in
+    // song.ts:43 `synth.pad` leaves out spread: a value written in
     synth.pad(lane.notes("swell"), { attack: 1.2, spread: 0.9 }),
-    // song.ts:40 `synth.pad` leaves out spread: a cable written in
+    // song.ts:43 `synth.pad` leaves out spread: a cable written in
     synth.pad(lane.notes("swell"), { attack: 1.2, spread: wobble }),
-    // song.ts:40 `synth.pad` leaves out sustain: a value written in
+    // song.ts:43 `synth.pad` leaves out sustain: a value written in
     synth.pad(lane.notes("swell"), { attack: 1.2, sustain: 0.9 }),
-    // song.ts:40 `synth.pad` leaves out sustain: a cable written in
+    // song.ts:43 `synth.pad` leaves out sustain: a cable written in
     synth.pad(lane.notes("swell"), { attack: 1.2, sustain: wobble }),
-    // song.ts:40 `synth.pad` leaves out velSens: a value written in
+    // song.ts:43 `synth.pad` leaves out velSens: a value written in
     synth.pad(lane.notes("swell"), { attack: 1.2, velSens: 0.35 }),
-    // song.ts:40 `synth.pad` leaves out velSens: a cable written in
+    // song.ts:43 `synth.pad` leaves out velSens: a cable written in
     synth.pad(lane.notes("swell"), { attack: 1.2, velSens: wobble }),
-    // song.ts:41 `synth.pluck` leaves out attack: a value written in
+    // song.ts:44 `synth.pluck` leaves out attack: a value written in
     synth.pluck(lane.notes("arp"), { attack: 0.003 }),
-    // song.ts:41 `synth.pluck` leaves out attack: a cable written in
+    // song.ts:44 `synth.pluck` leaves out attack: a cable written in
     synth.pluck(lane.notes("arp"), { attack: wobble }),
-    // song.ts:41 `synth.pluck` leaves out brightness: a value written in
+    // song.ts:44 `synth.pluck` leaves out brightness: a value written in
     synth.pluck(lane.notes("arp"), { brightness: 4500 }),
-    // song.ts:41 `synth.pluck` leaves out brightness: a cable written in
+    // song.ts:44 `synth.pluck` leaves out brightness: a cable written in
     synth.pluck(lane.notes("arp"), { brightness: wobble }),
-    // song.ts:41 `synth.pluck` leaves out decay: a value written in
+    // song.ts:44 `synth.pluck` leaves out decay: a value written in
     synth.pluck(lane.notes("arp"), { decay: 0.45 }),
-    // song.ts:41 `synth.pluck` leaves out decay: a cable written in
+    // song.ts:44 `synth.pluck` leaves out decay: a cable written in
     synth.pluck(lane.notes("arp"), { decay: wobble }),
-    // song.ts:41 `synth.pluck` leaves out release: a value written in
+    // song.ts:44 `synth.pluck` leaves out release: a value written in
     synth.pluck(lane.notes("arp"), { release: 0.25 }),
-    // song.ts:41 `synth.pluck` leaves out release: a cable written in
+    // song.ts:44 `synth.pluck` leaves out release: a cable written in
     synth.pluck(lane.notes("arp"), { release: wobble }),
-    // song.ts:41 `synth.pluck` leaves out shape: a value written in
+    // song.ts:44 `synth.pluck` leaves out shape: a value written in
     synth.pluck(lane.notes("arp"), { shape: "saw" }),
-    // song.ts:41 `synth.pluck` leaves out spread: a value written in
+    // song.ts:44 `synth.pluck` leaves out spread: a value written in
     synth.pluck(lane.notes("arp"), { spread: 0.85 }),
-    // song.ts:41 `synth.pluck` leaves out spread: a cable written in
+    // song.ts:44 `synth.pluck` leaves out spread: a cable written in
     synth.pluck(lane.notes("arp"), { spread: wobble }),
-    // song.ts:41 `synth.pluck` leaves out sustain: a value written in
+    // song.ts:44 `synth.pluck` leaves out sustain: a value written in
     synth.pluck(lane.notes("arp"), { sustain: 0 }),
-    // song.ts:41 `synth.pluck` leaves out sustain: a cable written in
+    // song.ts:44 `synth.pluck` leaves out sustain: a cable written in
     synth.pluck(lane.notes("arp"), { sustain: wobble }),
-    // song.ts:41 `synth.pluck` leaves out velSens: a value written in
+    // song.ts:44 `synth.pluck` leaves out velSens: a value written in
     synth.pluck(lane.notes("arp"), { velSens: 0.5 }),
-    // song.ts:41 `synth.pluck` leaves out velSens: a cable written in
+    // song.ts:44 `synth.pluck` leaves out velSens: a cable written in
     synth.pluck(lane.notes("arp"), { velSens: wobble }),
-    // song.ts:42 `synth.strings` leaves out attack: a value written in
+    // song.ts:45 `synth.strings` leaves out attack: a value written in
     synth.strings(lane.notes("strings"), { ensemble: level, attack: 0.25 }),
-    // song.ts:42 `synth.strings` leaves out attack: a cable written in
+    // song.ts:45 `synth.strings` leaves out attack: a cable written in
     synth.strings(lane.notes("strings"), { ensemble: level, attack: wobble }),
-    // song.ts:42 `synth.strings` leaves out cutoff: a value written in
+    // song.ts:45 `synth.strings` leaves out cutoff: a value written in
     synth.strings(lane.notes("strings"), { ensemble: level, cutoff: 4000 }),
-    // song.ts:42 `synth.strings` leaves out cutoff: a cable written in
+    // song.ts:45 `synth.strings` leaves out cutoff: a cable written in
     synth.strings(lane.notes("strings"), { ensemble: level, cutoff: wobble }),
-    // song.ts:42 `synth.strings` leaves out decay: a value written in
+    // song.ts:45 `synth.strings` leaves out decay: a value written in
     synth.strings(lane.notes("strings"), { ensemble: level, decay: 0.5 }),
-    // song.ts:42 `synth.strings` leaves out decay: a cable written in
+    // song.ts:45 `synth.strings` leaves out decay: a cable written in
     synth.strings(lane.notes("strings"), { ensemble: level, decay: wobble }),
-    // song.ts:42 `synth.strings` leaves out release: a value written in
+    // song.ts:45 `synth.strings` leaves out release: a value written in
     synth.strings(lane.notes("strings"), { ensemble: level, release: 0.7 }),
-    // song.ts:42 `synth.strings` leaves out release: a cable written in
+    // song.ts:45 `synth.strings` leaves out release: a cable written in
     synth.strings(lane.notes("strings"), { ensemble: level, release: wobble }),
-    // song.ts:42 `synth.strings` leaves out resonance: a value written in
+    // song.ts:45 `synth.strings` leaves out resonance: a value written in
     synth.strings(lane.notes("strings"), { ensemble: level, resonance: 0.1 }),
-    // song.ts:42 `synth.strings` leaves out resonance: a cable written in
+    // song.ts:45 `synth.strings` leaves out resonance: a cable written in
     synth.strings(lane.notes("strings"), { ensemble: level, resonance: wobble }),
-    // song.ts:42 `synth.strings` leaves out shape: a value written in
+    // song.ts:45 `synth.strings` leaves out shape: a value written in
     synth.strings(lane.notes("strings"), { ensemble: level, shape: "saw" }),
-    // song.ts:42 `synth.strings` leaves out sustain: a value written in
+    // song.ts:45 `synth.strings` leaves out sustain: a value written in
     synth.strings(lane.notes("strings"), { ensemble: level, sustain: 0.9 }),
-    // song.ts:42 `synth.strings` leaves out sustain: a cable written in
+    // song.ts:45 `synth.strings` leaves out sustain: a cable written in
     synth.strings(lane.notes("strings"), { ensemble: level, sustain: wobble }),
-    // song.ts:42 `synth.strings` leaves out velSens: a value written in
+    // song.ts:45 `synth.strings` leaves out velSens: a value written in
     synth.strings(lane.notes("strings"), { ensemble: level, velSens: 0.35 }),
-    // song.ts:42 `synth.strings` leaves out velSens: a cable written in
+    // song.ts:45 `synth.strings` leaves out velSens: a cable written in
     synth.strings(lane.notes("strings"), { ensemble: level, velSens: wobble }),
-    // song.ts:43 `synth.custom` leaves out attack: a value written in
+    // song.ts:46 `synth.custom` leaves out attack: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, attack: 0.003 }),
-    // song.ts:43 `synth.custom` leaves out attack: a cable written in
+    // song.ts:46 `synth.custom` leaves out attack: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, attack: wobble }),
-    // song.ts:43 `synth.custom` leaves out cutoff: a value written in
+    // song.ts:46 `synth.custom` leaves out cutoff: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, cutoff: 8000 }),
-    // song.ts:43 `synth.custom` leaves out cutoff: a cable written in
+    // song.ts:46 `synth.custom` leaves out cutoff: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, cutoff: wobble }),
-    // song.ts:43 `synth.custom` leaves out decay: a value written in
+    // song.ts:46 `synth.custom` leaves out decay: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, decay: 0.5 }),
-    // song.ts:43 `synth.custom` leaves out decay: a cable written in
+    // song.ts:46 `synth.custom` leaves out decay: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, decay: wobble }),
-    // song.ts:43 `synth.custom` leaves out detune: a value written in
+    // song.ts:46 `synth.custom` leaves out detune: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, detune: 0.2 }),
-    // song.ts:43 `synth.custom` leaves out detune: a cable written in
+    // song.ts:46 `synth.custom` leaves out detune: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, detune: wobble }),
-    // song.ts:43 `synth.custom` leaves out drive: a value written in
+    // song.ts:46 `synth.custom` leaves out drive: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, drive: 0 }),
-    // song.ts:43 `synth.custom` leaves out drive: a cable written in
+    // song.ts:46 `synth.custom` leaves out drive: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, drive: wobble }),
-    // song.ts:43 `synth.custom` leaves out drop: a value written in
+    // song.ts:46 `synth.custom` leaves out drop: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, drop: 0 }),
-    // song.ts:43 `synth.custom` leaves out drop: a cable written in
+    // song.ts:46 `synth.custom` leaves out drop: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, drop: wobble }),
-    // song.ts:43 `synth.custom` leaves out dropTime: a value written in
+    // song.ts:46 `synth.custom` leaves out dropTime: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, dropTime: 0.04 }),
-    // song.ts:43 `synth.custom` leaves out dropTime: a cable written in
+    // song.ts:46 `synth.custom` leaves out dropTime: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, dropTime: wobble }),
-    // song.ts:43 `synth.custom` leaves out filterAttack: a value written in
+    // song.ts:46 `synth.custom` leaves out filterAttack: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, filterAttack: 0.002 }),
-    // song.ts:43 `synth.custom` leaves out filterAttack: a cable written in
+    // song.ts:46 `synth.custom` leaves out filterAttack: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, filterAttack: wobble }),
-    // song.ts:43 `synth.custom` leaves out filterDecay: a value written in
+    // song.ts:46 `synth.custom` leaves out filterDecay: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, filterDecay: 0.3 }),
-    // song.ts:43 `synth.custom` leaves out filterDecay: a cable written in
+    // song.ts:46 `synth.custom` leaves out filterDecay: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, filterDecay: wobble }),
-    // song.ts:43 `synth.custom` leaves out filterSustain: a value written in
+    // song.ts:46 `synth.custom` leaves out filterSustain: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, filterSustain: 0 }),
-    // song.ts:43 `synth.custom` leaves out filterSustain: a cable written in
+    // song.ts:46 `synth.custom` leaves out filterSustain: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, filterSustain: wobble }),
-    // song.ts:43 `synth.custom` leaves out glide: a value written in
+    // song.ts:46 `synth.custom` leaves out glide: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, glide: 0.05 }),
-    // song.ts:43 `synth.custom` leaves out glide: a cable written in
+    // song.ts:46 `synth.custom` leaves out glide: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, glide: wobble }),
-    // song.ts:43 `synth.custom` leaves out keytrack: a value written in
+    // song.ts:46 `synth.custom` leaves out keytrack: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, keytrack: 0.5 }),
-    // song.ts:43 `synth.custom` leaves out keytrack: a cable written in
+    // song.ts:46 `synth.custom` leaves out keytrack: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, keytrack: wobble }),
-    // song.ts:43 `synth.custom` leaves out level: a value written in
+    // song.ts:46 `synth.custom` leaves out level: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, level: 0 }),
-    // song.ts:43 `synth.custom` leaves out level: a cable written in
+    // song.ts:46 `synth.custom` leaves out level: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, level: wobble }),
-    // song.ts:43 `synth.custom` leaves out noise: a value written in
+    // song.ts:46 `synth.custom` leaves out noise: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, noise: 0 }),
-    // song.ts:43 `synth.custom` leaves out noise: a cable written in
+    // song.ts:46 `synth.custom` leaves out noise: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, noise: wobble }),
-    // song.ts:43 `synth.custom` leaves out release: a value written in
+    // song.ts:46 `synth.custom` leaves out release: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, release: 0.3 }),
-    // song.ts:43 `synth.custom` leaves out release: a cable written in
+    // song.ts:46 `synth.custom` leaves out release: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, release: wobble }),
-    // song.ts:43 `synth.custom` leaves out resonance: a value written in
+    // song.ts:46 `synth.custom` leaves out resonance: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, resonance: 0.1 }),
-    // song.ts:43 `synth.custom` leaves out resonance: a cable written in
+    // song.ts:46 `synth.custom` leaves out resonance: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, resonance: wobble }),
-    // song.ts:43 `synth.custom` leaves out saw: a value written in
+    // song.ts:46 `synth.custom` leaves out saw: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, saw: 1 }),
-    // song.ts:43 `synth.custom` leaves out saw: a cable written in
+    // song.ts:46 `synth.custom` leaves out saw: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, saw: wobble }),
-    // song.ts:43 `synth.custom` leaves out shape: a value written in
+    // song.ts:46 `synth.custom` leaves out shape: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, shape: "saw" }),
-    // song.ts:43 `synth.custom` leaves out spread: a value written in
+    // song.ts:46 `synth.custom` leaves out spread: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, spread: 0.5 }),
-    // song.ts:43 `synth.custom` leaves out spread: a cable written in
+    // song.ts:46 `synth.custom` leaves out spread: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, spread: wobble }),
-    // song.ts:43 `synth.custom` leaves out square: a value written in
+    // song.ts:46 `synth.custom` leaves out square: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, square: 0 }),
-    // song.ts:43 `synth.custom` leaves out square: a cable written in
+    // song.ts:46 `synth.custom` leaves out square: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, square: wobble }),
-    // song.ts:43 `synth.custom` leaves out sub: a value written in
+    // song.ts:46 `synth.custom` leaves out sub: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, sub: 0 }),
-    // song.ts:43 `synth.custom` leaves out sub: a cable written in
+    // song.ts:46 `synth.custom` leaves out sub: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, sub: wobble }),
-    // song.ts:43 `synth.custom` leaves out sustain: a value written in
+    // song.ts:46 `synth.custom` leaves out sustain: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, sustain: 0.8 }),
-    // song.ts:43 `synth.custom` leaves out sustain: a cable written in
+    // song.ts:46 `synth.custom` leaves out sustain: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, sustain: wobble }),
-    // song.ts:43 `synth.custom` leaves out velSens: a value written in
+    // song.ts:46 `synth.custom` leaves out velSens: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, velSens: 0.5 }),
-    // song.ts:43 `synth.custom` leaves out velSens: a cable written in
+    // song.ts:46 `synth.custom` leaves out velSens: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, velSens: wobble }),
-    // song.ts:43 `synth.custom` leaves out vibrato: a value written in
+    // song.ts:46 `synth.custom` leaves out vibrato: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, vibrato: 0 }),
-    // song.ts:43 `synth.custom` leaves out vibrato: a cable written in
+    // song.ts:46 `synth.custom` leaves out vibrato: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, vibrato: wobble }),
-    // song.ts:43 `synth.custom` leaves out width: a value written in
+    // song.ts:46 `synth.custom` leaves out width: a value written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, width: 0.5 }),
-    // song.ts:43 `synth.custom` leaves out width: a cable written in
+    // song.ts:46 `synth.custom` leaves out width: a cable written in
     synth.custom(lane.notes("custom"), { filterEnv: 2, unison: 5, width: wobble }),
-    // song.ts:46 `synth.lead` leaves out attack: a value written in
+    // song.ts:49 `synth.lead` leaves out attack: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, attack: 0.004 }),
-    // song.ts:46 `synth.lead` leaves out attack: a cable written in
+    // song.ts:49 `synth.lead` leaves out attack: a cable written in
     synth.lead(lane.notes("lead"), { glide: 0.08, attack: wobble }),
-    // song.ts:46 `synth.lead` leaves out cutoff: a value written in
+    // song.ts:49 `synth.lead` leaves out cutoff: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, cutoff: 3500 }),
-    // song.ts:46 `synth.lead` leaves out cutoff: a cable written in
+    // song.ts:49 `synth.lead` leaves out cutoff: a cable written in
     synth.lead(lane.notes("lead"), { glide: 0.08, cutoff: wobble }),
-    // song.ts:46 `synth.lead` leaves out decay: a value written in
+    // song.ts:49 `synth.lead` leaves out decay: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, decay: 0.3 }),
-    // song.ts:46 `synth.lead` leaves out decay: a cable written in
+    // song.ts:49 `synth.lead` leaves out decay: a cable written in
     synth.lead(lane.notes("lead"), { glide: 0.08, decay: wobble }),
-    // song.ts:46 `synth.lead` leaves out drive: a value written in
+    // song.ts:49 `synth.lead` leaves out drive: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, drive: 4 }),
-    // song.ts:46 `synth.lead` leaves out drive: a cable written in
+    // song.ts:49 `synth.lead` leaves out drive: a cable written in
     synth.lead(lane.notes("lead"), { glide: 0.08, drive: wobble }),
-    // song.ts:46 `synth.lead` leaves out release: a value written in
+    // song.ts:49 `synth.lead` leaves out release: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, release: 0.18 }),
-    // song.ts:46 `synth.lead` leaves out release: a cable written in
+    // song.ts:49 `synth.lead` leaves out release: a cable written in
     synth.lead(lane.notes("lead"), { glide: 0.08, release: wobble }),
-    // song.ts:46 `synth.lead` leaves out resonance: a value written in
+    // song.ts:49 `synth.lead` leaves out resonance: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, resonance: 0.3 }),
-    // song.ts:46 `synth.lead` leaves out resonance: a cable written in
+    // song.ts:49 `synth.lead` leaves out resonance: a cable written in
     synth.lead(lane.notes("lead"), { glide: 0.08, resonance: wobble }),
-    // song.ts:46 `synth.lead` leaves out shape: a value written in
+    // song.ts:49 `synth.lead` leaves out shape: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, shape: "saw" }),
-    // song.ts:46 `synth.lead` leaves out sustain: a value written in
+    // song.ts:49 `synth.lead` leaves out sustain: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, sustain: 0.9 }),
-    // song.ts:46 `synth.lead` leaves out sustain: a cable written in
+    // song.ts:49 `synth.lead` leaves out sustain: a cable written in
     synth.lead(lane.notes("lead"), { glide: 0.08, sustain: wobble }),
-    // song.ts:46 `synth.lead` leaves out velSens: a value written in
+    // song.ts:49 `synth.lead` leaves out velSens: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, velSens: 0.4 }),
-    // song.ts:46 `synth.lead` leaves out velSens: a cable written in
+    // song.ts:49 `synth.lead` leaves out velSens: a cable written in
     synth.lead(lane.notes("lead"), { glide: 0.08, velSens: wobble }),
-    // song.ts:46 `synth.lead` leaves out vibrato: a value written in
+    // song.ts:49 `synth.lead` leaves out vibrato: a value written in
     synth.lead(lane.notes("lead"), { glide: 0.08, vibrato: 0.15 }),
-    // song.ts:46 `synth.lead` leaves out vibrato: a cable written in
+    // song.ts:49 `synth.lead` leaves out vibrato: a cable written in
     synth.lead(lane.notes("lead"), { glide: 0.08, vibrato: wobble }),
-    // song.ts:47 `synth.sub` leaves out attack: a value written in
+    // song.ts:50 `synth.sub` leaves out attack: a value written in
     synth.sub(lane.notes("sub"), { drop: semis(12), attack: 0.003 }),
-    // song.ts:47 `synth.sub` leaves out attack: a cable written in
+    // song.ts:50 `synth.sub` leaves out attack: a cable written in
     synth.sub(lane.notes("sub"), { drop: semis(12), attack: wobble }),
-    // song.ts:47 `synth.sub` leaves out decay: a value written in
+    // song.ts:50 `synth.sub` leaves out decay: a value written in
     synth.sub(lane.notes("sub"), { drop: semis(12), decay: 4 }),
-    // song.ts:47 `synth.sub` leaves out decay: a cable written in
+    // song.ts:50 `synth.sub` leaves out decay: a cable written in
     synth.sub(lane.notes("sub"), { drop: semis(12), decay: wobble }),
-    // song.ts:47 `synth.sub` leaves out drive: a value written in
+    // song.ts:50 `synth.sub` leaves out drive: a value written in
     synth.sub(lane.notes("sub"), { drop: semis(12), drive: 18 }),
-    // song.ts:47 `synth.sub` leaves out drive: a cable written in
+    // song.ts:50 `synth.sub` leaves out drive: a cable written in
     synth.sub(lane.notes("sub"), { drop: semis(12), drive: wobble }),
-    // song.ts:47 `synth.sub` leaves out glide: a value written in
+    // song.ts:50 `synth.sub` leaves out glide: a value written in
     synth.sub(lane.notes("sub"), { drop: semis(12), glide: 0.08 }),
-    // song.ts:47 `synth.sub` leaves out glide: a cable written in
+    // song.ts:50 `synth.sub` leaves out glide: a cable written in
     synth.sub(lane.notes("sub"), { drop: semis(12), glide: wobble }),
-    // song.ts:47 `synth.sub` leaves out release: a value written in
+    // song.ts:50 `synth.sub` leaves out release: a value written in
     synth.sub(lane.notes("sub"), { drop: semis(12), release: 0.12 }),
-    // song.ts:47 `synth.sub` leaves out release: a cable written in
+    // song.ts:50 `synth.sub` leaves out release: a cable written in
     synth.sub(lane.notes("sub"), { drop: semis(12), release: wobble }),
-    // song.ts:47 `synth.sub` leaves out sustain: a value written in
+    // song.ts:50 `synth.sub` leaves out sustain: a value written in
     synth.sub(lane.notes("sub"), { drop: semis(12), sustain: 0 }),
-    // song.ts:47 `synth.sub` leaves out sustain: a cable written in
+    // song.ts:50 `synth.sub` leaves out sustain: a cable written in
     synth.sub(lane.notes("sub"), { drop: semis(12), sustain: wobble }),
-    // song.ts:47 `synth.sub` leaves out velSens: a value written in
+    // song.ts:50 `synth.sub` leaves out velSens: a value written in
     synth.sub(lane.notes("sub"), { drop: semis(12), velSens: 0.3 }),
-    // song.ts:47 `synth.sub` leaves out velSens: a cable written in
+    // song.ts:50 `synth.sub` leaves out velSens: a cable written in
     synth.sub(lane.notes("sub"), { drop: semis(12), velSens: wobble }),
-    // song.ts:48 `synth.bass` leaves out attack: a value written in
+    // song.ts:51 `synth.bass` leaves out attack: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, attack: 0.002 }),
-    // song.ts:48 `synth.bass` leaves out attack: a cable written in
+    // song.ts:51 `synth.bass` leaves out attack: a cable written in
     synth.bass(lane.notes("bass2"), { bite: 4, attack: wobble }),
-    // song.ts:48 `synth.bass` leaves out biteDecay: a value written in
+    // song.ts:51 `synth.bass` leaves out biteDecay: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, biteDecay: 0.2 }),
-    // song.ts:48 `synth.bass` leaves out biteDecay: a cable written in
+    // song.ts:51 `synth.bass` leaves out biteDecay: a cable written in
     synth.bass(lane.notes("bass2"), { bite: 4, biteDecay: wobble }),
-    // song.ts:48 `synth.bass` leaves out cutoff: a value written in
+    // song.ts:51 `synth.bass` leaves out cutoff: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, cutoff: 350 }),
-    // song.ts:48 `synth.bass` leaves out cutoff: a cable written in
+    // song.ts:51 `synth.bass` leaves out cutoff: a cable written in
     synth.bass(lane.notes("bass2"), { bite: 4, cutoff: wobble }),
-    // song.ts:48 `synth.bass` leaves out decay: a value written in
+    // song.ts:51 `synth.bass` leaves out decay: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, decay: 0.5 }),
-    // song.ts:48 `synth.bass` leaves out decay: a cable written in
+    // song.ts:51 `synth.bass` leaves out decay: a cable written in
     synth.bass(lane.notes("bass2"), { bite: 4, decay: wobble }),
-    // song.ts:48 `synth.bass` leaves out glide: a value written in
+    // song.ts:51 `synth.bass` leaves out glide: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, glide: 0.04 }),
-    // song.ts:48 `synth.bass` leaves out glide: a cable written in
+    // song.ts:51 `synth.bass` leaves out glide: a cable written in
     synth.bass(lane.notes("bass2"), { bite: 4, glide: wobble }),
-    // song.ts:48 `synth.bass` leaves out release: a value written in
+    // song.ts:51 `synth.bass` leaves out release: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, release: 0.08 }),
-    // song.ts:48 `synth.bass` leaves out release: a cable written in
+    // song.ts:51 `synth.bass` leaves out release: a cable written in
     synth.bass(lane.notes("bass2"), { bite: 4, release: wobble }),
-    // song.ts:48 `synth.bass` leaves out resonance: a value written in
+    // song.ts:51 `synth.bass` leaves out resonance: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, resonance: 0.3 }),
-    // song.ts:48 `synth.bass` leaves out resonance: a cable written in
+    // song.ts:51 `synth.bass` leaves out resonance: a cable written in
     synth.bass(lane.notes("bass2"), { bite: 4, resonance: wobble }),
-    // song.ts:48 `synth.bass` leaves out shape: a value written in
+    // song.ts:51 `synth.bass` leaves out shape: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, shape: "saw" }),
-    // song.ts:48 `synth.bass` leaves out sustain: a value written in
+    // song.ts:51 `synth.bass` leaves out sustain: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, sustain: 0.8 }),
-    // song.ts:48 `synth.bass` leaves out sustain: a cable written in
+    // song.ts:51 `synth.bass` leaves out sustain: a cable written in
     synth.bass(lane.notes("bass2"), { bite: 4, sustain: wobble }),
-    // song.ts:48 `synth.bass` leaves out velSens: a value written in
+    // song.ts:51 `synth.bass` leaves out velSens: a value written in
     synth.bass(lane.notes("bass2"), { bite: 4, velSens: 0.4 }),
-    // song.ts:48 `synth.bass` leaves out velSens: a cable written in
+    // song.ts:51 `synth.bass` leaves out velSens: a cable written in
     synth.bass(lane.notes("bass2"), { bite: 4, velSens: wobble }),
-    // song.ts:51 `fm.keys` leaves out attack: a value written in
+    // song.ts:54 `fm.keys` leaves out attack: a value written in
     fm.keys(lane.notes("keys"), { tone: level, attack: 0.002 }),
-    // song.ts:51 `fm.keys` leaves out attack: a cable written in
+    // song.ts:54 `fm.keys` leaves out attack: a cable written in
     fm.keys(lane.notes("keys"), { tone: level, attack: wobble }),
-    // song.ts:51 `fm.keys` leaves out decay: a value written in
+    // song.ts:54 `fm.keys` leaves out decay: a value written in
     fm.keys(lane.notes("keys"), { tone: level, decay: 3.5 }),
-    // song.ts:51 `fm.keys` leaves out decay: a cable written in
+    // song.ts:54 `fm.keys` leaves out decay: a cable written in
     fm.keys(lane.notes("keys"), { tone: level, decay: wobble }),
-    // song.ts:51 `fm.keys` leaves out release: a value written in
+    // song.ts:54 `fm.keys` leaves out release: a value written in
     fm.keys(lane.notes("keys"), { tone: level, release: 0.35 }),
-    // song.ts:51 `fm.keys` leaves out release: a cable written in
+    // song.ts:54 `fm.keys` leaves out release: a cable written in
     fm.keys(lane.notes("keys"), { tone: level, release: wobble }),
-    // song.ts:51 `fm.keys` leaves out sustain: a value written in
+    // song.ts:54 `fm.keys` leaves out sustain: a value written in
     fm.keys(lane.notes("keys"), { tone: level, sustain: 0 }),
-    // song.ts:51 `fm.keys` leaves out sustain: a cable written in
+    // song.ts:54 `fm.keys` leaves out sustain: a cable written in
     fm.keys(lane.notes("keys"), { tone: level, sustain: wobble }),
-    // song.ts:51 `fm.keys` leaves out tine: a value written in
+    // song.ts:54 `fm.keys` leaves out tine: a value written in
     fm.keys(lane.notes("keys"), { tone: level, tine: 0.35 }),
-    // song.ts:51 `fm.keys` leaves out tine: a cable written in
+    // song.ts:54 `fm.keys` leaves out tine: a cable written in
     fm.keys(lane.notes("keys"), { tone: level, tine: wobble }),
-    // song.ts:51 `fm.keys` leaves out velSens: a value written in
+    // song.ts:54 `fm.keys` leaves out velSens: a value written in
     fm.keys(lane.notes("keys"), { tone: level, velSens: 0.8 }),
-    // song.ts:51 `fm.keys` leaves out velSens: a cable written in
+    // song.ts:54 `fm.keys` leaves out velSens: a cable written in
     fm.keys(lane.notes("keys"), { tone: level, velSens: wobble }),
-    // song.ts:51 `fm.bell` leaves out attack: a value written in
+    // song.ts:54 `fm.bell` leaves out attack: a value written in
     fm.bell(lane.notes("bell"), { decay: 6, attack: 0.002 }),
-    // song.ts:51 `fm.bell` leaves out attack: a cable written in
+    // song.ts:54 `fm.bell` leaves out attack: a cable written in
     fm.bell(lane.notes("bell"), { decay: 6, attack: wobble }),
-    // song.ts:51 `fm.bell` leaves out release: a value written in
+    // song.ts:54 `fm.bell` leaves out release: a value written in
     fm.bell(lane.notes("bell"), { decay: 6, release: 0.6 }),
-    // song.ts:51 `fm.bell` leaves out release: a cable written in
+    // song.ts:54 `fm.bell` leaves out release: a cable written in
     fm.bell(lane.notes("bell"), { decay: 6, release: wobble }),
-    // song.ts:51 `fm.bell` leaves out sustain: a value written in
+    // song.ts:54 `fm.bell` leaves out sustain: a value written in
     fm.bell(lane.notes("bell"), { decay: 6, sustain: 0 }),
-    // song.ts:51 `fm.bell` leaves out sustain: a cable written in
+    // song.ts:54 `fm.bell` leaves out sustain: a cable written in
     fm.bell(lane.notes("bell"), { decay: 6, sustain: wobble }),
-    // song.ts:51 `fm.bell` leaves out tone: a value written in
+    // song.ts:54 `fm.bell` leaves out tone: a value written in
     fm.bell(lane.notes("bell"), { decay: 6, tone: 0.5 }),
-    // song.ts:51 `fm.bell` leaves out tone: a cable written in
+    // song.ts:54 `fm.bell` leaves out tone: a cable written in
     fm.bell(lane.notes("bell"), { decay: 6, tone: wobble }),
-    // song.ts:51 `fm.bell` leaves out velSens: a value written in
+    // song.ts:54 `fm.bell` leaves out velSens: a value written in
     fm.bell(lane.notes("bell"), { decay: 6, velSens: 0.6 }),
-    // song.ts:51 `fm.bell` leaves out velSens: a cable written in
+    // song.ts:54 `fm.bell` leaves out velSens: a cable written in
     fm.bell(lane.notes("bell"), { decay: 6, velSens: wobble }),
-    // song.ts:51 `fm.custom` leaves out amountA: a value written in
+    // song.ts:54 `fm.custom` leaves out amountA: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, amountA: 1.5 }),
-    // song.ts:51 `fm.custom` leaves out amountA: a cable written in
+    // song.ts:54 `fm.custom` leaves out amountA: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, amountA: wobble }),
-    // song.ts:51 `fm.custom` leaves out amountB: a value written in
+    // song.ts:54 `fm.custom` leaves out amountB: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, amountB: 0.8 }),
-    // song.ts:51 `fm.custom` leaves out amountB: a cable written in
+    // song.ts:54 `fm.custom` leaves out amountB: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, amountB: wobble }),
-    // song.ts:51 `fm.custom` leaves out attack: a value written in
+    // song.ts:54 `fm.custom` leaves out attack: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, attack: 0.002 }),
-    // song.ts:51 `fm.custom` leaves out attack: a cable written in
+    // song.ts:54 `fm.custom` leaves out attack: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, attack: wobble }),
-    // song.ts:51 `fm.custom` leaves out brightDecayA: a value written in
+    // song.ts:54 `fm.custom` leaves out brightDecayA: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, brightDecayA: 1 }),
-    // song.ts:51 `fm.custom` leaves out brightDecayA: a cable written in
+    // song.ts:54 `fm.custom` leaves out brightDecayA: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, brightDecayA: wobble }),
-    // song.ts:51 `fm.custom` leaves out brightDecayB: a value written in
+    // song.ts:54 `fm.custom` leaves out brightDecayB: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, brightDecayB: 0.1 }),
-    // song.ts:51 `fm.custom` leaves out brightDecayB: a cable written in
+    // song.ts:54 `fm.custom` leaves out brightDecayB: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, brightDecayB: wobble }),
-    // song.ts:51 `fm.custom` leaves out carrierB: a value written in
+    // song.ts:54 `fm.custom` leaves out carrierB: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, carrierB: 1 }),
-    // song.ts:51 `fm.custom` leaves out carrierB: a cable written in
+    // song.ts:54 `fm.custom` leaves out carrierB: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, carrierB: wobble }),
-    // song.ts:51 `fm.custom` leaves out decay: a value written in
+    // song.ts:54 `fm.custom` leaves out decay: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, decay: 3 }),
-    // song.ts:51 `fm.custom` leaves out decay: a cable written in
+    // song.ts:54 `fm.custom` leaves out decay: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, decay: wobble }),
-    // song.ts:51 `fm.custom` leaves out detune: a value written in
+    // song.ts:54 `fm.custom` leaves out detune: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, detune: 0 }),
-    // song.ts:51 `fm.custom` leaves out detune: a cable written in
+    // song.ts:54 `fm.custom` leaves out detune: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, detune: wobble }),
-    // song.ts:51 `fm.custom` leaves out drop: a value written in
+    // song.ts:54 `fm.custom` leaves out drop: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, drop: 0 }),
-    // song.ts:51 `fm.custom` leaves out drop: a cable written in
+    // song.ts:54 `fm.custom` leaves out drop: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, drop: wobble }),
-    // song.ts:51 `fm.custom` leaves out dropTime: a value written in
+    // song.ts:54 `fm.custom` leaves out dropTime: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, dropTime: 0.04 }),
-    // song.ts:51 `fm.custom` leaves out dropTime: a cable written in
+    // song.ts:54 `fm.custom` leaves out dropTime: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, dropTime: wobble }),
-    // song.ts:51 `fm.custom` leaves out feedback: a value written in
+    // song.ts:54 `fm.custom` leaves out feedback: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, feedback: 0 }),
-    // song.ts:51 `fm.custom` leaves out feedback: a cable written in
+    // song.ts:54 `fm.custom` leaves out feedback: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, feedback: wobble }),
-    // song.ts:51 `fm.custom` leaves out level: a value written in
+    // song.ts:54 `fm.custom` leaves out level: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, level: 0 }),
-    // song.ts:51 `fm.custom` leaves out level: a cable written in
+    // song.ts:54 `fm.custom` leaves out level: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, level: wobble }),
-    // song.ts:51 `fm.custom` leaves out mixB: a value written in
+    // song.ts:54 `fm.custom` leaves out mixB: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, mixB: 0.35 }),
-    // song.ts:51 `fm.custom` leaves out mixB: a cable written in
+    // song.ts:54 `fm.custom` leaves out mixB: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, mixB: wobble }),
-    // song.ts:51 `fm.custom` leaves out modulatorA: a value written in
+    // song.ts:54 `fm.custom` leaves out modulatorA: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, modulatorA: 1 }),
-    // song.ts:51 `fm.custom` leaves out modulatorA: a cable written in
+    // song.ts:54 `fm.custom` leaves out modulatorA: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, modulatorA: wobble }),
-    // song.ts:51 `fm.custom` leaves out modulatorB: a value written in
+    // song.ts:54 `fm.custom` leaves out modulatorB: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, modulatorB: 14 }),
-    // song.ts:51 `fm.custom` leaves out modulatorB: a cable written in
+    // song.ts:54 `fm.custom` leaves out modulatorB: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, modulatorB: wobble }),
-    // song.ts:51 `fm.custom` leaves out release: a value written in
+    // song.ts:54 `fm.custom` leaves out release: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, release: 0.4 }),
-    // song.ts:51 `fm.custom` leaves out release: a cable written in
+    // song.ts:54 `fm.custom` leaves out release: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, release: wobble }),
-    // song.ts:51 `fm.custom` leaves out sustain: a value written in
+    // song.ts:54 `fm.custom` leaves out sustain: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, sustain: 0 }),
-    // song.ts:51 `fm.custom` leaves out sustain: a cable written in
+    // song.ts:54 `fm.custom` leaves out sustain: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, sustain: wobble }),
-    // song.ts:51 `fm.custom` leaves out tone: a value written in
+    // song.ts:54 `fm.custom` leaves out tone: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, tone: 0.5 }),
-    // song.ts:51 `fm.custom` leaves out tone: a cable written in
+    // song.ts:54 `fm.custom` leaves out tone: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, tone: wobble }),
-    // song.ts:51 `fm.custom` leaves out velSens: a value written in
+    // song.ts:54 `fm.custom` leaves out velSens: a value written in
     fm.custom(lane.notes("fm"), { carrierA: 2, velSens: 0.7 }),
-    // song.ts:51 `fm.custom` leaves out velSens: a cable written in
+    // song.ts:54 `fm.custom` leaves out velSens: a cable written in
     fm.custom(lane.notes("fm"), { carrierA: 2, velSens: wobble }),
-    // song.ts:52 `fm.metal` leaves out decay: a value written in
+    // song.ts:55 `fm.metal` leaves out decay: a value written in
     fm.metal(lane.notes("metal"), { drop: semis(12), decay: 0.5 }),
-    // song.ts:52 `fm.metal` leaves out decay: a cable written in
+    // song.ts:55 `fm.metal` leaves out decay: a cable written in
     fm.metal(lane.notes("metal"), { drop: semis(12), decay: wobble }),
-    // song.ts:52 `fm.metal` leaves out feedback: a value written in
+    // song.ts:55 `fm.metal` leaves out feedback: a value written in
     fm.metal(lane.notes("metal"), { drop: semis(12), feedback: 0.35 }),
-    // song.ts:52 `fm.metal` leaves out feedback: a cable written in
+    // song.ts:55 `fm.metal` leaves out feedback: a cable written in
     fm.metal(lane.notes("metal"), { drop: semis(12), feedback: wobble }),
-    // song.ts:52 `fm.metal` leaves out tone: a value written in
+    // song.ts:55 `fm.metal` leaves out tone: a value written in
     fm.metal(lane.notes("metal"), { drop: semis(12), tone: 0.5 }),
-    // song.ts:52 `fm.metal` leaves out tone: a cable written in
+    // song.ts:55 `fm.metal` leaves out tone: a cable written in
     fm.metal(lane.notes("metal"), { drop: semis(12), tone: wobble }),
-    // song.ts:52 `fm.metal` leaves out velSens: a value written in
+    // song.ts:55 `fm.metal` leaves out velSens: a value written in
     fm.metal(lane.notes("metal"), { drop: semis(12), velSens: 0.5 }),
-    // song.ts:52 `fm.metal` leaves out velSens: a cable written in
+    // song.ts:55 `fm.metal` leaves out velSens: a cable written in
     fm.metal(lane.notes("metal"), { drop: semis(12), velSens: wobble }),
-    // song.ts:54 `drums.kit` leaves out drive: a value written in
+    // song.ts:57 `drums.kit` leaves out drive: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, drive: 0 }),
-    // song.ts:54 `drums.kit` leaves out drive: a cable written in
+    // song.ts:57 `drums.kit` leaves out drive: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, drive: wobble }),
-    // song.ts:54 `drums.kit` leaves out hatDecay: a value written in
+    // song.ts:57 `drums.kit` leaves out hatDecay: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, hatDecay: 0.045 }),
-    // song.ts:54 `drums.kit` leaves out hatDecay: a cable written in
+    // song.ts:57 `drums.kit` leaves out hatDecay: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, hatDecay: wobble }),
-    // song.ts:54 `drums.kit` leaves out hatTone: a value written in
+    // song.ts:57 `drums.kit` leaves out hatTone: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, hatTone: 8000 }),
-    // song.ts:54 `drums.kit` leaves out hatTone: a cable written in
+    // song.ts:57 `drums.kit` leaves out hatTone: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, hatTone: wobble }),
-    // song.ts:54 `drums.kit` leaves out kickDecay: a value written in
+    // song.ts:57 `drums.kit` leaves out kickDecay: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, kickDecay: 0.45 }),
-    // song.ts:54 `drums.kit` leaves out kickDecay: a cable written in
+    // song.ts:57 `drums.kit` leaves out kickDecay: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, kickDecay: wobble }),
-    // song.ts:54 `drums.kit` leaves out kickLevel: a value written in
+    // song.ts:57 `drums.kit` leaves out kickLevel: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, kickLevel: 0 }),
-    // song.ts:54 `drums.kit` leaves out kickLevel: a cable written in
+    // song.ts:57 `drums.kit` leaves out kickLevel: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, kickLevel: wobble }),
-    // song.ts:54 `drums.kit` leaves out openDecay: a value written in
+    // song.ts:57 `drums.kit` leaves out openDecay: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, openDecay: 0.45 }),
-    // song.ts:54 `drums.kit` leaves out openDecay: a cable written in
+    // song.ts:57 `drums.kit` leaves out openDecay: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, openDecay: wobble }),
-    // song.ts:54 `drums.kit` leaves out percLevel: a value written in
+    // song.ts:57 `drums.kit` leaves out percLevel: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, percLevel: 0 }),
-    // song.ts:54 `drums.kit` leaves out percLevel: a cable written in
+    // song.ts:57 `drums.kit` leaves out percLevel: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, percLevel: wobble }),
-    // song.ts:54 `drums.kit` leaves out punch: a value written in
+    // song.ts:57 `drums.kit` leaves out punch: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, punch: 0.5 }),
-    // song.ts:54 `drums.kit` leaves out punch: a cable written in
+    // song.ts:57 `drums.kit` leaves out punch: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, punch: wobble }),
-    // song.ts:54 `drums.kit` leaves out snap: a value written in
+    // song.ts:57 `drums.kit` leaves out snap: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, snap: 0.6 }),
-    // song.ts:54 `drums.kit` leaves out snap: a cable written in
+    // song.ts:57 `drums.kit` leaves out snap: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, snap: wobble }),
-    // song.ts:54 `drums.kit` leaves out snareLevel: a value written in
+    // song.ts:57 `drums.kit` leaves out snareLevel: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, snareLevel: 0 }),
-    // song.ts:54 `drums.kit` leaves out snareLevel: a cable written in
+    // song.ts:57 `drums.kit` leaves out snareLevel: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, snareLevel: wobble }),
-    // song.ts:54 `drums.kit` leaves out snareTune: a value written in
+    // song.ts:57 `drums.kit` leaves out snareTune: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, snareTune: 190 }),
-    // song.ts:54 `drums.kit` leaves out snareTune: a cable written in
+    // song.ts:57 `drums.kit` leaves out snareTune: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, snareTune: wobble }),
-    // song.ts:54 `drums.kit` leaves out tomLevel: a value written in
+    // song.ts:57 `drums.kit` leaves out tomLevel: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, tomLevel: 0 }),
-    // song.ts:54 `drums.kit` leaves out tomLevel: a cable written in
+    // song.ts:57 `drums.kit` leaves out tomLevel: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, tomLevel: wobble }),
-    // song.ts:54 `drums.kit` leaves out tomTune: a value written in
+    // song.ts:57 `drums.kit` leaves out tomTune: a value written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, tomTune: 130 }),
-    // song.ts:54 `drums.kit` leaves out tomTune: a cable written in
+    // song.ts:57 `drums.kit` leaves out tomTune: a cable written in
     drums.kit(lane.notes("kit"), { kickTune: 52, hatLevel: 3, tomTune: wobble }),
-    // song.ts:55 `drums.drum` leaves out drive: a value written in
-    drums.drum(lane.notes("boom"), { decay: 1.2, drive: 0 }),
-    // song.ts:55 `drums.drum` leaves out drive: a cable written in
-    drums.drum(lane.notes("boom"), { decay: 1.2, drive: wobble }),
-    // song.ts:55 `drums.drum` leaves out drum: a value written in
-    drums.drum(lane.notes("boom"), { decay: 1.2, drum: "kick" }),
-    // song.ts:55 `drums.drum` leaves out punch: a value written in
-    drums.drum(lane.notes("boom"), { decay: 1.2, punch: 0 }),
-    // song.ts:55 `drums.drum` leaves out punch: a cable written in
-    drums.drum(lane.notes("boom"), { decay: 1.2, punch: wobble }),
-    // song.ts:55 `drums.drum` leaves out tune: a value written in
-    drums.drum(lane.notes("boom"), { decay: 1.2, tune: 0 }),
-    // song.ts:55 `drums.drum` leaves out tune: a cable written in
-    drums.drum(lane.notes("boom"), { decay: 1.2, tune: wobble }),
-    // song.ts:56 `drums.drum` leaves out decay: a value written in
-    drums.drum(lane.notes("snare"), { drum: "snare", decay: 1 }),
-    // song.ts:56 `drums.drum` leaves out decay: a cable written in
-    drums.drum(lane.notes("snare"), { drum: "snare", decay: wobble }),
-    // song.ts:56 `drums.drum` leaves out drive: a value written in
-    drums.drum(lane.notes("snare"), { drum: "snare", drive: 0 }),
-    // song.ts:56 `drums.drum` leaves out drive: a cable written in
-    drums.drum(lane.notes("snare"), { drum: "snare", drive: wobble }),
-    // song.ts:56 `drums.drum` leaves out punch: a value written in
-    drums.drum(lane.notes("snare"), { drum: "snare", punch: 0 }),
-    // song.ts:56 `drums.drum` leaves out punch: a cable written in
-    drums.drum(lane.notes("snare"), { drum: "snare", punch: wobble }),
-    // song.ts:56 `drums.drum` leaves out tune: a value written in
-    drums.drum(lane.notes("snare"), { drum: "snare", tune: 0 }),
-    // song.ts:56 `drums.drum` leaves out tune: a cable written in
-    drums.drum(lane.notes("snare"), { drum: "snare", tune: wobble }),
-    // song.ts:57 `drums.drum` leaves out decay: a value written in
-    drums.drum(lane.notes("clap"), { drum: "clap", decay: 1 }),
-    // song.ts:57 `drums.drum` leaves out decay: a cable written in
-    drums.drum(lane.notes("clap"), { drum: "clap", decay: wobble }),
-    // song.ts:57 `drums.drum` leaves out drive: a value written in
-    drums.drum(lane.notes("clap"), { drum: "clap", drive: 0 }),
-    // song.ts:57 `drums.drum` leaves out drive: a cable written in
-    drums.drum(lane.notes("clap"), { drum: "clap", drive: wobble }),
-    // song.ts:57 `drums.drum` leaves out punch: a value written in
-    drums.drum(lane.notes("clap"), { drum: "clap", punch: 0 }),
-    // song.ts:57 `drums.drum` leaves out punch: a cable written in
-    drums.drum(lane.notes("clap"), { drum: "clap", punch: wobble }),
-    // song.ts:57 `drums.drum` leaves out tune: a value written in
-    drums.drum(lane.notes("clap"), { drum: "clap", tune: 0 }),
-    // song.ts:57 `drums.drum` leaves out tune: a cable written in
-    drums.drum(lane.notes("clap"), { drum: "clap", tune: wobble }),
     // song.ts:58 `drums.drum` leaves out drive: a value written in
-    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, drive: 0 }),
+    drums.drum(lane.notes("boom"), { decay: 1.2, drive: 0 }),
     // song.ts:58 `drums.drum` leaves out drive: a cable written in
-    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, drive: wobble }),
+    drums.drum(lane.notes("boom"), { decay: 1.2, drive: wobble }),
+    // song.ts:58 `drums.drum` leaves out drum: a value written in
+    drums.drum(lane.notes("boom"), { decay: 1.2, drum: "kick" }),
     // song.ts:58 `drums.drum` leaves out punch: a value written in
-    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, punch: 0 }),
+    drums.drum(lane.notes("boom"), { decay: 1.2, punch: 0 }),
     // song.ts:58 `drums.drum` leaves out punch: a cable written in
-    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, punch: wobble }),
+    drums.drum(lane.notes("boom"), { decay: 1.2, punch: wobble }),
     // song.ts:58 `drums.drum` leaves out tune: a value written in
-    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, tune: 0 }),
+    drums.drum(lane.notes("boom"), { decay: 1.2, tune: 0 }),
     // song.ts:58 `drums.drum` leaves out tune: a cable written in
-    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, tune: wobble }),
+    drums.drum(lane.notes("boom"), { decay: 1.2, tune: wobble }),
     // song.ts:59 `drums.drum` leaves out decay: a value written in
-    drums.drum(lane.notes("toms"), { drum: "tom", decay: 1 }),
+    drums.drum(lane.notes("snare"), { drum: "snare", decay: 1 }),
     // song.ts:59 `drums.drum` leaves out decay: a cable written in
-    drums.drum(lane.notes("toms"), { drum: "tom", decay: wobble }),
+    drums.drum(lane.notes("snare"), { drum: "snare", decay: wobble }),
     // song.ts:59 `drums.drum` leaves out drive: a value written in
-    drums.drum(lane.notes("toms"), { drum: "tom", drive: 0 }),
+    drums.drum(lane.notes("snare"), { drum: "snare", drive: 0 }),
     // song.ts:59 `drums.drum` leaves out drive: a cable written in
-    drums.drum(lane.notes("toms"), { drum: "tom", drive: wobble }),
+    drums.drum(lane.notes("snare"), { drum: "snare", drive: wobble }),
     // song.ts:59 `drums.drum` leaves out punch: a value written in
-    drums.drum(lane.notes("toms"), { drum: "tom", punch: 0 }),
+    drums.drum(lane.notes("snare"), { drum: "snare", punch: 0 }),
     // song.ts:59 `drums.drum` leaves out punch: a cable written in
-    drums.drum(lane.notes("toms"), { drum: "tom", punch: wobble }),
+    drums.drum(lane.notes("snare"), { drum: "snare", punch: wobble }),
     // song.ts:59 `drums.drum` leaves out tune: a value written in
-    drums.drum(lane.notes("toms"), { drum: "tom", tune: 0 }),
+    drums.drum(lane.notes("snare"), { drum: "snare", tune: 0 }),
     // song.ts:59 `drums.drum` leaves out tune: a cable written in
-    drums.drum(lane.notes("toms"), { drum: "tom", tune: wobble }),
+    drums.drum(lane.notes("snare"), { drum: "snare", tune: wobble }),
     // song.ts:60 `drums.drum` leaves out decay: a value written in
-    drums.drum(lane.notes("rim"), { drum: "rim", decay: 1 }),
+    drums.drum(lane.notes("clap"), { drum: "clap", decay: 1 }),
     // song.ts:60 `drums.drum` leaves out decay: a cable written in
-    drums.drum(lane.notes("rim"), { drum: "rim", decay: wobble }),
+    drums.drum(lane.notes("clap"), { drum: "clap", decay: wobble }),
     // song.ts:60 `drums.drum` leaves out drive: a value written in
-    drums.drum(lane.notes("rim"), { drum: "rim", drive: 0 }),
+    drums.drum(lane.notes("clap"), { drum: "clap", drive: 0 }),
     // song.ts:60 `drums.drum` leaves out drive: a cable written in
-    drums.drum(lane.notes("rim"), { drum: "rim", drive: wobble }),
+    drums.drum(lane.notes("clap"), { drum: "clap", drive: wobble }),
     // song.ts:60 `drums.drum` leaves out punch: a value written in
-    drums.drum(lane.notes("rim"), { drum: "rim", punch: 0 }),
+    drums.drum(lane.notes("clap"), { drum: "clap", punch: 0 }),
     // song.ts:60 `drums.drum` leaves out punch: a cable written in
-    drums.drum(lane.notes("rim"), { drum: "rim", punch: wobble }),
+    drums.drum(lane.notes("clap"), { drum: "clap", punch: wobble }),
     // song.ts:60 `drums.drum` leaves out tune: a value written in
-    drums.drum(lane.notes("rim"), { drum: "rim", tune: 0 }),
+    drums.drum(lane.notes("clap"), { drum: "clap", tune: 0 }),
     // song.ts:60 `drums.drum` leaves out tune: a cable written in
-    drums.drum(lane.notes("rim"), { drum: "rim", tune: wobble }),
-    // song.ts:61 `drums.drum` leaves out decay: a value written in
-    drums.drum(lane.notes("cowbell"), { drum: "cowbell", decay: 1 }),
-    // song.ts:61 `drums.drum` leaves out decay: a cable written in
-    drums.drum(lane.notes("cowbell"), { drum: "cowbell", decay: wobble }),
+    drums.drum(lane.notes("clap"), { drum: "clap", tune: wobble }),
     // song.ts:61 `drums.drum` leaves out drive: a value written in
-    drums.drum(lane.notes("cowbell"), { drum: "cowbell", drive: 0 }),
+    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, drive: 0 }),
     // song.ts:61 `drums.drum` leaves out drive: a cable written in
-    drums.drum(lane.notes("cowbell"), { drum: "cowbell", drive: wobble }),
+    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, drive: wobble }),
     // song.ts:61 `drums.drum` leaves out punch: a value written in
-    drums.drum(lane.notes("cowbell"), { drum: "cowbell", punch: 0 }),
+    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, punch: 0 }),
     // song.ts:61 `drums.drum` leaves out punch: a cable written in
-    drums.drum(lane.notes("cowbell"), { drum: "cowbell", punch: wobble }),
+    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, punch: wobble }),
     // song.ts:61 `drums.drum` leaves out tune: a value written in
-    drums.drum(lane.notes("cowbell"), { drum: "cowbell", tune: 0 }),
+    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, tune: 0 }),
     // song.ts:61 `drums.drum` leaves out tune: a cable written in
-    drums.drum(lane.notes("cowbell"), { drum: "cowbell", tune: wobble }),
+    drums.drum(lane.notes("hats2"), { drum: "hats", decay: 1.3, tune: wobble }),
     // song.ts:62 `drums.drum` leaves out decay: a value written in
-    drums.drum(lane.notes("crash"), { drum: "cymbal", decay: 1 }),
+    drums.drum(lane.notes("toms"), { drum: "tom", decay: 1 }),
     // song.ts:62 `drums.drum` leaves out decay: a cable written in
-    drums.drum(lane.notes("crash"), { drum: "cymbal", decay: wobble }),
+    drums.drum(lane.notes("toms"), { drum: "tom", decay: wobble }),
     // song.ts:62 `drums.drum` leaves out drive: a value written in
-    drums.drum(lane.notes("crash"), { drum: "cymbal", drive: 0 }),
+    drums.drum(lane.notes("toms"), { drum: "tom", drive: 0 }),
     // song.ts:62 `drums.drum` leaves out drive: a cable written in
-    drums.drum(lane.notes("crash"), { drum: "cymbal", drive: wobble }),
+    drums.drum(lane.notes("toms"), { drum: "tom", drive: wobble }),
     // song.ts:62 `drums.drum` leaves out punch: a value written in
-    drums.drum(lane.notes("crash"), { drum: "cymbal", punch: 0 }),
+    drums.drum(lane.notes("toms"), { drum: "tom", punch: 0 }),
     // song.ts:62 `drums.drum` leaves out punch: a cable written in
-    drums.drum(lane.notes("crash"), { drum: "cymbal", punch: wobble }),
+    drums.drum(lane.notes("toms"), { drum: "tom", punch: wobble }),
     // song.ts:62 `drums.drum` leaves out tune: a value written in
-    drums.drum(lane.notes("crash"), { drum: "cymbal", tune: 0 }),
+    drums.drum(lane.notes("toms"), { drum: "tom", tune: 0 }),
     // song.ts:62 `drums.drum` leaves out tune: a cable written in
-    drums.drum(lane.notes("crash"), { drum: "cymbal", tune: wobble }),
+    drums.drum(lane.notes("toms"), { drum: "tom", tune: wobble }),
     // song.ts:63 `drums.drum` leaves out decay: a value written in
-    drums.drum(lane.notes("shaker"), { drum: "shaker", decay: 1 }),
+    drums.drum(lane.notes("rim"), { drum: "rim", decay: 1 }),
     // song.ts:63 `drums.drum` leaves out decay: a cable written in
-    drums.drum(lane.notes("shaker"), { drum: "shaker", decay: wobble }),
+    drums.drum(lane.notes("rim"), { drum: "rim", decay: wobble }),
     // song.ts:63 `drums.drum` leaves out drive: a value written in
-    drums.drum(lane.notes("shaker"), { drum: "shaker", drive: 0 }),
+    drums.drum(lane.notes("rim"), { drum: "rim", drive: 0 }),
     // song.ts:63 `drums.drum` leaves out drive: a cable written in
-    drums.drum(lane.notes("shaker"), { drum: "shaker", drive: wobble }),
+    drums.drum(lane.notes("rim"), { drum: "rim", drive: wobble }),
     // song.ts:63 `drums.drum` leaves out punch: a value written in
-    drums.drum(lane.notes("shaker"), { drum: "shaker", punch: 0 }),
+    drums.drum(lane.notes("rim"), { drum: "rim", punch: 0 }),
     // song.ts:63 `drums.drum` leaves out punch: a cable written in
-    drums.drum(lane.notes("shaker"), { drum: "shaker", punch: wobble }),
+    drums.drum(lane.notes("rim"), { drum: "rim", punch: wobble }),
     // song.ts:63 `drums.drum` leaves out tune: a value written in
-    drums.drum(lane.notes("shaker"), { drum: "shaker", tune: 0 }),
+    drums.drum(lane.notes("rim"), { drum: "rim", tune: 0 }),
     // song.ts:63 `drums.drum` leaves out tune: a cable written in
+    drums.drum(lane.notes("rim"), { drum: "rim", tune: wobble }),
+    // song.ts:64 `drums.drum` leaves out decay: a value written in
+    drums.drum(lane.notes("cowbell"), { drum: "cowbell", decay: 1 }),
+    // song.ts:64 `drums.drum` leaves out decay: a cable written in
+    drums.drum(lane.notes("cowbell"), { drum: "cowbell", decay: wobble }),
+    // song.ts:64 `drums.drum` leaves out drive: a value written in
+    drums.drum(lane.notes("cowbell"), { drum: "cowbell", drive: 0 }),
+    // song.ts:64 `drums.drum` leaves out drive: a cable written in
+    drums.drum(lane.notes("cowbell"), { drum: "cowbell", drive: wobble }),
+    // song.ts:64 `drums.drum` leaves out punch: a value written in
+    drums.drum(lane.notes("cowbell"), { drum: "cowbell", punch: 0 }),
+    // song.ts:64 `drums.drum` leaves out punch: a cable written in
+    drums.drum(lane.notes("cowbell"), { drum: "cowbell", punch: wobble }),
+    // song.ts:64 `drums.drum` leaves out tune: a value written in
+    drums.drum(lane.notes("cowbell"), { drum: "cowbell", tune: 0 }),
+    // song.ts:64 `drums.drum` leaves out tune: a cable written in
+    drums.drum(lane.notes("cowbell"), { drum: "cowbell", tune: wobble }),
+    // song.ts:65 `drums.drum` leaves out decay: a value written in
+    drums.drum(lane.notes("crash"), { drum: "cymbal", decay: 1 }),
+    // song.ts:65 `drums.drum` leaves out decay: a cable written in
+    drums.drum(lane.notes("crash"), { drum: "cymbal", decay: wobble }),
+    // song.ts:65 `drums.drum` leaves out drive: a value written in
+    drums.drum(lane.notes("crash"), { drum: "cymbal", drive: 0 }),
+    // song.ts:65 `drums.drum` leaves out drive: a cable written in
+    drums.drum(lane.notes("crash"), { drum: "cymbal", drive: wobble }),
+    // song.ts:65 `drums.drum` leaves out punch: a value written in
+    drums.drum(lane.notes("crash"), { drum: "cymbal", punch: 0 }),
+    // song.ts:65 `drums.drum` leaves out punch: a cable written in
+    drums.drum(lane.notes("crash"), { drum: "cymbal", punch: wobble }),
+    // song.ts:65 `drums.drum` leaves out tune: a value written in
+    drums.drum(lane.notes("crash"), { drum: "cymbal", tune: 0 }),
+    // song.ts:65 `drums.drum` leaves out tune: a cable written in
+    drums.drum(lane.notes("crash"), { drum: "cymbal", tune: wobble }),
+    // song.ts:66 `drums.drum` leaves out decay: a value written in
+    drums.drum(lane.notes("shaker"), { drum: "shaker", decay: 1 }),
+    // song.ts:66 `drums.drum` leaves out decay: a cable written in
+    drums.drum(lane.notes("shaker"), { drum: "shaker", decay: wobble }),
+    // song.ts:66 `drums.drum` leaves out drive: a value written in
+    drums.drum(lane.notes("shaker"), { drum: "shaker", drive: 0 }),
+    // song.ts:66 `drums.drum` leaves out drive: a cable written in
+    drums.drum(lane.notes("shaker"), { drum: "shaker", drive: wobble }),
+    // song.ts:66 `drums.drum` leaves out punch: a value written in
+    drums.drum(lane.notes("shaker"), { drum: "shaker", punch: 0 }),
+    // song.ts:66 `drums.drum` leaves out punch: a cable written in
+    drums.drum(lane.notes("shaker"), { drum: "shaker", punch: wobble }),
+    // song.ts:66 `drums.drum` leaves out tune: a value written in
+    drums.drum(lane.notes("shaker"), { drum: "shaker", tune: 0 }),
+    // song.ts:66 `drums.drum` leaves out tune: a cable written in
     drums.drum(lane.notes("shaker"), { drum: "shaker", tune: wobble }),
-    // song.ts:65 `sampler` leaves out attack: a value written in
+    // song.ts:68 `sampler` leaves out attack: a value written in
     sampler(lane.notes("chops"), { tune: 2, mode: "gate", attack: 0 }),
-    // song.ts:65 `sampler` leaves out attack: a cable written in
+    // song.ts:68 `sampler` leaves out attack: a cable written in
     sampler(lane.notes("chops"), { tune: 2, mode: "gate", attack: wobble }),
-    // song.ts:65 `sampler` leaves out level: a value written in
+    // song.ts:68 `sampler` leaves out level: a value written in
     sampler(lane.notes("chops"), { tune: 2, mode: "gate", level: 0 }),
-    // song.ts:65 `sampler` leaves out level: a cable written in
+    // song.ts:68 `sampler` leaves out level: a cable written in
     sampler(lane.notes("chops"), { tune: 2, mode: "gate", level: wobble }),
-    // song.ts:65 `sampler` leaves out release: a value written in
+    // song.ts:68 `sampler` leaves out release: a value written in
     sampler(lane.notes("chops"), { tune: 2, mode: "gate", release: 0.05 }),
-    // song.ts:65 `sampler` leaves out release: a cable written in
+    // song.ts:68 `sampler` leaves out release: a cable written in
     sampler(lane.notes("chops"), { tune: 2, mode: "gate", release: wobble }),
-    // song.ts:65 `sampler` leaves out velocity: a value written in
+    // song.ts:68 `sampler` leaves out velocity: a value written in
     sampler(lane.notes("chops"), { tune: 2, mode: "gate", velocity: 1 }),
-    // song.ts:65 `sampler` leaves out velocity: a cable written in
+    // song.ts:68 `sampler` leaves out velocity: a cable written in
     sampler(lane.notes("chops"), { tune: 2, mode: "gate", velocity: wobble }),
-    // song.ts:66 `pump` leaves out shape: a value written in
+    // song.ts:69 `pump` leaves out shape: a value written in
     pump(
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3,
     }),
     { depth: -6, rate: "1/8", shape: 0.5 },
   ),
-    // song.ts:66 `pump` leaves out shape: a cable written in
+    // song.ts:69 `pump` leaves out shape: a cable written in
     pump(
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3,
     }),
     { depth: -6, rate: "1/8", shape: wobble },
   ),
-    // song.ts:67 `multiband` leaves out highAttack: a value written in
+    // song.ts:70 `multiband` leaves out highAttack: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highAttack: 0.005,
     }),
-    // song.ts:67 `multiband` leaves out highAttack: a cable written in
+    // song.ts:70 `multiband` leaves out highAttack: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highAttack: wobble,
     }),
-    // song.ts:67 `multiband` leaves out highGain: a value written in
+    // song.ts:70 `multiband` leaves out highGain: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highGain: 0,
     }),
-    // song.ts:67 `multiband` leaves out highGain: a cable written in
+    // song.ts:70 `multiband` leaves out highGain: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highGain: wobble,
     }),
-    // song.ts:67 `multiband` leaves out highRatio: a value written in
+    // song.ts:70 `multiband` leaves out highRatio: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highRatio: 2,
     }),
-    // song.ts:67 `multiband` leaves out highRatio: a cable written in
+    // song.ts:70 `multiband` leaves out highRatio: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highRatio: wobble,
     }),
-    // song.ts:67 `multiband` leaves out highRelease: a value written in
+    // song.ts:70 `multiband` leaves out highRelease: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highRelease: 0.1,
     }),
-    // song.ts:67 `multiband` leaves out highRelease: a cable written in
+    // song.ts:70 `multiband` leaves out highRelease: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highRelease: wobble,
     }),
-    // song.ts:67 `multiband` leaves out highThreshold: a value written in
+    // song.ts:70 `multiband` leaves out highThreshold: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highThreshold: -18,
     }),
-    // song.ts:67 `multiband` leaves out highThreshold: a cable written in
+    // song.ts:70 `multiband` leaves out highThreshold: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, highThreshold: wobble,
     }),
-    // song.ts:67 `multiband` leaves out lowAttack: a value written in
+    // song.ts:70 `multiband` leaves out lowAttack: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowAttack: 0.02,
     }),
-    // song.ts:67 `multiband` leaves out lowAttack: a cable written in
+    // song.ts:70 `multiband` leaves out lowAttack: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowAttack: wobble,
     }),
-    // song.ts:67 `multiband` leaves out lowGain: a value written in
+    // song.ts:70 `multiband` leaves out lowGain: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowGain: 0,
     }),
-    // song.ts:67 `multiband` leaves out lowGain: a cable written in
+    // song.ts:70 `multiband` leaves out lowGain: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowGain: wobble,
     }),
-    // song.ts:67 `multiband` leaves out lowMid: a value written in
+    // song.ts:70 `multiband` leaves out lowMid: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowMid: 200,
     }),
-    // song.ts:67 `multiband` leaves out lowMid: a cable written in
+    // song.ts:70 `multiband` leaves out lowMid: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowMid: wobble,
     }),
-    // song.ts:67 `multiband` leaves out lowRelease: a value written in
+    // song.ts:70 `multiband` leaves out lowRelease: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowRelease: 0.2,
     }),
-    // song.ts:67 `multiband` leaves out lowRelease: a cable written in
+    // song.ts:70 `multiband` leaves out lowRelease: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowRelease: wobble,
     }),
-    // song.ts:67 `multiband` leaves out lowThreshold: a value written in
+    // song.ts:70 `multiband` leaves out lowThreshold: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowThreshold: -18,
     }),
-    // song.ts:67 `multiband` leaves out lowThreshold: a cable written in
+    // song.ts:70 `multiband` leaves out lowThreshold: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, lowThreshold: wobble,
     }),
-    // song.ts:67 `multiband` leaves out midAttack: a value written in
+    // song.ts:70 `multiband` leaves out midAttack: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midAttack: 0.01,
     }),
-    // song.ts:67 `multiband` leaves out midAttack: a cable written in
+    // song.ts:70 `multiband` leaves out midAttack: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midAttack: wobble,
     }),
-    // song.ts:67 `multiband` leaves out midGain: a value written in
+    // song.ts:70 `multiband` leaves out midGain: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midGain: 0,
     }),
-    // song.ts:67 `multiband` leaves out midGain: a cable written in
+    // song.ts:70 `multiband` leaves out midGain: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midGain: wobble,
     }),
-    // song.ts:67 `multiband` leaves out midHigh: a value written in
+    // song.ts:70 `multiband` leaves out midHigh: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midHigh: 2500,
     }),
-    // song.ts:67 `multiband` leaves out midHigh: a cable written in
+    // song.ts:70 `multiband` leaves out midHigh: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midHigh: wobble,
     }),
-    // song.ts:67 `multiband` leaves out midRatio: a value written in
+    // song.ts:70 `multiband` leaves out midRatio: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midRatio: 2,
     }),
-    // song.ts:67 `multiband` leaves out midRatio: a cable written in
+    // song.ts:70 `multiband` leaves out midRatio: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midRatio: wobble,
     }),
-    // song.ts:67 `multiband` leaves out midRelease: a value written in
+    // song.ts:70 `multiband` leaves out midRelease: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midRelease: 0.15,
     }),
-    // song.ts:67 `multiband` leaves out midRelease: a cable written in
+    // song.ts:70 `multiband` leaves out midRelease: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midRelease: wobble,
     }),
-    // song.ts:67 `multiband` leaves out midThreshold: a value written in
+    // song.ts:70 `multiband` leaves out midThreshold: a value written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midThreshold: -18,
     }),
-    // song.ts:67 `multiband` leaves out midThreshold: a cable written in
+    // song.ts:70 `multiband` leaves out midThreshold: a cable written in
     multiband(deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4 }), {
       lowRatio: 3, midThreshold: wobble,
     }),
-    // song.ts:67 `deesser` leaves out freq: a value written in
+    // song.ts:70 `deesser` leaves out freq: a value written in
     deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4, freq: 6000 }),
-    // song.ts:67 `deesser` leaves out freq: a cable written in
+    // song.ts:70 `deesser` leaves out freq: a cable written in
     deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4, freq: wobble }),
-    // song.ts:67 `deesser` leaves out threshold: a value written in
+    // song.ts:70 `deesser` leaves out threshold: a value written in
     deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4, threshold: -30 }),
-    // song.ts:67 `deesser` leaves out threshold: a cable written in
+    // song.ts:70 `deesser` leaves out threshold: a cable written in
     deesser(transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4 }), { amount: 4, threshold: wobble }),
-    // song.ts:67 `transient` leaves out sustain: a value written in
+    // song.ts:70 `transient` leaves out sustain: a value written in
     transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4, sustain: 0 }),
-    // song.ts:67 `transient` leaves out sustain: a cable written in
+    // song.ts:70 `transient` leaves out sustain: a cable written in
     transient(gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30 }), { attack: 4, sustain: wobble }),
-    // song.ts:67 `gate` leaves out attack: a value written in
+    // song.ts:70 `gate` leaves out attack: a value written in
     gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30, attack: 0.001 }),
-    // song.ts:67 `gate` leaves out attack: a cable written in
+    // song.ts:70 `gate` leaves out attack: a cable written in
     gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30, attack: wobble }),
-    // song.ts:67 `gate` leaves out hold: a value written in
+    // song.ts:70 `gate` leaves out hold: a value written in
     gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30, hold: 0.05 }),
-    // song.ts:67 `gate` leaves out hold: a cable written in
+    // song.ts:70 `gate` leaves out hold: a cable written in
     gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30, hold: wobble }),
-    // song.ts:67 `gate` leaves out range: a value written in
+    // song.ts:70 `gate` leaves out range: a value written in
     gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30, range: -80 }),
-    // song.ts:67 `gate` leaves out range: a cable written in
+    // song.ts:70 `gate` leaves out range: a cable written in
     gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30, range: wobble }),
-    // song.ts:67 `gate` leaves out release: a value written in
+    // song.ts:70 `gate` leaves out release: a value written in
     gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30, release: 0.1 }),
-    // song.ts:67 `gate` leaves out release: a cable written in
+    // song.ts:70 `gate` leaves out release: a cable written in
     gate(eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf" }), hit, { threshold: -30, release: wobble }),
-    // song.ts:67 `eq` leaves out freq1: a value written in
+    // song.ts:70 `eq` leaves out freq1: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq1: 30 }),
-    // song.ts:67 `eq` leaves out freq1: a cable written in
+    // song.ts:70 `eq` leaves out freq1: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq1: wobble }),
-    // song.ts:67 `eq` leaves out freq2: a value written in
+    // song.ts:70 `eq` leaves out freq2: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq2: 100 }),
-    // song.ts:67 `eq` leaves out freq2: a cable written in
+    // song.ts:70 `eq` leaves out freq2: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq2: wobble }),
-    // song.ts:67 `eq` leaves out freq4: a value written in
+    // song.ts:70 `eq` leaves out freq4: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq4: 1000 }),
-    // song.ts:67 `eq` leaves out freq4: a cable written in
+    // song.ts:70 `eq` leaves out freq4: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq4: wobble }),
-    // song.ts:67 `eq` leaves out freq5: a value written in
+    // song.ts:70 `eq` leaves out freq5: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq5: 2500 }),
-    // song.ts:67 `eq` leaves out freq5: a cable written in
+    // song.ts:70 `eq` leaves out freq5: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq5: wobble }),
-    // song.ts:67 `eq` leaves out freq6: a value written in
+    // song.ts:70 `eq` leaves out freq6: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq6: 6000 }),
-    // song.ts:67 `eq` leaves out freq6: a cable written in
+    // song.ts:70 `eq` leaves out freq6: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq6: wobble }),
-    // song.ts:67 `eq` leaves out freq7: a value written in
+    // song.ts:70 `eq` leaves out freq7: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq7: 10000 }),
-    // song.ts:67 `eq` leaves out freq7: a cable written in
+    // song.ts:70 `eq` leaves out freq7: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq7: wobble }),
-    // song.ts:67 `eq` leaves out freq8: a value written in
+    // song.ts:70 `eq` leaves out freq8: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq8: 18000 }),
-    // song.ts:67 `eq` leaves out freq8: a cable written in
+    // song.ts:70 `eq` leaves out freq8: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", freq8: wobble }),
-    // song.ts:67 `eq` leaves out gain1: a value written in
+    // song.ts:70 `eq` leaves out gain1: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain1: 0 }),
-    // song.ts:67 `eq` leaves out gain1: a cable written in
+    // song.ts:70 `eq` leaves out gain1: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain1: wobble }),
-    // song.ts:67 `eq` leaves out gain2: a value written in
+    // song.ts:70 `eq` leaves out gain2: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain2: 0 }),
-    // song.ts:67 `eq` leaves out gain2: a cable written in
+    // song.ts:70 `eq` leaves out gain2: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain2: wobble }),
-    // song.ts:67 `eq` leaves out gain4: a value written in
+    // song.ts:70 `eq` leaves out gain4: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain4: 0 }),
-    // song.ts:67 `eq` leaves out gain4: a cable written in
+    // song.ts:70 `eq` leaves out gain4: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain4: wobble }),
-    // song.ts:67 `eq` leaves out gain5: a value written in
+    // song.ts:70 `eq` leaves out gain5: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain5: 0 }),
-    // song.ts:67 `eq` leaves out gain5: a cable written in
+    // song.ts:70 `eq` leaves out gain5: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain5: wobble }),
-    // song.ts:67 `eq` leaves out gain6: a value written in
+    // song.ts:70 `eq` leaves out gain6: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain6: 0 }),
-    // song.ts:67 `eq` leaves out gain6: a cable written in
+    // song.ts:70 `eq` leaves out gain6: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain6: wobble }),
-    // song.ts:67 `eq` leaves out gain7: a value written in
+    // song.ts:70 `eq` leaves out gain7: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain7: 0 }),
-    // song.ts:67 `eq` leaves out gain7: a cable written in
+    // song.ts:70 `eq` leaves out gain7: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain7: wobble }),
-    // song.ts:67 `eq` leaves out gain8: a value written in
+    // song.ts:70 `eq` leaves out gain8: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain8: 0 }),
-    // song.ts:67 `eq` leaves out gain8: a cable written in
+    // song.ts:70 `eq` leaves out gain8: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", gain8: wobble }),
-    // song.ts:67 `eq` leaves out on2: a value written in
+    // song.ts:70 `eq` leaves out on2: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", on2: true }),
-    // song.ts:67 `eq` leaves out on3: a value written in
+    // song.ts:70 `eq` leaves out on3: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", on3: true }),
-    // song.ts:67 `eq` leaves out on4: a value written in
+    // song.ts:70 `eq` leaves out on4: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", on4: true }),
-    // song.ts:67 `eq` leaves out on5: a value written in
+    // song.ts:70 `eq` leaves out on5: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", on5: true }),
-    // song.ts:67 `eq` leaves out on6: a value written in
+    // song.ts:70 `eq` leaves out on6: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", on6: true }),
-    // song.ts:67 `eq` leaves out on7: a value written in
+    // song.ts:70 `eq` leaves out on7: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", on7: true }),
-    // song.ts:67 `eq` leaves out on8: a value written in
+    // song.ts:70 `eq` leaves out on8: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", on8: false }),
-    // song.ts:67 `eq` leaves out q1: a value written in
+    // song.ts:70 `eq` leaves out q1: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q1: 0.71 }),
-    // song.ts:67 `eq` leaves out q1: a cable written in
+    // song.ts:70 `eq` leaves out q1: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q1: wobble }),
-    // song.ts:67 `eq` leaves out q2: a value written in
+    // song.ts:70 `eq` leaves out q2: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q2: 0.71 }),
-    // song.ts:67 `eq` leaves out q2: a cable written in
+    // song.ts:70 `eq` leaves out q2: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q2: wobble }),
-    // song.ts:67 `eq` leaves out q3: a value written in
+    // song.ts:70 `eq` leaves out q3: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q3: 1 }),
-    // song.ts:67 `eq` leaves out q3: a cable written in
+    // song.ts:70 `eq` leaves out q3: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q3: wobble }),
-    // song.ts:67 `eq` leaves out q4: a value written in
+    // song.ts:70 `eq` leaves out q4: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q4: 1 }),
-    // song.ts:67 `eq` leaves out q4: a cable written in
+    // song.ts:70 `eq` leaves out q4: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q4: wobble }),
-    // song.ts:67 `eq` leaves out q5: a value written in
+    // song.ts:70 `eq` leaves out q5: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q5: 1 }),
-    // song.ts:67 `eq` leaves out q5: a cable written in
+    // song.ts:70 `eq` leaves out q5: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q5: wobble }),
-    // song.ts:67 `eq` leaves out q6: a value written in
+    // song.ts:70 `eq` leaves out q6: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q6: 1 }),
-    // song.ts:67 `eq` leaves out q6: a cable written in
+    // song.ts:70 `eq` leaves out q6: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q6: wobble }),
-    // song.ts:67 `eq` leaves out q7: a value written in
+    // song.ts:70 `eq` leaves out q7: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q7: 0.71 }),
-    // song.ts:67 `eq` leaves out q7: a cable written in
+    // song.ts:70 `eq` leaves out q7: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q7: wobble }),
-    // song.ts:67 `eq` leaves out q8: a value written in
+    // song.ts:70 `eq` leaves out q8: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q8: 0.71 }),
-    // song.ts:67 `eq` leaves out q8: a cable written in
+    // song.ts:70 `eq` leaves out q8: a cable written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", q8: wobble }),
-    // song.ts:67 `eq` leaves out shape1: a value written in
+    // song.ts:70 `eq` leaves out shape1: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", shape1: "low cut" }),
-    // song.ts:67 `eq` leaves out shape2: a value written in
+    // song.ts:70 `eq` leaves out shape2: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", shape2: "low shelf" }),
-    // song.ts:67 `eq` leaves out shape3: a value written in
+    // song.ts:70 `eq` leaves out shape3: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", shape3: "bell" }),
-    // song.ts:67 `eq` leaves out shape4: a value written in
+    // song.ts:70 `eq` leaves out shape4: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", shape4: "bell" }),
-    // song.ts:67 `eq` leaves out shape5: a value written in
+    // song.ts:70 `eq` leaves out shape5: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", shape5: "bell" }),
-    // song.ts:67 `eq` leaves out shape6: a value written in
+    // song.ts:70 `eq` leaves out shape6: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", shape6: "bell" }),
-    // song.ts:67 `eq` leaves out shape7: a value written in
+    // song.ts:70 `eq` leaves out shape7: a value written in
     eq(tones, { freq3: wobble, gain3: 3, on1: true, shape8: "high shelf", shape7: "high shelf" }),
-    // song.ts:72 `wavetable` leaves out attack: a value written in
+    // song.ts:75 `wavetable` leaves out attack: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, attack: 0.005 }),
-    // song.ts:72 `wavetable` leaves out attack: a cable written in
+    // song.ts:75 `wavetable` leaves out attack: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, attack: wobble }),
-    // song.ts:72 `wavetable` leaves out cutoff: a value written in
+    // song.ts:75 `wavetable` leaves out cutoff: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, cutoff: 8000 }),
-    // song.ts:72 `wavetable` leaves out cutoff: a cable written in
+    // song.ts:75 `wavetable` leaves out cutoff: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, cutoff: wobble }),
-    // song.ts:72 `wavetable` leaves out decay: a value written in
+    // song.ts:75 `wavetable` leaves out decay: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, decay: 0.5 }),
-    // song.ts:72 `wavetable` leaves out decay: a cable written in
+    // song.ts:75 `wavetable` leaves out decay: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, decay: wobble }),
-    // song.ts:72 `wavetable` leaves out detune: a value written in
+    // song.ts:75 `wavetable` leaves out detune: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, detune: 0.1 }),
-    // song.ts:72 `wavetable` leaves out detune: a cable written in
+    // song.ts:75 `wavetable` leaves out detune: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, detune: wobble }),
-    // song.ts:72 `wavetable` leaves out filterAttack: a value written in
+    // song.ts:75 `wavetable` leaves out filterAttack: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterAttack: 0.005 }),
-    // song.ts:72 `wavetable` leaves out filterAttack: a cable written in
+    // song.ts:75 `wavetable` leaves out filterAttack: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterAttack: wobble }),
-    // song.ts:72 `wavetable` leaves out filterDecay: a value written in
+    // song.ts:75 `wavetable` leaves out filterDecay: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterDecay: 0.3 }),
-    // song.ts:72 `wavetable` leaves out filterDecay: a cable written in
+    // song.ts:75 `wavetable` leaves out filterDecay: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterDecay: wobble }),
-    // song.ts:72 `wavetable` leaves out filterEnv: a value written in
+    // song.ts:75 `wavetable` leaves out filterEnv: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterEnv: 0 }),
-    // song.ts:72 `wavetable` leaves out filterEnv: a cable written in
+    // song.ts:75 `wavetable` leaves out filterEnv: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterEnv: wobble }),
-    // song.ts:72 `wavetable` leaves out filterRelease: a value written in
+    // song.ts:75 `wavetable` leaves out filterRelease: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterRelease: 0.3 }),
-    // song.ts:72 `wavetable` leaves out filterRelease: a cable written in
+    // song.ts:75 `wavetable` leaves out filterRelease: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterRelease: wobble }),
-    // song.ts:72 `wavetable` leaves out filterSustain: a value written in
+    // song.ts:75 `wavetable` leaves out filterSustain: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterSustain: 0 }),
-    // song.ts:72 `wavetable` leaves out filterSustain: a cable written in
+    // song.ts:75 `wavetable` leaves out filterSustain: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, filterSustain: wobble }),
-    // song.ts:72 `wavetable` leaves out glide: a value written in
+    // song.ts:75 `wavetable` leaves out glide: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, glide: 0.05 }),
-    // song.ts:72 `wavetable` leaves out glide: a cable written in
+    // song.ts:75 `wavetable` leaves out glide: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, glide: wobble }),
-    // song.ts:72 `wavetable` leaves out keytrack: a value written in
+    // song.ts:75 `wavetable` leaves out keytrack: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, keytrack: 0 }),
-    // song.ts:72 `wavetable` leaves out keytrack: a cable written in
+    // song.ts:75 `wavetable` leaves out keytrack: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, keytrack: wobble }),
-    // song.ts:72 `wavetable` leaves out level: a value written in
+    // song.ts:75 `wavetable` leaves out level: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, level: 0 }),
-    // song.ts:72 `wavetable` leaves out level: a cable written in
+    // song.ts:75 `wavetable` leaves out level: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, level: wobble }),
-    // song.ts:72 `wavetable` leaves out levelA: a value written in
+    // song.ts:75 `wavetable` leaves out levelA: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, levelA: 1 }),
-    // song.ts:72 `wavetable` leaves out levelA: a cable written in
+    // song.ts:75 `wavetable` leaves out levelA: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, levelA: wobble }),
-    // song.ts:72 `wavetable` leaves out levelB: a value written in
+    // song.ts:75 `wavetable` leaves out levelB: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, levelB: 0 }),
-    // song.ts:72 `wavetable` leaves out levelB: a cable written in
+    // song.ts:75 `wavetable` leaves out levelB: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, levelB: wobble }),
-    // song.ts:72 `wavetable` leaves out lfoCutoff: a value written in
+    // song.ts:75 `wavetable` leaves out lfoCutoff: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, lfoCutoff: 0 }),
-    // song.ts:72 `wavetable` leaves out lfoCutoff: a cable written in
+    // song.ts:75 `wavetable` leaves out lfoCutoff: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, lfoCutoff: wobble }),
-    // song.ts:72 `wavetable` leaves out lfoPosition: a value written in
+    // song.ts:75 `wavetable` leaves out lfoPosition: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, lfoPosition: 0 }),
-    // song.ts:72 `wavetable` leaves out lfoPosition: a cable written in
+    // song.ts:75 `wavetable` leaves out lfoPosition: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, lfoPosition: wobble }),
-    // song.ts:72 `wavetable` leaves out lfoRate: a value written in
+    // song.ts:75 `wavetable` leaves out lfoRate: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, lfoRate: 2 }),
-    // song.ts:72 `wavetable` leaves out lfoRate: a cable written in
+    // song.ts:75 `wavetable` leaves out lfoRate: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, lfoRate: wobble }),
-    // song.ts:72 `wavetable` leaves out pitchA: a value written in
+    // song.ts:75 `wavetable` leaves out pitchA: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, pitchA: 0 }),
-    // song.ts:72 `wavetable` leaves out pitchA: a cable written in
+    // song.ts:75 `wavetable` leaves out pitchA: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, pitchA: wobble }),
-    // song.ts:72 `wavetable` leaves out pitchB: a value written in
+    // song.ts:75 `wavetable` leaves out pitchB: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, pitchB: 0 }),
-    // song.ts:72 `wavetable` leaves out pitchB: a cable written in
+    // song.ts:75 `wavetable` leaves out pitchB: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, pitchB: wobble }),
-    // song.ts:72 `wavetable` leaves out positionB: a value written in
+    // song.ts:75 `wavetable` leaves out positionB: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, positionB: 0 }),
-    // song.ts:72 `wavetable` leaves out positionB: a cable written in
+    // song.ts:75 `wavetable` leaves out positionB: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, positionB: wobble }),
-    // song.ts:72 `wavetable` leaves out q: a value written in
+    // song.ts:75 `wavetable` leaves out q: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, q: 0.7 }),
-    // song.ts:72 `wavetable` leaves out q: a cable written in
+    // song.ts:75 `wavetable` leaves out q: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, q: wobble }),
-    // song.ts:72 `wavetable` leaves out release: a value written in
+    // song.ts:75 `wavetable` leaves out release: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, release: 0.3 }),
-    // song.ts:72 `wavetable` leaves out release: a cable written in
+    // song.ts:75 `wavetable` leaves out release: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, release: wobble }),
-    // song.ts:72 `wavetable` leaves out spread: a value written in
+    // song.ts:75 `wavetable` leaves out spread: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, spread: 0.5 }),
-    // song.ts:72 `wavetable` leaves out spread: a cable written in
+    // song.ts:75 `wavetable` leaves out spread: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, spread: wobble }),
-    // song.ts:72 `wavetable` leaves out sustain: a value written in
+    // song.ts:75 `wavetable` leaves out sustain: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, sustain: 0.8 }),
-    // song.ts:72 `wavetable` leaves out sustain: a cable written in
+    // song.ts:75 `wavetable` leaves out sustain: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, sustain: wobble }),
-    // song.ts:72 `wavetable` leaves out velSens: a value written in
+    // song.ts:75 `wavetable` leaves out velSens: a value written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, velSens: 0.5 }),
-    // song.ts:72 `wavetable` leaves out velSens: a cable written in
+    // song.ts:75 `wavetable` leaves out velSens: a cable written in
     wavetable(lane.notes("tables"), { tableA: "vowels", positionA: level, filter: "bandpass", unison: 3, velSens: wobble }),
-    // song.ts:73 `tune` leaves out formant: a value written in
+    // song.ts:76 `tune` leaves out formant: a value written in
     tune(lowpass(buzz, 1500), { glide: 0, amount: 0.8, formant: 0 }),
-    // song.ts:73 `tune` leaves out formant: a cable written in
+    // song.ts:76 `tune` leaves out formant: a cable written in
     tune(lowpass(buzz, 1500), { glide: 0, amount: 0.8, formant: wobble }),
-    // song.ts:73 `lowpass` leaves out q: a value written in
+    // song.ts:76 `lowpass` leaves out q: a value written in
     lowpass(buzz, 1500, 0.707),
-    // song.ts:73 `lowpass` leaves out q: a cable written in
+    // song.ts:76 `lowpass` leaves out q: a cable written in
     lowpass(buzz, 1500, wobble),
-    // song.ts:74 `synth.pluck` leaves out attack: a value written in
+    // song.ts:77 `synth.pluck` leaves out attack: a value written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { attack: 0.003 }),
-    // song.ts:74 `synth.pluck` leaves out attack: a cable written in
+    // song.ts:77 `synth.pluck` leaves out attack: a cable written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { attack: wobble }),
-    // song.ts:74 `synth.pluck` leaves out brightness: a value written in
+    // song.ts:77 `synth.pluck` leaves out brightness: a value written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { brightness: 4500 }),
-    // song.ts:74 `synth.pluck` leaves out brightness: a cable written in
+    // song.ts:77 `synth.pluck` leaves out brightness: a cable written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { brightness: wobble }),
-    // song.ts:74 `synth.pluck` leaves out decay: a value written in
+    // song.ts:77 `synth.pluck` leaves out decay: a value written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { decay: 0.45 }),
-    // song.ts:74 `synth.pluck` leaves out decay: a cable written in
+    // song.ts:77 `synth.pluck` leaves out decay: a cable written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { decay: wobble }),
-    // song.ts:74 `synth.pluck` leaves out release: a value written in
+    // song.ts:77 `synth.pluck` leaves out release: a value written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { release: 0.25 }),
-    // song.ts:74 `synth.pluck` leaves out release: a cable written in
+    // song.ts:77 `synth.pluck` leaves out release: a cable written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { release: wobble }),
-    // song.ts:74 `synth.pluck` leaves out shape: a value written in
+    // song.ts:77 `synth.pluck` leaves out shape: a value written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { shape: "saw" }),
-    // song.ts:74 `synth.pluck` leaves out spread: a value written in
+    // song.ts:77 `synth.pluck` leaves out spread: a value written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { spread: 0.85 }),
-    // song.ts:74 `synth.pluck` leaves out spread: a cable written in
+    // song.ts:77 `synth.pluck` leaves out spread: a cable written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { spread: wobble }),
-    // song.ts:74 `synth.pluck` leaves out sustain: a value written in
+    // song.ts:77 `synth.pluck` leaves out sustain: a value written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { sustain: 0 }),
-    // song.ts:74 `synth.pluck` leaves out sustain: a cable written in
+    // song.ts:77 `synth.pluck` leaves out sustain: a cable written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { sustain: wobble }),
-    // song.ts:74 `synth.pluck` leaves out velSens: a value written in
+    // song.ts:77 `synth.pluck` leaves out velSens: a value written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { velSens: 0.5 }),
-    // song.ts:74 `synth.pluck` leaves out velSens: a cable written in
+    // song.ts:77 `synth.pluck` leaves out velSens: a cable written in
     synth.pluck(echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2 }), { velSens: wobble }),
-    // song.ts:74 `echo` leaves out fall: a value written in
+    // song.ts:77 `echo` leaves out fall: a value written in
     echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2, fall: 0.3 }),
-    // song.ts:74 `echo` leaves out pitch: a value written in
+    // song.ts:77 `echo` leaves out pitch: a value written in
     echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2, pitch: 0 }),
-    // song.ts:74 `echo` leaves out time: a value written in
+    // song.ts:77 `echo` leaves out time: a value written in
     echo(arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5 }), { repeats: 2, time: "1/8" }),
-    // song.ts:74 `arp` leaves out hold: a value written in
+    // song.ts:77 `arp` leaves out hold: a value written in
     arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5, hold: false }),
-    // song.ts:74 `arp` leaves out style: a value written in
+    // song.ts:77 `arp` leaves out style: a value written in
     arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5, style: "up" }),
-    // song.ts:74 `arp` leaves out swing: a value written in
+    // song.ts:77 `arp` leaves out swing: a value written in
     arp(chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1 }), { rate: "1/8", octaves: "2", gate: 0.5, swing: 0.5 }),
-    // song.ts:74 `chord` leaves out inKey: a value written in
+    // song.ts:77 `chord` leaves out inKey: a value written in
     chord(lockToKey(lane.notes("noted"), { shift: 1 }), { shape: "7th", inversion: 1, inKey: true }),
-    // song.ts:75 `voiceChanger` leaves out formant: a value written in
+    // song.ts:78 `voiceChanger` leaves out formant: a value written in
     voiceChanger(lowpass(pulse, 900), { pitch: -5, formant: 0 }),
-    // song.ts:75 `voiceChanger` leaves out formant: a cable written in
+    // song.ts:78 `voiceChanger` leaves out formant: a cable written in
     voiceChanger(lowpass(pulse, 900), { pitch: -5, formant: wobble }),
-    // song.ts:75 `lowpass` leaves out q: a value written in
+    // song.ts:78 `lowpass` leaves out q: a value written in
     lowpass(pulse, 900, 0.707),
-    // song.ts:75 `lowpass` leaves out q: a cable written in
+    // song.ts:78 `lowpass` leaves out q: a cable written in
     lowpass(pulse, 900, wobble),
-    // song.ts:76 `vocoder` leaves out smooth: a value written in
+    // song.ts:79 `vocoder` leaves out smooth: a value written in
     vocoder(buzz, changed, { clarity: level, formant: -3, smooth: 0.05 }),
-    // song.ts:76 `vocoder` leaves out smooth: a cable written in
+    // song.ts:79 `vocoder` leaves out smooth: a cable written in
     vocoder(buzz, changed, { clarity: level, formant: -3, smooth: wobble }),
-    // song.ts:77 `clip` leaves out ceiling: a value written in
+    // song.ts:80 `clip` leaves out ceiling: a value written in
     clip(add(hit, pulse), { gain: 6, ceiling: -0.3 }),
-    // song.ts:77 `clip` leaves out ceiling: a cable written in
+    // song.ts:80 `clip` leaves out ceiling: a cable written in
     clip(add(hit, pulse), { gain: 6, ceiling: wobble }),
-    // song.ts:78 `flanger` leaves out depth: a value written in
+    // song.ts:81 `flanger` leaves out depth: a value written in
     flanger(soft, { feedback: -0.4, depth: 0.7 }),
-    // song.ts:78 `flanger` leaves out depth: a cable written in
+    // song.ts:81 `flanger` leaves out depth: a cable written in
     flanger(soft, { feedback: -0.4, depth: wobble }),
-    // song.ts:78 `flanger` leaves out mix: a value written in
+    // song.ts:81 `flanger` leaves out mix: a value written in
     flanger(soft, { feedback: -0.4, mix: 0.5 }),
-    // song.ts:78 `flanger` leaves out mix: a cable written in
+    // song.ts:81 `flanger` leaves out mix: a cable written in
     flanger(soft, { feedback: -0.4, mix: wobble }),
-    // song.ts:78 `flanger` leaves out rate: a value written in
+    // song.ts:81 `flanger` leaves out rate: a value written in
     flanger(soft, { feedback: -0.4, rate: 0.25 }),
-    // song.ts:78 `flanger` leaves out rate: a cable written in
+    // song.ts:81 `flanger` leaves out rate: a cable written in
     flanger(soft, { feedback: -0.4, rate: wobble }),
-    // song.ts:79 `grains` leaves out density: a value written in
+    // song.ts:82 `grains` leaves out density: a value written in
     grains(buzz, { pitch: 7, density: 20 }),
-    // song.ts:79 `grains` leaves out density: a cable written in
+    // song.ts:82 `grains` leaves out density: a cable written in
     grains(buzz, { pitch: 7, density: wobble }),
-    // song.ts:79 `grains` leaves out mix: a value written in
+    // song.ts:82 `grains` leaves out mix: a value written in
     grains(buzz, { pitch: 7, mix: 0.5 }),
-    // song.ts:79 `grains` leaves out mix: a cable written in
+    // song.ts:82 `grains` leaves out mix: a cable written in
     grains(buzz, { pitch: 7, mix: wobble }),
-    // song.ts:79 `grains` leaves out size: a value written in
+    // song.ts:82 `grains` leaves out size: a value written in
     grains(buzz, { pitch: 7, size: 0.1 }),
-    // song.ts:79 `grains` leaves out size: a cable written in
+    // song.ts:82 `grains` leaves out size: a cable written in
     grains(buzz, { pitch: 7, size: wobble }),
-    // song.ts:79 `grains` leaves out spread: a value written in
+    // song.ts:82 `grains` leaves out spread: a value written in
     grains(buzz, { pitch: 7, spread: 0.3 }),
-    // song.ts:79 `grains` leaves out spread: a cable written in
+    // song.ts:82 `grains` leaves out spread: a cable written in
     grains(buzz, { pitch: 7, spread: wobble }),
-    // song.ts:80 `master` leaves out ceiling: a value written in
-    master(mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }), { ceiling: -1 }),
-    // song.ts:80 `master` leaves out ceiling: a cable written in
-    master(mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }), { ceiling: wobble }),
-    // song.ts:80 `master` leaves out db: a value written in
-    master(mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }), { db: 0 }),
-    // song.ts:80 `master` leaves out db: a cable written in
-    master(mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }), { db: wobble }),
-    // song.ts:80 `mixer` leaves out channels.changed.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed: { in: changed, db: 0 }, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.changed.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed: { in: changed, db: wobble }, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.chops.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops: { in: chops, db: 0 }, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.chops.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops: { in: chops, db: wobble }, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.cloud.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud: { in: cloud, db: 0 } }),
-    // song.ts:80 `mixer` leaves out channels.cloud.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud: { in: cloud, db: wobble } }),
-    // song.ts:80 `mixer` leaves out channels.drums.db: a value written in
-    mixer({ drums: { in: beat, db: 0 }, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.drums.db: a cable written in
-    mixer({ drums: { in: beat, db: wobble }, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.jet.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet: { in: jet, db: 0 }, cloud }),
-    // song.ts:80 `mixer` leaves out channels.jet.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet: { in: jet, db: wobble }, cloud }),
-    // song.ts:80 `mixer` leaves out channels.keys.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys: { in: keys, db: 0 }, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.keys.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys: { in: keys, db: wobble }, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.kit.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit: { in: kit, db: 0 }, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.kit.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit: { in: kit, db: wobble }, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.lines.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines: { in: lines, db: 0 }, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.lines.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines: { in: lines, db: wobble }, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.loud.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud: { in: loud, db: 0 }, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.loud.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud: { in: loud, db: wobble }, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.metal.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal: { in: metal, db: 0 }, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.metal.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal: { in: metal, db: wobble }, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.mixed.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed: { in: mixed, db: 0 }, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.mixed.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed: { in: mixed, db: wobble }, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.noted.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted: { in: noted, db: 0 }, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.noted.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted: { in: noted, db: wobble }, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.saws.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws: { in: saws, db: 0 }, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.saws.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws: { in: saws, db: wobble }, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.synth.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3, db: 0 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.synth.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3, db: wobble }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.tables.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables: { in: tables, db: 0 }, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.tables.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables: { in: tables, db: wobble }, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.talking.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking: { in: talking, db: 0 }, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.talking.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking: { in: talking, db: wobble }, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.voice.db: a value written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice: { in: voice, db: 0 }, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` leaves out channels.voice.db: a cable written in
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice: { in: voice, db: wobble }, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel drums
-    mixer({ drums: { in: beat, pan: 0 }, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel fx
-    mixer({ drums: beat, fx: { in: fx, db: -4, pan: 0 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel saws
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws: { in: saws, pan: 0 }, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel lines
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines: { in: lines, pan: 0 }, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel keys
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys: { in: keys, pan: 0 }, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel metal
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal: { in: metal, pan: 0 }, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel kit
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit: { in: kit, pan: 0 }, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel chops
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops: { in: chops, pan: 0 }, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel mixed
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed: { in: mixed, pan: 0 }, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel tables
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables: { in: tables, pan: 0 }, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel voice
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice: { in: voice, pan: 0 }, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel noted
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted: { in: noted, pan: 0 }, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel changed
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed: { in: changed, pan: 0 }, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel talking
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking: { in: talking, pan: 0 }, loud, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel loud
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud: { in: loud, pan: 0 }, jet, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel jet
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet: { in: jet, pan: 0 }, cloud }),
-    // song.ts:80 `mixer`: the first pan of channel cloud
-    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud: { in: cloud, pan: 0 } }),
-    // song.ts:80 `mixer` writes db(…): channels.changed.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed: { in: changed, db: db(0) }, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.chops.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops: { in: chops, db: db(0) }, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.cloud.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud: { in: cloud, db: db(0) } }),
-    // song.ts:80 `mixer` writes db(…): channels.drums.db written in
-    mixer({ drums: { in: beat, db: db(0) }, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.jet.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet: { in: jet, db: db(0) }, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.keys.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys: { in: keys, db: db(0) }, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.kit.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit: { in: kit, db: db(0) }, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.lines.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines: { in: lines, db: db(0) }, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.loud.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud: { in: loud, db: db(0) }, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.metal.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal: { in: metal, db: db(0) }, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.mixed.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed: { in: mixed, db: db(0) }, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.noted.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted: { in: noted, db: db(0) }, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.saws.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws: { in: saws, db: db(0) }, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.synth.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3, db: db(0) }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.tables.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables: { in: tables, db: db(0) }, voice, noted, changed, talking, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.talking.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking: { in: talking, db: db(0) }, loud, jet, cloud }),
-    // song.ts:80 `mixer` writes db(…): channels.voice.db written in
-    mixer({ drums: beat, fx: { in: fx, db: db(-4) }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice: { in: voice, db: db(0) }, noted, changed, talking, loud, jet, cloud }),
+    // song.ts:83 `rotary` leaves out drive: a value written in
+    rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2, drive: 0.15 }),
+    // song.ts:83 `rotary` leaves out drive: a cable written in
+    rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2, drive: wobble }),
+    // song.ts:83 `rotary` leaves out ramp: a value written in
+    rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2, ramp: 1 }),
+    // song.ts:83 `rotary` leaves out ramp: a cable written in
+    rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2, ramp: wobble }),
+    // song.ts:83 `rotary` leaves out speed: a value written in
+    rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2, speed: 0 }),
+    // song.ts:83 `rotary` leaves out speed: a cable written in
+    rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2, speed: wobble }),
+    // song.ts:83 `rotary` leaves out spread: a value written in
+    rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2, spread: 0.8 }),
+    // song.ts:83 `rotary` leaves out spread: a cable written in
+    rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2, spread: wobble }),
+    // song.ts:83 `organ.vintage` leaves out click: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, click: 0.5 }),
+    // song.ts:83 `organ.vintage` leaves out click: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, click: wobble }),
+    // song.ts:83 `organ.vintage` leaves out d1: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d1: 0 }),
+    // song.ts:83 `organ.vintage` leaves out d1: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d1: wobble }),
+    // song.ts:83 `organ.vintage` leaves out d16: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d16: 8 }),
+    // song.ts:83 `organ.vintage` leaves out d16: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d16: wobble }),
+    // song.ts:83 `organ.vintage` leaves out d1_3: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d1_3: 0 }),
+    // song.ts:83 `organ.vintage` leaves out d1_3: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d1_3: wobble }),
+    // song.ts:83 `organ.vintage` leaves out d1_6: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d1_6: 0 }),
+    // song.ts:83 `organ.vintage` leaves out d1_6: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d1_6: wobble }),
+    // song.ts:83 `organ.vintage` leaves out d2: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d2: 0 }),
+    // song.ts:83 `organ.vintage` leaves out d2: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d2: wobble }),
+    // song.ts:83 `organ.vintage` leaves out d3: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d3: 0 }),
+    // song.ts:83 `organ.vintage` leaves out d3: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d3: wobble }),
+    // song.ts:83 `organ.vintage` leaves out d5: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d5: 8 }),
+    // song.ts:83 `organ.vintage` leaves out d5: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d5: wobble }),
+    // song.ts:83 `organ.vintage` leaves out d8: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d8: 8 }),
+    // song.ts:83 `organ.vintage` leaves out d8: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, d8: wobble }),
+    // song.ts:83 `organ.vintage` leaves out decay: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, decay: "fast" }),
+    // song.ts:83 `organ.vintage` leaves out drive: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, drive: 0 }),
+    // song.ts:83 `organ.vintage` leaves out drive: a cable written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, drive: wobble }),
+    // song.ts:83 `organ.vintage` leaves out harmonic: a value written in
+    organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level, harmonic: "third" }),
+    // song.ts:83 `organ.custom` leaves out balance: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, balance: 0 }),
+    // song.ts:83 `organ.custom` leaves out balance: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, balance: wobble }),
+    // song.ts:83 `organ.custom` leaves out click: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, click: 0.5 }),
+    // song.ts:83 `organ.custom` leaves out click: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, click: wobble }),
+    // song.ts:83 `organ.custom` leaves out d1: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d1: 0 }),
+    // song.ts:83 `organ.custom` leaves out d1: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d1: wobble }),
+    // song.ts:83 `organ.custom` leaves out d16: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d16: 8 }),
+    // song.ts:83 `organ.custom` leaves out d16: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d16: wobble }),
+    // song.ts:83 `organ.custom` leaves out d1_3: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d1_3: 0 }),
+    // song.ts:83 `organ.custom` leaves out d1_3: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d1_3: wobble }),
+    // song.ts:83 `organ.custom` leaves out d1_6: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d1_6: 0 }),
+    // song.ts:83 `organ.custom` leaves out d1_6: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d1_6: wobble }),
+    // song.ts:83 `organ.custom` leaves out d2: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d2: 0 }),
+    // song.ts:83 `organ.custom` leaves out d2: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d2: wobble }),
+    // song.ts:83 `organ.custom` leaves out d3: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d3: 0 }),
+    // song.ts:83 `organ.custom` leaves out d3: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d3: wobble }),
+    // song.ts:83 `organ.custom` leaves out d4: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d4: 0 }),
+    // song.ts:83 `organ.custom` leaves out d4: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d4: wobble }),
+    // song.ts:83 `organ.custom` leaves out d5: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d5: 8 }),
+    // song.ts:83 `organ.custom` leaves out d5: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d5: wobble }),
+    // song.ts:83 `organ.custom` leaves out d8: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d8: 8 }),
+    // song.ts:83 `organ.custom` leaves out d8: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, d8: wobble }),
+    // song.ts:83 `organ.custom` leaves out decay: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, decay: "fast" }),
+    // song.ts:83 `organ.custom` leaves out drive: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, drive: 0 }),
+    // song.ts:83 `organ.custom` leaves out drive: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, drive: wobble }),
+    // song.ts:83 `organ.custom` leaves out harmonic: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, harmonic: "third" }),
+    // song.ts:83 `organ.custom` leaves out level: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, level: 0 }),
+    // song.ts:83 `organ.custom` leaves out level: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, level: wobble }),
+    // song.ts:83 `organ.custom` leaves out percussion: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, percussion: 1 }),
+    // song.ts:83 `organ.custom` leaves out percussion: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, percussion: wobble }),
+    // song.ts:83 `organ.custom` leaves out ramp: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, ramp: 1 }),
+    // song.ts:83 `organ.custom` leaves out ramp: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, ramp: wobble }),
+    // song.ts:83 `organ.custom` leaves out rotorDrive: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, rotorDrive: 0.15 }),
+    // song.ts:83 `organ.custom` leaves out rotorDrive: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, rotorDrive: wobble }),
+    // song.ts:83 `organ.custom` leaves out speed: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, speed: 0 }),
+    // song.ts:83 `organ.custom` leaves out speed: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, speed: wobble }),
+    // song.ts:83 `organ.custom` leaves out spread: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, spread: 0.8 }),
+    // song.ts:83 `organ.custom` leaves out spread: a cable written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, spread: wobble }),
+    // song.ts:83 `organ.custom` leaves out vibrato: a value written in
+    organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false, vibrato: "C3" }),
+    // song.ts:84 `epiano.vintage` leaves out bell: a value written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, bell: 0.5 }),
+    // song.ts:84 `epiano.vintage` leaves out bell: a cable written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, bell: wobble }),
+    // song.ts:84 `epiano.vintage` leaves out decay: a value written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, decay: 6 }),
+    // song.ts:84 `epiano.vintage` leaves out decay: a cable written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, decay: wobble }),
+    // song.ts:84 `epiano.vintage` leaves out depth: a value written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, depth: 0 }),
+    // song.ts:84 `epiano.vintage` leaves out depth: a cable written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, depth: wobble }),
+    // song.ts:84 `epiano.vintage` leaves out model: a value written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, model: "tine" }),
+    // song.ts:84 `epiano.vintage` leaves out rate: a value written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, rate: 4.5 }),
+    // song.ts:84 `epiano.vintage` leaves out rate: a cable written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, rate: wobble }),
+    // song.ts:84 `epiano.vintage` leaves out tone: a value written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, tone: 0.5 }),
+    // song.ts:84 `epiano.vintage` leaves out tone: a cable written in
+    epiano.vintage(lane.notes("rhodes"), { bark: level, tone: wobble }),
+    // song.ts:84 `epiano.reed` leaves out bark: a value written in
+    epiano.reed(lane.notes("wurli"), { bark: 0.5 }),
+    // song.ts:84 `epiano.reed` leaves out bark: a cable written in
+    epiano.reed(lane.notes("wurli"), { bark: wobble }),
+    // song.ts:84 `epiano.reed` leaves out bell: a value written in
+    epiano.reed(lane.notes("wurli"), { bell: 0.5 }),
+    // song.ts:84 `epiano.reed` leaves out bell: a cable written in
+    epiano.reed(lane.notes("wurli"), { bell: wobble }),
+    // song.ts:84 `epiano.reed` leaves out decay: a value written in
+    epiano.reed(lane.notes("wurli"), { decay: 6 }),
+    // song.ts:84 `epiano.reed` leaves out decay: a cable written in
+    epiano.reed(lane.notes("wurli"), { decay: wobble }),
+    // song.ts:84 `epiano.reed` leaves out depth: a value written in
+    epiano.reed(lane.notes("wurli"), { depth: 0 }),
+    // song.ts:84 `epiano.reed` leaves out depth: a cable written in
+    epiano.reed(lane.notes("wurli"), { depth: wobble }),
+    // song.ts:84 `epiano.reed` leaves out model: a value written in
+    epiano.reed(lane.notes("wurli"), { model: "reed" }),
+    // song.ts:84 `epiano.reed` leaves out rate: a value written in
+    epiano.reed(lane.notes("wurli"), { rate: 4.5 }),
+    // song.ts:84 `epiano.reed` leaves out rate: a cable written in
+    epiano.reed(lane.notes("wurli"), { rate: wobble }),
+    // song.ts:84 `epiano.reed` leaves out tone: a value written in
+    epiano.reed(lane.notes("wurli"), { tone: 0.5 }),
+    // song.ts:84 `epiano.reed` leaves out tone: a cable written in
+    epiano.reed(lane.notes("wurli"), { tone: wobble }),
+    // song.ts:84 `epiano.custom` leaves out bark: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, bark: 0.5 }),
+    // song.ts:84 `epiano.custom` leaves out bark: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, bark: wobble }),
+    // song.ts:84 `epiano.custom` leaves out bell: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, bell: 0.5 }),
+    // song.ts:84 `epiano.custom` leaves out bell: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, bell: wobble }),
+    // song.ts:84 `epiano.custom` leaves out damper: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, damper: 0.12 }),
+    // song.ts:84 `epiano.custom` leaves out damper: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, damper: wobble }),
+    // song.ts:84 `epiano.custom` leaves out decay: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, decay: 6 }),
+    // song.ts:84 `epiano.custom` leaves out decay: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, decay: wobble }),
+    // song.ts:84 `epiano.custom` leaves out depth: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, depth: 0 }),
+    // song.ts:84 `epiano.custom` leaves out depth: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, depth: wobble }),
+    // song.ts:84 `epiano.custom` leaves out level: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, level: 0 }),
+    // song.ts:84 `epiano.custom` leaves out level: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, level: wobble }),
+    // song.ts:84 `epiano.custom` leaves out model: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, model: "tine" }),
+    // song.ts:84 `epiano.custom` leaves out rate: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, rate: 4.5 }),
+    // song.ts:84 `epiano.custom` leaves out rate: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, rate: wobble }),
+    // song.ts:84 `epiano.custom` leaves out thump: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, thump: 0.5 }),
+    // song.ts:84 `epiano.custom` leaves out thump: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, thump: wobble }),
+    // song.ts:84 `epiano.custom` leaves out tone: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, tone: 0.5 }),
+    // song.ts:84 `epiano.custom` leaves out tone: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, tone: wobble }),
+    // song.ts:84 `epiano.custom` leaves out velSens: a value written in
+    epiano.custom(lane.notes("piano"), { stereo: false, velSens: 0.8 }),
+    // song.ts:84 `epiano.custom` leaves out velSens: a cable written in
+    epiano.custom(lane.notes("piano"), { stereo: false, velSens: wobble }),
+    // song.ts:85 `clav.vintage` leaves out brightness: a value written in
+    clav.vintage(lane.notes("clav"), { pickup: "bridge", brightness: 0.6 }),
+    // song.ts:85 `clav.vintage` leaves out brightness: a cable written in
+    clav.vintage(lane.notes("clav"), { pickup: "bridge", brightness: wobble }),
+    // song.ts:85 `clav.vintage` leaves out mute: a value written in
+    clav.vintage(lane.notes("clav"), { pickup: "bridge", mute: 0 }),
+    // song.ts:85 `clav.vintage` leaves out mute: a cable written in
+    clav.vintage(lane.notes("clav"), { pickup: "bridge", mute: wobble }),
+    // song.ts:85 `clav.custom` leaves out brightness: a value written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, brightness: 0.6 }),
+    // song.ts:85 `clav.custom` leaves out brightness: a cable written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, brightness: wobble }),
+    // song.ts:85 `clav.custom` leaves out decay: a value written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, decay: 3 }),
+    // song.ts:85 `clav.custom` leaves out decay: a cable written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, decay: wobble }),
+    // song.ts:85 `clav.custom` leaves out level: a value written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, level: 0 }),
+    // song.ts:85 `clav.custom` leaves out level: a cable written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, level: wobble }),
+    // song.ts:85 `clav.custom` leaves out pickup: a value written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, pickup: "both" }),
+    // song.ts:85 `clav.custom` leaves out thunk: a value written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, thunk: 0.5 }),
+    // song.ts:85 `clav.custom` leaves out thunk: a cable written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, thunk: wobble }),
+    // song.ts:85 `clav.custom` leaves out velSens: a value written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, velSens: 0.8 }),
+    // song.ts:85 `clav.custom` leaves out velSens: a cable written in
+    clav.custom(lane.notes("clav2"), { mute: 0.5, velSens: wobble }),
+    // song.ts:87 `mallets.marimba` leaves out brightness: a value written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, brightness: 0 }),
+    // song.ts:87 `mallets.marimba` leaves out brightness: a cable written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, brightness: wobble }),
+    // song.ts:87 `mallets.marimba` leaves out decay: a value written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, decay: 1 }),
+    // song.ts:87 `mallets.marimba` leaves out decay: a cable written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, decay: wobble }),
+    // song.ts:87 `mallets.marimba` leaves out level: a value written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, level: 0 }),
+    // song.ts:87 `mallets.marimba` leaves out level: a cable written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, level: wobble }),
+    // song.ts:87 `mallets.marimba` leaves out position: a value written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, position: 0.2 }),
+    // song.ts:87 `mallets.marimba` leaves out position: a cable written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, position: wobble }),
+    // song.ts:87 `mallets.marimba` leaves out resonator: a value written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, resonator: 1 }),
+    // song.ts:87 `mallets.marimba` leaves out resonator: a cable written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, resonator: wobble }),
+    // song.ts:87 `mallets.marimba` leaves out variation: a value written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, variation: 0.5 }),
+    // song.ts:87 `mallets.marimba` leaves out variation: a cable written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, variation: wobble }),
+    // song.ts:87 `mallets.marimba` leaves out velSens: a value written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, velSens: 0.6 }),
+    // song.ts:87 `mallets.marimba` leaves out velSens: a cable written in
+    mallets.marimba(lane.notes("marimba"), { hardness: level, velSens: wobble }),
+    // song.ts:88 `mallets.xylophone` leaves out brightness: a value written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, brightness: 0 }),
+    // song.ts:88 `mallets.xylophone` leaves out brightness: a cable written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, brightness: wobble }),
+    // song.ts:88 `mallets.xylophone` leaves out decay: a value written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, decay: 1 }),
+    // song.ts:88 `mallets.xylophone` leaves out decay: a cable written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, decay: wobble }),
+    // song.ts:88 `mallets.xylophone` leaves out hardness: a value written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, hardness: 0.7 }),
+    // song.ts:88 `mallets.xylophone` leaves out hardness: a cable written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, hardness: wobble }),
+    // song.ts:88 `mallets.xylophone` leaves out level: a value written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, level: 0 }),
+    // song.ts:88 `mallets.xylophone` leaves out level: a cable written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, level: wobble }),
+    // song.ts:88 `mallets.xylophone` leaves out resonator: a value written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, resonator: 1 }),
+    // song.ts:88 `mallets.xylophone` leaves out resonator: a cable written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, resonator: wobble }),
+    // song.ts:88 `mallets.xylophone` leaves out variation: a value written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, variation: 0.5 }),
+    // song.ts:88 `mallets.xylophone` leaves out variation: a cable written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, variation: wobble }),
+    // song.ts:88 `mallets.xylophone` leaves out velSens: a value written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, velSens: 0.6 }),
+    // song.ts:88 `mallets.xylophone` leaves out velSens: a cable written in
+    mallets.xylophone(lane.notes("xylophone"), { position: 0.3, velSens: wobble }),
+    // song.ts:89 `mallets.vibraphone` leaves out brightness: a value written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, brightness: 0 }),
+    // song.ts:89 `mallets.vibraphone` leaves out brightness: a cable written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, brightness: wobble }),
+    // song.ts:89 `mallets.vibraphone` leaves out decay: a value written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, decay: 1 }),
+    // song.ts:89 `mallets.vibraphone` leaves out decay: a cable written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, decay: wobble }),
+    // song.ts:89 `mallets.vibraphone` leaves out hardness: a value written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, hardness: 0.45 }),
+    // song.ts:89 `mallets.vibraphone` leaves out hardness: a cable written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, hardness: wobble }),
+    // song.ts:89 `mallets.vibraphone` leaves out level: a value written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, level: 0 }),
+    // song.ts:89 `mallets.vibraphone` leaves out level: a cable written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, level: wobble }),
+    // song.ts:89 `mallets.vibraphone` leaves out position: a value written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, position: 0.25 }),
+    // song.ts:89 `mallets.vibraphone` leaves out position: a cable written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, position: wobble }),
+    // song.ts:89 `mallets.vibraphone` leaves out rate: a value written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, rate: 4.5 }),
+    // song.ts:89 `mallets.vibraphone` leaves out rate: a cable written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, rate: wobble }),
+    // song.ts:89 `mallets.vibraphone` leaves out resonator: a value written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, resonator: 1 }),
+    // song.ts:89 `mallets.vibraphone` leaves out resonator: a cable written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, resonator: wobble }),
+    // song.ts:89 `mallets.vibraphone` leaves out variation: a value written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, variation: 0.5 }),
+    // song.ts:89 `mallets.vibraphone` leaves out variation: a cable written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, variation: wobble }),
+    // song.ts:89 `mallets.vibraphone` leaves out velSens: a value written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, velSens: 0.6 }),
+    // song.ts:89 `mallets.vibraphone` leaves out velSens: a cable written in
+    mallets.vibraphone(lane.notes("vibraphone"), { tremolo: level, damper: 0.5, velSens: wobble }),
+    // song.ts:90 `mallets.glockenspiel` leaves out brightness: a value written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { brightness: 0 }),
+    // song.ts:90 `mallets.glockenspiel` leaves out brightness: a cable written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { brightness: wobble }),
+    // song.ts:90 `mallets.glockenspiel` leaves out damper: a value written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { damper: 0 }),
+    // song.ts:90 `mallets.glockenspiel` leaves out damper: a cable written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { damper: wobble }),
+    // song.ts:90 `mallets.glockenspiel` leaves out decay: a value written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { decay: 1 }),
+    // song.ts:90 `mallets.glockenspiel` leaves out decay: a cable written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { decay: wobble }),
+    // song.ts:90 `mallets.glockenspiel` leaves out hardness: a value written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { hardness: 0.75 }),
+    // song.ts:90 `mallets.glockenspiel` leaves out hardness: a cable written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { hardness: wobble }),
+    // song.ts:90 `mallets.glockenspiel` leaves out level: a value written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { level: 0 }),
+    // song.ts:90 `mallets.glockenspiel` leaves out level: a cable written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { level: wobble }),
+    // song.ts:90 `mallets.glockenspiel` leaves out position: a value written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { position: 0.25 }),
+    // song.ts:90 `mallets.glockenspiel` leaves out position: a cable written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { position: wobble }),
+    // song.ts:90 `mallets.glockenspiel` leaves out variation: a value written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { variation: 0.5 }),
+    // song.ts:90 `mallets.glockenspiel` leaves out variation: a cable written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { variation: wobble }),
+    // song.ts:90 `mallets.glockenspiel` leaves out velSens: a value written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { velSens: 0.6 }),
+    // song.ts:90 `mallets.glockenspiel` leaves out velSens: a cable written in
+    mallets.glockenspiel(lane.notes("glockenspiel"), { velSens: wobble }),
+    // song.ts:91 `mallets.celesta` leaves out brightness: a value written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, brightness: 0 }),
+    // song.ts:91 `mallets.celesta` leaves out brightness: a cable written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, brightness: wobble }),
+    // song.ts:91 `mallets.celesta` leaves out damper: a value written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, damper: 1 }),
+    // song.ts:91 `mallets.celesta` leaves out damper: a cable written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, damper: wobble }),
+    // song.ts:91 `mallets.celesta` leaves out decay: a value written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, decay: 1 }),
+    // song.ts:91 `mallets.celesta` leaves out decay: a cable written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, decay: wobble }),
+    // song.ts:91 `mallets.celesta` leaves out hardness: a value written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, hardness: 0.3 }),
+    // song.ts:91 `mallets.celesta` leaves out hardness: a cable written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, hardness: wobble }),
+    // song.ts:91 `mallets.celesta` leaves out level: a value written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, level: 0 }),
+    // song.ts:91 `mallets.celesta` leaves out level: a cable written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, level: wobble }),
+    // song.ts:91 `mallets.celesta` leaves out position: a value written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, position: 0.15 }),
+    // song.ts:91 `mallets.celesta` leaves out position: a cable written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, position: wobble }),
+    // song.ts:91 `mallets.celesta` leaves out variation: a value written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, variation: 0.5 }),
+    // song.ts:91 `mallets.celesta` leaves out variation: a cable written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, variation: wobble }),
+    // song.ts:91 `mallets.celesta` leaves out velSens: a value written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, velSens: 0.6 }),
+    // song.ts:91 `mallets.celesta` leaves out velSens: a cable written in
+    mallets.celesta(lane.notes("celesta"), { resonator: 0.5, velSens: wobble }),
+    // song.ts:92 `mallets.tubularBells` leaves out brightness: a value written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, brightness: 0 }),
+    // song.ts:92 `mallets.tubularBells` leaves out brightness: a cable written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, brightness: wobble }),
+    // song.ts:92 `mallets.tubularBells` leaves out damper: a value written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, damper: 0 }),
+    // song.ts:92 `mallets.tubularBells` leaves out damper: a cable written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, damper: wobble }),
+    // song.ts:92 `mallets.tubularBells` leaves out hardness: a value written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, hardness: 0.6 }),
+    // song.ts:92 `mallets.tubularBells` leaves out hardness: a cable written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, hardness: wobble }),
+    // song.ts:92 `mallets.tubularBells` leaves out level: a value written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, level: 0 }),
+    // song.ts:92 `mallets.tubularBells` leaves out level: a cable written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, level: wobble }),
+    // song.ts:92 `mallets.tubularBells` leaves out position: a value written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, position: 0.1 }),
+    // song.ts:92 `mallets.tubularBells` leaves out position: a cable written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, position: wobble }),
+    // song.ts:92 `mallets.tubularBells` leaves out variation: a value written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, variation: 0.5 }),
+    // song.ts:92 `mallets.tubularBells` leaves out variation: a cable written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, variation: wobble }),
+    // song.ts:92 `mallets.tubularBells` leaves out velSens: a value written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, velSens: 0.6 }),
+    // song.ts:92 `mallets.tubularBells` leaves out velSens: a cable written in
+    mallets.tubularBells(lane.notes("bells"), { decay: 2, velSens: wobble }),
+    // song.ts:93 `mallets.kalimba` leaves out brightness: a value written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, brightness: 0 }),
+    // song.ts:93 `mallets.kalimba` leaves out brightness: a cable written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, brightness: wobble }),
+    // song.ts:93 `mallets.kalimba` leaves out decay: a value written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, decay: 1 }),
+    // song.ts:93 `mallets.kalimba` leaves out decay: a cable written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, decay: wobble }),
+    // song.ts:93 `mallets.kalimba` leaves out hardness: a value written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, hardness: 0.25 }),
+    // song.ts:93 `mallets.kalimba` leaves out hardness: a cable written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, hardness: wobble }),
+    // song.ts:93 `mallets.kalimba` leaves out level: a value written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, level: 0 }),
+    // song.ts:93 `mallets.kalimba` leaves out level: a cable written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, level: wobble }),
+    // song.ts:93 `mallets.kalimba` leaves out position: a value written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, position: 0.05 }),
+    // song.ts:93 `mallets.kalimba` leaves out position: a cable written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, position: wobble }),
+    // song.ts:93 `mallets.kalimba` leaves out variation: a value written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, variation: 0.5 }),
+    // song.ts:93 `mallets.kalimba` leaves out variation: a cable written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, variation: wobble }),
+    // song.ts:93 `mallets.kalimba` leaves out velSens: a value written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, velSens: 0.6 }),
+    // song.ts:93 `mallets.kalimba` leaves out velSens: a cable written in
+    mallets.kalimba(lane.notes("kalimba"), { buzz: 0.6, velSens: wobble }),
+    // song.ts:94 `mallets.steelPan` leaves out decay: a value written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, decay: 1 }),
+    // song.ts:94 `mallets.steelPan` leaves out decay: a cable written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, decay: wobble }),
+    // song.ts:94 `mallets.steelPan` leaves out hardness: a value written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, hardness: 0.4 }),
+    // song.ts:94 `mallets.steelPan` leaves out hardness: a cable written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, hardness: wobble }),
+    // song.ts:94 `mallets.steelPan` leaves out level: a value written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, level: 0 }),
+    // song.ts:94 `mallets.steelPan` leaves out level: a cable written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, level: wobble }),
+    // song.ts:94 `mallets.steelPan` leaves out position: a value written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, position: 0.25 }),
+    // song.ts:94 `mallets.steelPan` leaves out position: a cable written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, position: wobble }),
+    // song.ts:94 `mallets.steelPan` leaves out variation: a value written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, variation: 0.5 }),
+    // song.ts:94 `mallets.steelPan` leaves out variation: a cable written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, variation: wobble }),
+    // song.ts:94 `mallets.steelPan` leaves out velSens: a value written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, velSens: 0.6 }),
+    // song.ts:94 `mallets.steelPan` leaves out velSens: a cable written in
+    mallets.steelPan(lane.notes("pan"), { brightness: 0.3, velSens: wobble }),
+    // song.ts:95 `mallets.musicBox` leaves out brightness: a value written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, brightness: 0 }),
+    // song.ts:95 `mallets.musicBox` leaves out brightness: a cable written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, brightness: wobble }),
+    // song.ts:95 `mallets.musicBox` leaves out decay: a value written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, decay: 1 }),
+    // song.ts:95 `mallets.musicBox` leaves out decay: a cable written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, decay: wobble }),
+    // song.ts:95 `mallets.musicBox` leaves out hardness: a value written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, hardness: 0.85 }),
+    // song.ts:95 `mallets.musicBox` leaves out hardness: a cable written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, hardness: wobble }),
+    // song.ts:95 `mallets.musicBox` leaves out level: a value written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, level: 0 }),
+    // song.ts:95 `mallets.musicBox` leaves out level: a cable written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, level: wobble }),
+    // song.ts:95 `mallets.musicBox` leaves out position: a value written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, position: 0.05 }),
+    // song.ts:95 `mallets.musicBox` leaves out position: a cable written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, position: wobble }),
+    // song.ts:95 `mallets.musicBox` leaves out velSens: a value written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, velSens: 0.6 }),
+    // song.ts:95 `mallets.musicBox` leaves out velSens: a cable written in
+    mallets.musicBox(lane.notes("box"), { variation: 0, velSens: wobble }),
+    // song.ts:96 `mallets.custom` leaves out brightness: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, brightness: 0 }),
+    // song.ts:96 `mallets.custom` leaves out brightness: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, brightness: wobble }),
+    // song.ts:96 `mallets.custom` leaves out buzz: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, buzz: 0 }),
+    // song.ts:96 `mallets.custom` leaves out buzz: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, buzz: wobble }),
+    // song.ts:96 `mallets.custom` leaves out damper: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, damper: 0 }),
+    // song.ts:96 `mallets.custom` leaves out damper: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, damper: wobble }),
+    // song.ts:96 `mallets.custom` leaves out decay: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, decay: 1 }),
+    // song.ts:96 `mallets.custom` leaves out decay: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, decay: wobble }),
+    // song.ts:96 `mallets.custom` leaves out hardness: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, hardness: 0.5 }),
+    // song.ts:96 `mallets.custom` leaves out hardness: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, hardness: wobble }),
+    // song.ts:96 `mallets.custom` leaves out level: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, level: 0 }),
+    // song.ts:96 `mallets.custom` leaves out level: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, level: wobble }),
+    // song.ts:96 `mallets.custom` leaves out position: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, position: 0.1 }),
+    // song.ts:96 `mallets.custom` leaves out position: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, position: wobble }),
+    // song.ts:96 `mallets.custom` leaves out rate: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, rate: 5 }),
+    // song.ts:96 `mallets.custom` leaves out rate: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, rate: wobble }),
+    // song.ts:96 `mallets.custom` leaves out resonator: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, resonator: 0 }),
+    // song.ts:96 `mallets.custom` leaves out resonator: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, resonator: wobble }),
+    // song.ts:96 `mallets.custom` leaves out variation: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, variation: 0.5 }),
+    // song.ts:96 `mallets.custom` leaves out variation: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, variation: wobble }),
+    // song.ts:96 `mallets.custom` leaves out velSens: a value written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, velSens: 0.6 }),
+    // song.ts:96 `mallets.custom` leaves out velSens: a cable written in
+    mallets.custom(lane.notes("mallets"), { material: "steel pan", tremolo: 0.3, voices: 8, velSens: wobble }),
+    // song.ts:99 `guitar.acoustic` leaves out decay: a value written in
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level, decay: 5 }),
+    // song.ts:99 `guitar.acoustic` leaves out decay: a cable written in
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level, decay: wobble }),
+    // song.ts:99 `guitar.acoustic` leaves out mute: a value written in
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level, mute: 0 }),
+    // song.ts:99 `guitar.acoustic` leaves out mute: a cable written in
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level, mute: wobble }),
+    // song.ts:99 `guitar.acoustic` leaves out position: a value written in
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level, position: 0.16 }),
+    // song.ts:99 `guitar.acoustic` leaves out position: a cable written in
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level, position: wobble }),
+    // song.ts:99 `guitar.acoustic` leaves out velSens: a value written in
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level, velSens: 0.6 }),
+    // song.ts:99 `guitar.acoustic` leaves out velSens: a cable written in
+    guitar.acoustic(lane.notes("acoustic"), { brightness: level, velSens: wobble }),
+    // song.ts:100 `guitar.nylon` leaves out brightness: a value written in
+    guitar.nylon(lane.notes("nylon"), { position: 0.25, brightness: 0.45 }),
+    // song.ts:100 `guitar.nylon` leaves out brightness: a cable written in
+    guitar.nylon(lane.notes("nylon"), { position: 0.25, brightness: wobble }),
+    // song.ts:100 `guitar.nylon` leaves out decay: a value written in
+    guitar.nylon(lane.notes("nylon"), { position: 0.25, decay: 3 }),
+    // song.ts:100 `guitar.nylon` leaves out decay: a cable written in
+    guitar.nylon(lane.notes("nylon"), { position: 0.25, decay: wobble }),
+    // song.ts:100 `guitar.nylon` leaves out mute: a value written in
+    guitar.nylon(lane.notes("nylon"), { position: 0.25, mute: 0 }),
+    // song.ts:100 `guitar.nylon` leaves out mute: a cable written in
+    guitar.nylon(lane.notes("nylon"), { position: 0.25, mute: wobble }),
+    // song.ts:100 `guitar.nylon` leaves out velSens: a value written in
+    guitar.nylon(lane.notes("nylon"), { position: 0.25, velSens: 0.65 }),
+    // song.ts:100 `guitar.nylon` leaves out velSens: a cable written in
+    guitar.nylon(lane.notes("nylon"), { position: 0.25, velSens: wobble }),
+    // song.ts:101 `guitar.electric` leaves out brightness: a value written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, brightness: 0.5 }),
+    // song.ts:101 `guitar.electric` leaves out brightness: a cable written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, brightness: wobble }),
+    // song.ts:101 `guitar.electric` leaves out decay: a value written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, decay: 5 }),
+    // song.ts:101 `guitar.electric` leaves out decay: a cable written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, decay: wobble }),
+    // song.ts:101 `guitar.electric` leaves out mute: a value written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, mute: 0 }),
+    // song.ts:101 `guitar.electric` leaves out mute: a cable written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, mute: wobble }),
+    // song.ts:101 `guitar.electric` leaves out position: a value written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, position: 0.18 }),
+    // song.ts:101 `guitar.electric` leaves out position: a cable written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, position: wobble }),
+    // song.ts:101 `guitar.electric` leaves out velSens: a value written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, velSens: 0.6 }),
+    // song.ts:101 `guitar.electric` leaves out velSens: a cable written in
+    guitar.electric(lane.notes("electric"), { pickup: 0.25, velSens: wobble }),
+    // song.ts:102 `guitar.crunch` leaves out decay: a value written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, decay: 6 }),
+    // song.ts:102 `guitar.crunch` leaves out decay: a cable written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, decay: wobble }),
+    // song.ts:102 `guitar.crunch` leaves out pickup: a value written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, pickup: 0.08 }),
+    // song.ts:102 `guitar.crunch` leaves out pickup: a cable written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, pickup: wobble }),
+    // song.ts:102 `guitar.crunch` leaves out position: a value written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, position: 0.15 }),
+    // song.ts:102 `guitar.crunch` leaves out position: a cable written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, position: wobble }),
+    // song.ts:102 `guitar.crunch` leaves out tone: a value written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, tone: 0.5 }),
+    // song.ts:102 `guitar.crunch` leaves out tone: a cable written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, tone: wobble }),
+    // song.ts:102 `guitar.crunch` leaves out velSens: a value written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, velSens: 0.4 }),
+    // song.ts:102 `guitar.crunch` leaves out velSens: a cable written in
+    guitar.crunch(lane.notes("crunch"), { drive: 24, mute: level, velSens: wobble }),
+    // song.ts:103 `guitar.twelveString` leaves out brightness: a value written in
+    guitar.twelveString(lane.notes("twelve"), { brightness: 0.55 }),
+    // song.ts:103 `guitar.twelveString` leaves out brightness: a cable written in
+    guitar.twelveString(lane.notes("twelve"), { brightness: wobble }),
+    // song.ts:103 `guitar.twelveString` leaves out decay: a value written in
+    guitar.twelveString(lane.notes("twelve"), { decay: 5 }),
+    // song.ts:103 `guitar.twelveString` leaves out decay: a cable written in
+    guitar.twelveString(lane.notes("twelve"), { decay: wobble }),
+    // song.ts:103 `guitar.twelveString` leaves out mute: a value written in
+    guitar.twelveString(lane.notes("twelve"), { mute: 0 }),
+    // song.ts:103 `guitar.twelveString` leaves out mute: a cable written in
+    guitar.twelveString(lane.notes("twelve"), { mute: wobble }),
+    // song.ts:103 `guitar.twelveString` leaves out position: a value written in
+    guitar.twelveString(lane.notes("twelve"), { position: 0.16 }),
+    // song.ts:103 `guitar.twelveString` leaves out position: a cable written in
+    guitar.twelveString(lane.notes("twelve"), { position: wobble }),
+    // song.ts:103 `guitar.twelveString` leaves out strum: a value written in
+    guitar.twelveString(lane.notes("twelve"), { strum: 0.006 }),
+    // song.ts:103 `guitar.twelveString` leaves out strum: a cable written in
+    guitar.twelveString(lane.notes("twelve"), { strum: wobble }),
+    // song.ts:103 `guitar.twelveString` leaves out velSens: a value written in
+    guitar.twelveString(lane.notes("twelve"), { velSens: 0.6 }),
+    // song.ts:103 `guitar.twelveString` leaves out velSens: a cable written in
+    guitar.twelveString(lane.notes("twelve"), { velSens: wobble }),
+    // song.ts:104 `guitar.bass` leaves out brightness: a value written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, brightness: 0.45 }),
+    // song.ts:104 `guitar.bass` leaves out brightness: a cable written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, brightness: wobble }),
+    // song.ts:104 `guitar.bass` leaves out decay: a value written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, decay: 5 }),
+    // song.ts:104 `guitar.bass` leaves out decay: a cable written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, decay: wobble }),
+    // song.ts:104 `guitar.bass` leaves out pickup: a value written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, pickup: 0.15 }),
+    // song.ts:104 `guitar.bass` leaves out pickup: a cable written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, pickup: wobble }),
+    // song.ts:104 `guitar.bass` leaves out position: a value written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, position: 0.2 }),
+    // song.ts:104 `guitar.bass` leaves out position: a cable written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, position: wobble }),
+    // song.ts:104 `guitar.bass` leaves out velSens: a value written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, velSens: 0.5 }),
+    // song.ts:104 `guitar.bass` leaves out velSens: a cable written in
+    guitar.bass(lane.notes("bassline"), { mute: 0.5, velSens: wobble }),
+    // song.ts:105 `guitar.pickBass` leaves out brightness: a value written in
+    guitar.pickBass(lane.notes("pickbass"), { brightness: 0.55 }),
+    // song.ts:105 `guitar.pickBass` leaves out brightness: a cable written in
+    guitar.pickBass(lane.notes("pickbass"), { brightness: wobble }),
+    // song.ts:105 `guitar.pickBass` leaves out decay: a value written in
+    guitar.pickBass(lane.notes("pickbass"), { decay: 4 }),
+    // song.ts:105 `guitar.pickBass` leaves out decay: a cable written in
+    guitar.pickBass(lane.notes("pickbass"), { decay: wobble }),
+    // song.ts:105 `guitar.pickBass` leaves out mute: a value written in
+    guitar.pickBass(lane.notes("pickbass"), { mute: 0 }),
+    // song.ts:105 `guitar.pickBass` leaves out mute: a cable written in
+    guitar.pickBass(lane.notes("pickbass"), { mute: wobble }),
+    // song.ts:105 `guitar.pickBass` leaves out pickup: a value written in
+    guitar.pickBass(lane.notes("pickbass"), { pickup: 0.12 }),
+    // song.ts:105 `guitar.pickBass` leaves out pickup: a cable written in
+    guitar.pickBass(lane.notes("pickbass"), { pickup: wobble }),
+    // song.ts:105 `guitar.pickBass` leaves out position: a value written in
+    guitar.pickBass(lane.notes("pickbass"), { position: 0.15 }),
+    // song.ts:105 `guitar.pickBass` leaves out position: a cable written in
+    guitar.pickBass(lane.notes("pickbass"), { position: wobble }),
+    // song.ts:105 `guitar.pickBass` leaves out velSens: a value written in
+    guitar.pickBass(lane.notes("pickbass"), { velSens: 0.5 }),
+    // song.ts:105 `guitar.pickBass` leaves out velSens: a cable written in
+    guitar.pickBass(lane.notes("pickbass"), { velSens: wobble }),
+    // song.ts:106 `guitar.slapBass` leaves out decay: a value written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, decay: 3 }),
+    // song.ts:106 `guitar.slapBass` leaves out decay: a cable written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, decay: wobble }),
+    // song.ts:106 `guitar.slapBass` leaves out mute: a value written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, mute: 0 }),
+    // song.ts:106 `guitar.slapBass` leaves out mute: a cable written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, mute: wobble }),
+    // song.ts:106 `guitar.slapBass` leaves out pickup: a value written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, pickup: 0.1 }),
+    // song.ts:106 `guitar.slapBass` leaves out pickup: a cable written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, pickup: wobble }),
+    // song.ts:106 `guitar.slapBass` leaves out position: a value written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, position: 0.12 }),
+    // song.ts:106 `guitar.slapBass` leaves out position: a cable written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, position: wobble }),
+    // song.ts:106 `guitar.slapBass` leaves out velSens: a value written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, velSens: 0.55 }),
+    // song.ts:106 `guitar.slapBass` leaves out velSens: a cable written in
+    guitar.slapBass(lane.notes("slap"), { brightness: 0.9, velSens: wobble }),
+    // song.ts:107 `guitar.upright` leaves out brightness: a value written in
+    guitar.upright(lane.notes("upright"), { decay: 1.5, brightness: 0.25 }),
+    // song.ts:107 `guitar.upright` leaves out brightness: a cable written in
+    guitar.upright(lane.notes("upright"), { decay: 1.5, brightness: wobble }),
+    // song.ts:107 `guitar.upright` leaves out mute: a value written in
+    guitar.upright(lane.notes("upright"), { decay: 1.5, mute: 0 }),
+    // song.ts:107 `guitar.upright` leaves out mute: a cable written in
+    guitar.upright(lane.notes("upright"), { decay: 1.5, mute: wobble }),
+    // song.ts:107 `guitar.upright` leaves out position: a value written in
+    guitar.upright(lane.notes("upright"), { decay: 1.5, position: 0.25 }),
+    // song.ts:107 `guitar.upright` leaves out position: a cable written in
+    guitar.upright(lane.notes("upright"), { decay: 1.5, position: wobble }),
+    // song.ts:107 `guitar.upright` leaves out velSens: a value written in
+    guitar.upright(lane.notes("upright"), { decay: 1.5, velSens: 0.6 }),
+    // song.ts:107 `guitar.upright` leaves out velSens: a cable written in
+    guitar.upright(lane.notes("upright"), { decay: 1.5, velSens: wobble }),
+    // song.ts:108 `guitar.harp` leaves out brightness: a value written in
+    guitar.harp(lane.notes("harp"), { release: 2, brightness: 0.5 }),
+    // song.ts:108 `guitar.harp` leaves out brightness: a cable written in
+    guitar.harp(lane.notes("harp"), { release: 2, brightness: wobble }),
+    // song.ts:108 `guitar.harp` leaves out decay: a value written in
+    guitar.harp(lane.notes("harp"), { release: 2, decay: 4.5 }),
+    // song.ts:108 `guitar.harp` leaves out decay: a cable written in
+    guitar.harp(lane.notes("harp"), { release: 2, decay: wobble }),
+    // song.ts:108 `guitar.harp` leaves out position: a value written in
+    guitar.harp(lane.notes("harp"), { release: 2, position: 0.3 }),
+    // song.ts:108 `guitar.harp` leaves out position: a cable written in
+    guitar.harp(lane.notes("harp"), { release: 2, position: wobble }),
+    // song.ts:108 `guitar.harp` leaves out velSens: a value written in
+    guitar.harp(lane.notes("harp"), { release: 2, velSens: 0.6 }),
+    // song.ts:108 `guitar.harp` leaves out velSens: a cable written in
+    guitar.harp(lane.notes("harp"), { release: 2, velSens: wobble }),
+    // song.ts:109 `guitar.banjo` leaves out brightness: a value written in
+    guitar.banjo(lane.notes("banjo"), { brightness: 0.75 }),
+    // song.ts:109 `guitar.banjo` leaves out brightness: a cable written in
+    guitar.banjo(lane.notes("banjo"), { brightness: wobble }),
+    // song.ts:109 `guitar.banjo` leaves out decay: a value written in
+    guitar.banjo(lane.notes("banjo"), { decay: 1.5 }),
+    // song.ts:109 `guitar.banjo` leaves out decay: a cable written in
+    guitar.banjo(lane.notes("banjo"), { decay: wobble }),
+    // song.ts:109 `guitar.banjo` leaves out mute: a value written in
+    guitar.banjo(lane.notes("banjo"), { mute: 0 }),
+    // song.ts:109 `guitar.banjo` leaves out mute: a cable written in
+    guitar.banjo(lane.notes("banjo"), { mute: wobble }),
+    // song.ts:109 `guitar.banjo` leaves out position: a value written in
+    guitar.banjo(lane.notes("banjo"), { position: 0.12 }),
+    // song.ts:109 `guitar.banjo` leaves out position: a cable written in
+    guitar.banjo(lane.notes("banjo"), { position: wobble }),
+    // song.ts:109 `guitar.banjo` leaves out velSens: a value written in
+    guitar.banjo(lane.notes("banjo"), { velSens: 0.55 }),
+    // song.ts:109 `guitar.banjo` leaves out velSens: a cable written in
+    guitar.banjo(lane.notes("banjo"), { velSens: wobble }),
+    // song.ts:110 `guitar.mandolin` leaves out brightness: a value written in
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5, brightness: 0.7 }),
+    // song.ts:110 `guitar.mandolin` leaves out brightness: a cable written in
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5, brightness: wobble }),
+    // song.ts:110 `guitar.mandolin` leaves out decay: a value written in
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5, decay: 1.8 }),
+    // song.ts:110 `guitar.mandolin` leaves out decay: a cable written in
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5, decay: wobble }),
+    // song.ts:110 `guitar.mandolin` leaves out position: a value written in
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5, position: 0.14 }),
+    // song.ts:110 `guitar.mandolin` leaves out position: a cable written in
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5, position: wobble }),
+    // song.ts:110 `guitar.mandolin` leaves out velSens: a value written in
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5, velSens: 0.55 }),
+    // song.ts:110 `guitar.mandolin` leaves out velSens: a cable written in
+    guitar.mandolin(lane.notes("mandolin"), { detune: 5, velSens: wobble }),
+    // song.ts:111 `guitar.ukulele` leaves out brightness: a value written in
+    guitar.ukulele(lane.notes("ukulele"), { brightness: 0.45 }),
+    // song.ts:111 `guitar.ukulele` leaves out brightness: a cable written in
+    guitar.ukulele(lane.notes("ukulele"), { brightness: wobble }),
+    // song.ts:111 `guitar.ukulele` leaves out decay: a value written in
+    guitar.ukulele(lane.notes("ukulele"), { decay: 2 }),
+    // song.ts:111 `guitar.ukulele` leaves out decay: a cable written in
+    guitar.ukulele(lane.notes("ukulele"), { decay: wobble }),
+    // song.ts:111 `guitar.ukulele` leaves out mute: a value written in
+    guitar.ukulele(lane.notes("ukulele"), { mute: 0 }),
+    // song.ts:111 `guitar.ukulele` leaves out mute: a cable written in
+    guitar.ukulele(lane.notes("ukulele"), { mute: wobble }),
+    // song.ts:111 `guitar.ukulele` leaves out position: a value written in
+    guitar.ukulele(lane.notes("ukulele"), { position: 0.22 }),
+    // song.ts:111 `guitar.ukulele` leaves out position: a cable written in
+    guitar.ukulele(lane.notes("ukulele"), { position: wobble }),
+    // song.ts:111 `guitar.ukulele` leaves out velSens: a value written in
+    guitar.ukulele(lane.notes("ukulele"), { velSens: 0.6 }),
+    // song.ts:111 `guitar.ukulele` leaves out velSens: a cable written in
+    guitar.ukulele(lane.notes("ukulele"), { velSens: wobble }),
+    // song.ts:112 `guitar.sitar` leaves out decay: a value written in
+    guitar.sitar(lane.notes("sitar"), { buzz: level, decay: 6 }),
+    // song.ts:112 `guitar.sitar` leaves out decay: a cable written in
+    guitar.sitar(lane.notes("sitar"), { buzz: level, decay: wobble }),
+    // song.ts:112 `guitar.sitar` leaves out position: a value written in
+    guitar.sitar(lane.notes("sitar"), { buzz: level, position: 0.14 }),
+    // song.ts:112 `guitar.sitar` leaves out position: a cable written in
+    guitar.sitar(lane.notes("sitar"), { buzz: level, position: wobble }),
+    // song.ts:112 `guitar.sitar` leaves out sympathetic: a value written in
+    guitar.sitar(lane.notes("sitar"), { buzz: level, sympathetic: 0.6 }),
+    // song.ts:112 `guitar.sitar` leaves out sympathetic: a cable written in
+    guitar.sitar(lane.notes("sitar"), { buzz: level, sympathetic: wobble }),
+    // song.ts:112 `guitar.sitar` leaves out velSens: a value written in
+    guitar.sitar(lane.notes("sitar"), { buzz: level, velSens: 0.55 }),
+    // song.ts:112 `guitar.sitar` leaves out velSens: a cable written in
+    guitar.sitar(lane.notes("sitar"), { buzz: level, velSens: wobble }),
+    // song.ts:113 `guitar.koto` leaves out brightness: a value written in
+    guitar.koto(lane.notes("koto"), { brightness: 0.75 }),
+    // song.ts:113 `guitar.koto` leaves out brightness: a cable written in
+    guitar.koto(lane.notes("koto"), { brightness: wobble }),
+    // song.ts:113 `guitar.koto` leaves out decay: a value written in
+    guitar.koto(lane.notes("koto"), { decay: 3 }),
+    // song.ts:113 `guitar.koto` leaves out decay: a cable written in
+    guitar.koto(lane.notes("koto"), { decay: wobble }),
+    // song.ts:113 `guitar.koto` leaves out position: a value written in
+    guitar.koto(lane.notes("koto"), { position: 0.08 }),
+    // song.ts:113 `guitar.koto` leaves out position: a cable written in
+    guitar.koto(lane.notes("koto"), { position: wobble }),
+    // song.ts:113 `guitar.koto` leaves out velSens: a value written in
+    guitar.koto(lane.notes("koto"), { velSens: 0.6 }),
+    // song.ts:113 `guitar.koto` leaves out velSens: a cable written in
+    guitar.koto(lane.notes("koto"), { velSens: wobble }),
+    // song.ts:114 `guitar.custom` leaves out brightness: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, brightness: 0.5 }),
+    // song.ts:114 `guitar.custom` leaves out brightness: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, brightness: wobble }),
+    // song.ts:114 `guitar.custom` leaves out buzz: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, buzz: 0 }),
+    // song.ts:114 `guitar.custom` leaves out buzz: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, buzz: wobble }),
+    // song.ts:114 `guitar.custom` leaves out decay: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, decay: 4 }),
+    // song.ts:114 `guitar.custom` leaves out decay: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, decay: wobble }),
+    // song.ts:114 `guitar.custom` leaves out detune: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, detune: 0 }),
+    // song.ts:114 `guitar.custom` leaves out detune: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, detune: wobble }),
+    // song.ts:114 `guitar.custom` leaves out level: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, level: -4.5 }),
+    // song.ts:114 `guitar.custom` leaves out level: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, level: wobble }),
+    // song.ts:114 `guitar.custom` leaves out mute: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, mute: 0 }),
+    // song.ts:114 `guitar.custom` leaves out mute: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, mute: wobble }),
+    // song.ts:114 `guitar.custom` leaves out position: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, position: 0.18 }),
+    // song.ts:114 `guitar.custom` leaves out position: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, position: wobble }),
+    // song.ts:114 `guitar.custom` leaves out release: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, release: 0.12 }),
+    // song.ts:114 `guitar.custom` leaves out release: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, release: wobble }),
+    // song.ts:114 `guitar.custom` leaves out stiffness: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, stiffness: 0 }),
+    // song.ts:114 `guitar.custom` leaves out stiffness: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, stiffness: wobble }),
+    // song.ts:114 `guitar.custom` leaves out strum: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, strum: 0.004 }),
+    // song.ts:114 `guitar.custom` leaves out strum: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, strum: wobble }),
+    // song.ts:114 `guitar.custom` leaves out sympathetic: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, sympathetic: 0 }),
+    // song.ts:114 `guitar.custom` leaves out sympathetic: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, sympathetic: wobble }),
+    // song.ts:114 `guitar.custom` leaves out tone: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, tone: 0.5 }),
+    // song.ts:114 `guitar.custom` leaves out tone: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, tone: wobble }),
+    // song.ts:114 `guitar.custom` leaves out velSens: a value written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, velSens: 0.6 }),
+    // song.ts:114 `guitar.custom` leaves out velSens: a cable written in
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, velSens: wobble }),
+    // song.ts:116 `master` leaves out ceiling: a value written in
+    master(
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    { ceiling: -1 },
+  ),
+    // song.ts:116 `master` leaves out ceiling: a cable written in
+    master(
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    { ceiling: wobble },
+  ),
+    // song.ts:116 `master` leaves out db: a value written in
+    master(
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    { db: 0 },
+  ),
+    // song.ts:116 `master` leaves out db: a cable written in
+    master(
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    { db: wobble },
+  ),
+    // song.ts:117 `mixer` leaves out channels.changed.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed: { in: changed, db: 0 },
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.changed.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed: { in: changed, db: wobble },
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.chops.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops: { in: chops, db: 0 },
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.chops.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops: { in: chops, db: wobble },
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.clavs.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs: { in: clavs, db: 0 },
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.clavs.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs: { in: clavs, db: wobble },
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.cloud.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud: { in: cloud, db: 0 },
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.cloud.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud: { in: cloud, db: wobble },
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.drums.db: a value written in
+    mixer({
+      drums: { in: beat, db: 0 },
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.drums.db: a cable written in
+    mixer({
+      drums: { in: beat, db: wobble },
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.jet.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet: { in: jet, db: 0 },
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.jet.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet: { in: jet, db: wobble },
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.keys.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys: { in: keys, db: 0 },
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.keys.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys: { in: keys, db: wobble },
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.kit.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit: { in: kit, db: 0 },
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.kit.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit: { in: kit, db: wobble },
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.lines.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines: { in: lines, db: 0 },
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.lines.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines: { in: lines, db: wobble },
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.loud.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud: { in: loud, db: 0 },
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.loud.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud: { in: loud, db: wobble },
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.metal.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal: { in: metal, db: 0 },
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.metal.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal: { in: metal, db: wobble },
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.mixed.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed: { in: mixed, db: 0 },
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.mixed.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed: { in: mixed, db: wobble },
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.noted.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted: { in: noted, db: 0 },
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.noted.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted: { in: noted, db: wobble },
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.organs.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs: { in: organs, db: 0 },
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.organs.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs: { in: organs, db: wobble },
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.pianos.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos: { in: pianos, db: 0 },
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.pianos.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos: { in: pianos, db: wobble },
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.plucked.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked: { in: plucked, db: 0 },
+    }),
+    // song.ts:117 `mixer` leaves out channels.plucked.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked: { in: plucked, db: wobble },
+    }),
+    // song.ts:117 `mixer` leaves out channels.saws.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws: { in: saws, db: 0 },
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.saws.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws: { in: saws, db: wobble },
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.struck.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck: { in: struck, db: 0 },
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.struck.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck: { in: struck, db: wobble },
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.synth.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3, db: 0 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.synth.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3, db: wobble },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.tables.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables: { in: tables, db: 0 },
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.tables.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables: { in: tables, db: wobble },
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.talking.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking: { in: talking, db: 0 },
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.talking.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking: { in: talking, db: wobble },
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.voice.db: a value written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice: { in: voice, db: 0 },
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` leaves out channels.voice.db: a cable written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice: { in: voice, db: wobble },
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel drums
+    mixer({
+      drums: { in: beat, pan: 0 },
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel fx
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4, pan: 0 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel saws
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws: { in: saws, pan: 0 },
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel lines
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines: { in: lines, pan: 0 },
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel keys
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys: { in: keys, pan: 0 },
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel metal
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal: { in: metal, pan: 0 },
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel kit
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit: { in: kit, pan: 0 },
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel chops
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops: { in: chops, pan: 0 },
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel mixed
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed: { in: mixed, pan: 0 },
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel tables
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables: { in: tables, pan: 0 },
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel voice
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice: { in: voice, pan: 0 },
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel noted
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted: { in: noted, pan: 0 },
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel changed
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed: { in: changed, pan: 0 },
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel talking
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking: { in: talking, pan: 0 },
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel loud
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud: { in: loud, pan: 0 },
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel jet
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet: { in: jet, pan: 0 },
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel cloud
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud: { in: cloud, pan: 0 },
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel organs
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs: { in: organs, pan: 0 },
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel pianos
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos: { in: pianos, pan: 0 },
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel clavs
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs: { in: clavs, pan: 0 },
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel struck
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck: { in: struck, pan: 0 },
+      plucked,
+    }),
+    // song.ts:117 `mixer`: the first pan of channel plucked
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked: { in: plucked, pan: 0 },
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.changed.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed: { in: changed, db: db(0) },
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.chops.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops: { in: chops, db: db(0) },
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.clavs.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs: { in: clavs, db: db(0) },
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.cloud.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud: { in: cloud, db: db(0) },
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.drums.db written in
+    mixer({
+      drums: { in: beat, db: db(0) },
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.jet.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet: { in: jet, db: db(0) },
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.keys.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys: { in: keys, db: db(0) },
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.kit.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit: { in: kit, db: db(0) },
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.lines.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines: { in: lines, db: db(0) },
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.loud.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud: { in: loud, db: db(0) },
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.metal.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal: { in: metal, db: db(0) },
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.mixed.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed: { in: mixed, db: db(0) },
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.noted.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted: { in: noted, db: db(0) },
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.organs.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs: { in: organs, db: db(0) },
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.pianos.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos: { in: pianos, db: db(0) },
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.plucked.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked: { in: plucked, db: db(0) },
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.saws.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws: { in: saws, db: db(0) },
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.struck.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck: { in: struck, db: db(0) },
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.synth.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3, db: db(0) },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.tables.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables: { in: tables, db: db(0) },
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.talking.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking: { in: talking, db: db(0) },
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+    // song.ts:117 `mixer` writes db(…): channels.voice.db written in
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: db(-4) },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice: { in: voice, db: db(0) },
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
     // std:gain added after a sound
     gain(osc.saw(semis(60)), 0),
     // std:pan added after a sound
@@ -1631,6 +4821,8 @@ export default song(({ lane, time }) => {
     clip(osc.saw(semis(60)), { gain: 6, ceiling: -0.3 }),
     // @m2/effects:widen added after a sound
     widen(osc.saw(semis(60)), { width: 1.5 }),
+    // @m2/keys:rotary added after a sound
+    rotary(osc.saw(semis(60))),
     // @m2/mixing:eq added after a sound
     eq(osc.saw(semis(60))),
     // @m2/mixing:gate added after a sound
@@ -1683,12 +4875,78 @@ export default song(({ lane, time }) => {
     track("strings", { name: "Strings" }, ({ lane }) => synth.strings(lane.notes("notes"))),
     // @m2/wavetable:wavetable added as a track
     track("wavetable", { name: "Wavetable" }, ({ lane }) => wavetable(lane.notes("notes"))),
+    // @m2/guitars:guitar-bass added as a track
+    track("bass-guitar", { name: "Bass guitar" }, ({ lane }) => guitar.bass(lane.notes("notes"))),
+    // @m2/guitars:guitar-pick-bass added as a track
+    track("pick-bass", { name: "Pick bass" }, ({ lane }) => guitar.pickBass(lane.notes("notes"))),
+    // @m2/guitars:guitar-slap-bass added as a track
+    track("slap-bass", { name: "Slap bass" }, ({ lane }) => guitar.slapBass(lane.notes("notes"))),
+    // @m2/guitars:guitar-upright-bass added as a track
+    track("upright-bass", { name: "Upright bass" }, ({ lane }) => guitar.upright(lane.notes("notes"))),
+    // @m2/guitars:guitar-acoustic added as a track
+    track("acoustic-guitar", { name: "Acoustic guitar" }, ({ lane }) => guitar.acoustic(lane.notes("notes"))),
+    // @m2/guitars:guitar-nylon added as a track
+    track("nylon-guitar", { name: "Nylon guitar" }, ({ lane }) => guitar.nylon(lane.notes("notes"))),
+    // @m2/guitars:guitar-electric added as a track
+    track("electric-guitar", { name: "Electric guitar" }, ({ lane }) => guitar.electric(lane.notes("notes"))),
+    // @m2/guitars:guitar-crunch added as a track
+    track("crunch-guitar", { name: "Crunch guitar" }, ({ lane }) => guitar.crunch(lane.notes("notes"))),
+    // @m2/guitars:guitar-12-string added as a track
+    track("12-string-guitar", { name: "12-string guitar" }, ({ lane }) => guitar.twelveString(lane.notes("notes"))),
+    // @m2/keys:clav added as a track
+    track("clavinet", { name: "Clavinet" }, ({ lane }) => clav.vintage(lane.notes("notes"))),
+    // @m2/keys:epiano added as a track
+    track("electric-piano", { name: "Electric Piano" }, ({ lane }) => epiano.vintage(lane.notes("notes"))),
+    // @m2/keys:epiano-reed added as a track
+    track("reed-piano", { name: "Reed Piano" }, ({ lane }) => epiano.reed(lane.notes("notes"))),
+    // @m2/mallets:marimba added as a track
+    track("marimba", { name: "Marimba" }, ({ lane }) => mallets.marimba(lane.notes("notes"))),
+    // @m2/mallets:xylophone added as a track
+    track("xylophone", { name: "Xylophone" }, ({ lane }) => mallets.xylophone(lane.notes("notes"))),
+    // @m2/mallets:vibraphone added as a track
+    track("vibraphone", { name: "Vibraphone" }, ({ lane }) => mallets.vibraphone(lane.notes("notes"))),
+    // @m2/mallets:glockenspiel added as a track
+    track("glockenspiel", { name: "Glockenspiel" }, ({ lane }) => mallets.glockenspiel(lane.notes("notes"))),
+    // @m2/mallets:celesta added as a track
+    track("celesta", { name: "Celesta" }, ({ lane }) => mallets.celesta(lane.notes("notes"))),
+    // @m2/mallets:tubular-bells added as a track
+    track("tubular-bells", { name: "Tubular bells" }, ({ lane }) => mallets.tubularBells(lane.notes("notes"))),
+    // @m2/mallets:kalimba added as a track
+    track("kalimba", { name: "Kalimba" }, ({ lane }) => mallets.kalimba(lane.notes("notes"))),
+    // @m2/mallets:steel-pan added as a track
+    track("steel-pan", { name: "Steel pan" }, ({ lane }) => mallets.steelPan(lane.notes("notes"))),
+    // @m2/mallets:music-box added as a track
+    track("music-box", { name: "Music box" }, ({ lane }) => mallets.musicBox(lane.notes("notes"))),
+    // @m2/keys:organ added as a track
+    track("organ", { name: "Organ" }, ({ lane }) => organ.vintage(lane.notes("notes"))),
     // std:sampler added as a track
     track("sampler", { name: "Sampler" }, ({ lane }) => sampler(lane.notes("notes"))),
+    // @m2/guitars:guitar-custom added as a track
+    track("plucked-string", { name: "Plucked string" }, ({ lane }) => guitar.custom(lane.notes("notes"))),
+    // @m2/keys:clav-custom added as a track
+    track("clavinet-every-knob", { name: "Clavinet, every knob" }, ({ lane }) => clav.custom(lane.notes("notes"))),
+    // @m2/keys:epiano-custom added as a track
+    track("electric-piano-every-knob", { name: "Electric Piano, every knob" }, ({ lane }) => epiano.custom(lane.notes("notes"))),
+    // @m2/keys:organ-custom added as a track
+    track("organ-every-knob", { name: "Organ, every knob" }, ({ lane }) => organ.custom(lane.notes("notes"))),
+    // @m2/mallets:mallets-custom added as a track
+    track("mallets", { name: "Mallets" }, ({ lane }) => mallets.custom(lane.notes("notes"))),
     // @m2/synths:fm-custom added as a track
     track("fm-synth", { name: "FM synth" }, ({ lane }) => fm.custom(lane.notes("notes"))),
     // @m2/synths:synth-custom added as a track
     track("polysynth", { name: "Polysynth" }, ({ lane }) => synth.custom(lane.notes("notes"))),
+    // @m2/guitars:guitar-harp added as a track
+    track("harp", { name: "Harp" }, ({ lane }) => guitar.harp(lane.notes("notes"))),
+    // @m2/guitars:guitar-banjo added as a track
+    track("banjo", { name: "Banjo" }, ({ lane }) => guitar.banjo(lane.notes("notes"))),
+    // @m2/guitars:guitar-mandolin added as a track
+    track("mandolin", { name: "Mandolin" }, ({ lane }) => guitar.mandolin(lane.notes("notes"))),
+    // @m2/guitars:guitar-ukulele added as a track
+    track("ukulele", { name: "Ukulele" }, ({ lane }) => guitar.ukulele(lane.notes("notes"))),
+    // @m2/guitars:guitar-sitar added as a track
+    track("sitar", { name: "Sitar" }, ({ lane }) => guitar.sitar(lane.notes("notes"))),
+    // @m2/guitars:guitar-koto added as a track
+    track("koto", { name: "Koto" }, ({ lane }) => guitar.koto(lane.notes("notes"))),
     // 808 kit's Kick added as a track
     track("kick", { name: "Kick" }, ({ lane }) => drums.drum(lane.notes("hits"), { drum: "kick", punch: -0.5, decay: 1.6 })),
     // 808 kit's Snare added as a track
@@ -1745,5 +5003,31 @@ export default song(({ lane, time }) => {
     bus("bus", { name: "Group" }, ({ input }) => gain(input)),
   ];
   void planned;
-  return master(mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }));
+  return master(
+    mixer({
+      drums: beat,
+      fx: { in: fx, db: -4 },
+      synth: { in: tones, pan: -0.3 },
+      saws,
+      lines,
+      keys,
+      metal,
+      kit,
+      chops,
+      mixed,
+      tables,
+      voice,
+      noted,
+      changed,
+      talking,
+      loud,
+      jet,
+      cloud,
+      organs,
+      pianos,
+      clavs,
+      struck,
+      plucked,
+    }),
+  );
 });
