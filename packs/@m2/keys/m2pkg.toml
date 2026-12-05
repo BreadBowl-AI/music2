@@ -50,14 +50,14 @@ outputs = ["out: audio<1>", "wheel: control<unit01>"]
 
 [[kernel]]
 name = "rotary"
-description = "A rotating speaker (PACK-37), measured on recordings of a Leslie: split at 800 Hz, the highs through a turning horn and the lows through a turning drum, each with its Doppler shift and its level and tone changing as it faces each of two mics, spread apart, and its cabinet's colour. speed 0 slow (horn and drum 0.67 Hz) to 1 fast (horn 6.6 Hz, drum 5.95 Hz), and fast while wheel is 0.5 or more; the horn changes speed in about a second, the drum over seconds (times ramp). balance -1 the drum, 1 the horn; drive its tube amp. Its rotors turn while playing is 1 or sound is in it"
+description = "A rotating speaker (PACK-37), measured on recordings of a Leslie: its tube amp, then split at 800 Hz, the highs through a turning horn and the lows through a turning drum, each with its Doppler shift and its level and tone changing as it faces each of two mics, spread apart, and its cabinet's colour. speed 0 slow (horn and drum 0.67 Hz) to 1 fast (horn 6.6 Hz, drum 5.95 Hz), and fast while wheel is 0.5 or more; the horn changes speed in about a second, the drum over seconds (times ramp). balance -1 the drum, 1 the horn. drive is how hard its tube amp is driven: 0 an organ at its usual level, with a real Leslie's own little grit, 1 hard; it overloads in the bass first, and its grit turns with the rotors. Its rotors turn while playing is 1 or sound is in it"
 inputs = [
   "in: audio<*>",
   "speed: control<unit01> = 0",
   "wheel: control<unit01> = 0",
   "balance: control<bipolar> = 0",
   "ramp: control<scalar> = 1 in 0.25..4",
-  "drive: control<unit01> = 0.15",
+  "drive: control<unit01> = 0",
   "spread: control<unit01> = 0.9",
   "playing: control<unit01> = 1",
 ]

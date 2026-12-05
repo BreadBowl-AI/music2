@@ -11,7 +11,9 @@ declare const notes: Events;
 export const keys: Audio[] = [
   organ.vintage(notes),
   organ.vintage(notes, { d16: 8, d5: 8, d8: 8, d4: 0, percussion: 0.5, harmonic: "second", decay: "slow", vibrato: "V3", speed: 1 }),
-  organ.custom(notes, { leak: 0, balance: -0.5, ramp: 2, spread: 1, rotorDrive: 0.3, level: -3, rotor: false }),
+  organ.custom(notes, { leak: 0, balance: -0.5, ramp: 2, spread: 1, drive: 0.3, level: -3, rotor: false }),
+  // @ts-expect-error the rotary's drive is the organ's drive, one knob
+  organ.custom(notes, { rotorDrive: 0.3 }),
   epiano.vintage(notes),
   epiano.reed(notes, { bark: 0.8, depth: 0.3 }),
   epiano.vintage(notes, { model: "reed", bell: 0.2, decay: 4, tone: 0.6, rate: 5 }),

@@ -1,6 +1,7 @@
 //! `rotary`, the rotating speaker (PACK-37), as a Leslie 122 cabinet: its input summed to one, its
-//! tube amp (leaning one way, so it adds even harmonics as a tube does), split at 800 Hz, the highs
-//! into a horn and the lows into a drum, each turning, each coloured by its part of the cabinet.
+//! tube amp (where an organ's grit comes from: driven, it overloads in the bass first, and its products
+//! go on through the crossover and turn with the rotors), split at 800 Hz, the highs into a horn and
+//! the lows into a drum, each turning, each coloured by its part of the cabinet.
 //! Two mics, `spread` apart, hear each: the horn through a delay that swings with its turn (the
 //! Doppler shift), its mouth a beam that is loud and bright as it faces the mic, duller to the side,
 //! with a small lobe behind, and a reflection of it off the cabinet that swings the other way; its
@@ -70,12 +71,22 @@ const DRUM_TOP: f32 = 1200.0;
 /// How far the drum's level falls as it turns away from a mic: to 0.73 (−2.7 dB), so its band's
 /// level swings about as the recordings' (3.9 dB slow, 4.7 fast).
 const DRUM_DEPTH: f32 = 0.27;
-/// Its tube amp: the gain into the clip at `drive` 0, how many dB `drive` 1 adds, and where it sits
-/// on the clip's curve with no signal (so it leans, and adds even harmonics: through it R2's notes
-/// get their octaves 36 dB under them at the drive it opens at, where the recording's are 26).
-const DRIVE_IN: f32 = 0.35;
-const DRIVE_DB: f32 = 20.0;
-const BIAS: f32 = 0.45;
+/// Its tube amp, the 122's (a push-pull pair of 6550s, driven by a 12AU7): the gain into its clip at
+/// `drive` 0, where an organ played at its usual level gets what a real Leslie gives it (R3's, R4's
+/// and R5's sums and differences of wheels, as the tests measure them), and how many dB `drive` 1
+/// adds; where it sits on the clip's curve with no signal, a little to one side (push-pull is nearly
+/// even, so its products are mostly odd); and the bass lifted into it (`BASS_DB` under `BASS_HZ`, and
+/// let down just as much after it), as its output transformer and supply give out in the bass first:
+/// on R4 a chord with the lowest bass got 12.5 dB more products than one without, and its highs
+/// gargled (G6 less A2 its strongest).
+const DRIVE_IN: f32 = 1.2;
+const DRIVE_DB: f32 = 24.0;
+const BIAS: f32 = 0.1;
+const BASS_HZ: f32 = 150.0;
+const BASS_DB: f32 = 12.0;
+/// As `drive` raises the amp's gain in, its gain out falls by that gain to this power, so a driven
+/// organ stays about as loud.
+const OUT_LAW: f32 = 0.33;
 /// What comes out against what goes in: an organ's chord about 1.7 dB quieter (RMS), as before the
 /// cabinet had its colour, so the organ's levels hold.
 const OUT: f32 = 0.83;
@@ -146,6 +157,14 @@ pub struct Rotary {
     dull: [f32; 2],
     dull_g: f32,
     clip: Clip,
+    /// The bass lifted into the amp: a one-pole lowpass of the input, its coefficient, and how much of
+    /// it is added; and the lift taken out after it (its exact inverse: what went in and came out
+    /// last, and its gain).
+    bass: f32,
+    bass_g: f32,
+    bass_k: f32,
+    last: [f32; 2],
+    unlift: f32,
     /// The tube amp's clip at rest, and its DC taken out after.
     rest: f32,
     dc: DcBlock,
@@ -166,6 +185,7 @@ impl Rotary {
         horn_line.clear();
         drum_line.clear();
         let hold = (0.1 * sr) as u32;
+        let (bass_g, bass_k) = (one_pole(BASS_HZ.min(0.4 * sr), sr), 10f32.powf(BASS_DB / 20.0) - 1.0);
         Rotary {
             sr,
             horn: Rotor::horn(),
@@ -183,6 +203,11 @@ impl Rotary {
             dull_g: one_pole(HORN_DULL, sr),
             rest: Self::amp().tick(BIAS),
             clip: Self::amp(),
+            bass: 0.0,
+            bass_g,
+            bass_k,
+            last: [0.0; 2],
+            unlift: 1.0 / (1.0 + bass_k * bass_g),
             dc: DcBlock::default(),
             dc_pole: DcBlock::pole(sr),
             set: [f32::NAN; 5],
@@ -222,7 +247,7 @@ impl Rotary {
         let balance = clampf(at(BALANCE), -1.0, 1.0);
         let targets = [
             DRIVE_IN * g,
-            1.0 / (1.5 * DRIVE_IN * g.powf(0.7)),
+            1.0 / (1.5 * DRIVE_IN * g.powf(OUT_LAW)),
             (1.0 + balance).min(1.0),
             (1.0 - balance).min(1.0),
             clampf(at(SPREAD), 0.0, 1.0) * 0.25,
@@ -235,6 +260,8 @@ impl Rotary {
             }
         }
         self.dull = self.dull.map(flush);
+        self.bass = flush(self.bass);
+        self.last = self.last.map(flush);
         self.dc.flush();
     }
 }
@@ -276,6 +303,8 @@ impl Kernel for Rotary {
                     self.woofer = Svf::lowpass(sr, DRUM_TOP, std::f32::consts::FRAC_1_SQRT_2);
                     self.dull = [0.0; 2];
                     self.clip = Self::amp();
+                    self.bass = 0.0;
+                    self.last = [0.0; 2];
                     self.dc = DcBlock::default();
                     self.horn_line.clear();
                     self.drum_line.clear();
@@ -292,8 +321,14 @@ impl Kernel for Rotary {
             }
             self.sub = (self.sub + 1) % TICK;
             let [drive_in, drive_out, horn_level, drum_level, angle] = self.set;
-            // The tube amp: the clip from where it rests (so silence is exactly 0), its DC taken out.
-            let y = self.dc.tick((self.clip.tick(drive_in * x + BIAS) - self.rest) * drive_out, self.dc_pole);
+            // The tube amp: the bass lifted into it, the clip from where it rests (so silence is exactly
+            // 0), the lift taken out again (so a quiet sound comes out as it went in), its DC taken out.
+            self.bass += self.bass_g * (x - self.bass);
+            let c = (self.clip.tick(drive_in * (x + self.bass_k * self.bass) + BIAS) - self.rest) * drive_out;
+            let pole = 1.0 - self.bass_g;
+            let v = (c - pole * self.last[0] + pole * self.last[1]) * self.unlift;
+            self.last = [c, v];
+            let y = self.dc.tick(v, self.dc_pole);
             // The horn's side turned over, so horn and drum sum flat through the crossover; each
             // coloured by its part of the cabinet.
             let peak = |(_, g, _): (f32, f32, f32)| 10f32.powf(g / 20.0) - 1.0;

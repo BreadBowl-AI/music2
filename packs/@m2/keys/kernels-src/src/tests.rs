@@ -5,6 +5,7 @@ pub(crate) use m2_dsp::testing::*;
 
 mod clav;
 mod cpu;
+mod drive;
 mod epiano;
 mod organ;
 mod rotary;

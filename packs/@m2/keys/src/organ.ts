@@ -8,8 +8,12 @@
 //
 // `organ.vintage` has the knobs an organist reaches for: the nine drawbars (a picture to drag,
 // CARD-145), the percussion, the vibrato and chorus, the key click, the drive and the rotor's speed.
-// `organ.custom` adds the rest: the wheels' leakage, the rotary's balance, ramp, mics and drive, the
-// level, and the setting `rotor` (off plays it dry).
+// `organ.custom` adds the rest: the wheels' leakage, the rotary's balance, ramp and mics, the level,
+// and the setting `rotor` (off plays it dry).
+//
+// `drive` is how hard the organ drives the rotary's tube amp, the Leslie's, where a rock organ's grit
+// comes from (on a B3, its expression pedal and the Leslie's volume set it): the amp is before the
+// rotors, so its grit turns with them. Played dry (`rotor: false`), it drives the organ's own preamp.
 
 import { component, control, kernel, port, setting, signature, time, type Audio, type AudioKind, type Events, type Params } from "@m2/core";
 import { DRAWBARS, drawbars, drawbarsPicture, drawbarsWords, FOOTAGES } from "./pictures";
@@ -29,6 +33,8 @@ const ORGAN = {
   // The scanner: vibrato V1 to V3, or chorus C1 to C3 (the vibrato mixed with the sound).
   vibrato: control.choice(["off", "V1", "V2", "V3", "C1", "C2", "C3"], "C3"),
   click: control.frac(0.5).range(0, 1).label("key click"),
+  // How hard the organ drives its rotary's tube amp: 0 an organ played at its usual level (a real
+  // Leslie's own little grit), 1 driven hard.
   drive: control.frac(0).range(0, 1),
   // The rotary speaker's speed: 0 slow (chorale), 1 fast (tremolo). A knob, so a preset can set it
   // and a lane can move it; the mod wheel switches it fast too.
@@ -36,8 +42,9 @@ const ORGAN = {
 };
 const DRAWBAR_NAMES = [...DRAWBARS];
 
-/** The organ's sound, through the rotary unless `rotor` is false. */
-function play(notes: Events, p: Params, rotor: boolean, rest: { leak?: unknown; balance?: unknown; ramp?: unknown; spread?: unknown; rotorDrive?: unknown; level?: unknown }): Audio {
+/** The organ's sound, through the rotary unless `rotor` is false: `drive` drives the rotary's tube amp,
+ * or played dry, the organ's own preamp. */
+function play(notes: Events, p: Params, rotor: boolean, rest: { leak?: unknown; balance?: unknown; ramp?: unknown; spread?: unknown; level?: unknown }): Audio {
   const wheels = kernel<AudioKind>("@m2/keys:organ", {
     notes,
     d16: p.d16,
@@ -55,7 +62,7 @@ function play(notes: Events, p: Params, rotor: boolean, rest: { leak?: unknown; 
     vibrato: p.vibrato,
     click: p.click,
     leak: rest.leak as never,
-    drive: p.drive,
+    drive: rotor ? 0 : p.drive,
     level: rest.level as never,
     playing: time.playing,
   });
@@ -66,7 +73,7 @@ function play(notes: Events, p: Params, rotor: boolean, rest: { leak?: unknown; 
     wheel: wheels.port("wheel"),
     balance: rest.balance as never,
     ramp: rest.ramp as never,
-    drive: rest.rotorDrive as never,
+    drive: p.drive,
     spread: rest.spread as never,
     playing: time.playing,
   });
@@ -103,7 +110,7 @@ export const organ = {
     DRAWN,
   ),
 
-  /** The organ with every knob out: its wheels' leakage, the rotary's balance, ramp, mics and drive, the level. */
+  /** The organ with every knob out: its wheels' leakage, the rotary's balance, ramp and mics, the level. */
   custom: component(
     {
       id: "organ-custom",
@@ -115,11 +122,10 @@ export const organ = {
         // A little of each held wheel's neighbours, as a real tone generator leaks.
         leak: control.frac(0.3).range(0, 1),
         // The rotary: horn (1) or drum (−1) alone, or both (0); how slowly the rotors change speed
-        // (1 is a real one's); how far apart its two mics are; its amp's drive.
+        // (1 is a real one's); how far apart its two mics are.
         balance: control.bipolar(0).range(-1, 1),
         ramp: control.scalar(1).range(0.25, 4).log(),
         spread: control.frac(0.9).range(0, 1).label("mic spread"),
-        rotorDrive: control.frac(0.15).range(0, 1).label("rotor drive"),
         level: control.db(0).range(-24, 12),
       },
       // Off, the organ plays dry, with no rotary.
@@ -134,7 +140,7 @@ export const organ = {
           Drawbars: DRAWBAR_NAMES,
           Percussion: ["percussion", "harmonic", "decay"],
           Sound: ["vibrato", "click", "leak", "drive", "level"],
-          Rotary: ["speed", "balance", "ramp", "spread", "rotorDrive"],
+          Rotary: ["speed", "balance", "ramp", "spread"],
         },
       },
     },
@@ -144,9 +150,9 @@ export const organ = {
 };
 
 /**
- * The rotary speaker as an effect on its own (PACK-37): split at 800 Hz, a horn and a drum turning,
- * slow (chorale) or fast (tremolo), heard by two mics. Put it after anything: an organ, a guitar, a
- * voice.
+ * The rotary speaker as an effect on its own (PACK-37): its tube amp (`drive`), then split at 800 Hz, a
+ * horn and a drum turning, slow (chorale) or fast (tremolo), heard by two mics. Put it after anything:
+ * an organ, a guitar, a voice.
  */
 export const rotary = component(
   {
@@ -158,7 +164,8 @@ export const rotary = component(
       // 0 slow (chorale), 1 fast (tremolo).
       speed: control.frac(0).range(0, 1),
       balance: control.bipolar(0).range(-1, 1),
-      drive: control.frac(0.15).range(0, 1),
+      // How hard its tube amp is driven: 0 an organ at its usual level, 1 hard.
+      drive: control.frac(0).range(0, 1),
       ramp: control.scalar(1).range(0.25, 4).log(),
       spread: control.frac(0.9).range(0, 1).label("mic spread"),
     },
