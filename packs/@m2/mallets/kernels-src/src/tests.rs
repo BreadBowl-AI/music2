@@ -60,9 +60,9 @@ fn named() -> Vec<(&'static str, f32, Vec<f32>)> {
     vec![
         ("marimba", 60.0, sound(0, &[(HARDNESS, 0.4), (POSITION, 0.2), (RESONATOR, 1.0)])),
         ("xylophone", 84.0, sound(1, &[(HARDNESS, 0.7), (POSITION, 0.2), (RESONATOR, 1.0)])),
-        ("vibraphone", 65.0, sound(2, &[(HARDNESS, 0.45), (POSITION, 0.25), (RESONATOR, 1.0), (TREMOLO, 0.5), (RATE, 4.5), (DAMPER, 1.0)])),
+        ("vibraphone", 65.0, sound(2, &[(HARDNESS, 0.45), (POSITION, 0.25), (RESONATOR, 1.0), (TREMOLO, 0.5), (RATE, 4.5), (DAMPER, 0.3)])),
         ("glockenspiel", 84.0, sound(3, &[(HARDNESS, 0.75), (POSITION, 0.25)])),
-        ("celesta", 72.0, sound(4, &[(HARDNESS, 0.3), (POSITION, 0.15), (RESONATOR, 1.0), (DAMPER, 1.0)])),
+        ("celesta", 72.0, sound(4, &[(HARDNESS, 0.3), (POSITION, 0.15), (RESONATOR, 1.0), (DAMPER, 0.3)])),
         ("tubular bells", 72.0, sound(5, &[(HARDNESS, 0.6), (POSITION, 0.1)])),
         ("kalimba", 72.0, sound(6, &[(HARDNESS, 0.25), (POSITION, 0.05), (BUZZ, 0.3)])),
         ("steel pan", 72.0, sound(7, &[(HARDNESS, 0.4), (POSITION, 0.25)])),
@@ -569,8 +569,11 @@ fn extreme_settings_never_make_nan() {
 
 // ---------------------------------------------------------------- levels
 
-// The bar the instruments' rules set: one note near −12 to −6 dBFS at velocity 0.8, a 4-note chord
-// an octave lower that doesn't clip, velocity 0 silent, no DC.
+// The bar the instruments' rules set, with the sounds matched in loudness (their phrases within 3 LU
+// of each other: `the_mallets_sit_within_3_lu_of_each_other`, crates/editor): one note at velocity
+// 0.8 peaks between −20 and −6 dBFS (a short, dry marimba near −11, a long bell near −19, since the
+// one that rings longer is as loud with a lower peak), a 4-note chord an octave lower doesn't clip,
+// velocity 0 silent, no DC.
 #[test]
 fn levels_suit_a_mix() {
     for (name, pitch, p) in named() {
@@ -583,16 +586,19 @@ fn levels_suit_a_mix() {
             let late: Vec<_> =
                 [0.0, 4.0, 7.0, 12.0].iter().enumerate().map(|(j, &d)| (pitch - 12.0 + d, 0.8, j * s(0.004), s(1.0))).collect();
             let lk = db(peak(&play_notes(&p, &late, s(1.5))));
-            println!("{name}: an octave down {low:.1}, chord {pk:.1}, chord rolled 4 ms {lk:.1}");
+            let here: Vec<_> = [0.0, 4.0, 7.0, 12.0].iter().map(|&d| (pitch + d, 0.8, 0, s(1.0))).collect();
+            let hk = db(peak(&play_notes(&p, &here, s(1.5))));
+            println!("{name}: an octave down {low:.1}, chord {pk:.1}, chord rolled 4 ms {lk:.1}, chord at its pitch {hk:.1}");
             continue;
         }
-        assert!((-12.0..=-6.0).contains(&one), "{name}: one note at {pitch} peaks at {one:.1} dBFS");
+        assert!((-20.0..=-6.0).contains(&one), "{name}: one note at {pitch} peaks at {one:.1} dBFS");
         let chord: Vec<_> = [0.0, 4.0, 7.0, 12.0].iter().map(|&d| (pitch - 12.0 + d, 0.8, 0, s(1.0))).collect();
         let pk = db(peak(&play_notes(&p, &chord, s(1.5))));
         println!("{name}: a 4-note chord peaks at {pk:.1} dBFS");
         // A struck bar's sound is a few sines, which a chord's notes line up now and then: their
         // peaks add up nearly as one wave (11 dB for 4 notes), where a synth's rich sound adds
-        // about 6. So a note sits low, near −12 dBFS, and a chord comes near full scale, never past.
+        // about 6. So the marimba's and the xylophone's notes, the peakiest, set how loud the
+        // pack is: their chords come near full scale, never past.
         assert!(pk < 0.0, "{name}: a chord peaks at {pk:.1} dBFS");
         assert_eq!(peak(&play_notes(&p, &[(pitch, 0.0, 0, s(0.3))], s(0.3))), 0.0, "{name}: velocity 0 is silent");
         let x = play_notes(&p, &[(pitch - 12.0, 1.0, 0, s(1.0))], s(1.0));

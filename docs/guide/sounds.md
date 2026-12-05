@@ -71,9 +71,9 @@ A song made before std 0.8 is moved to the packs in one step by **Upgrade it** i
   |---|---|
   | `mallets.marimba` | wooden bars over tubes, soft mallets: warm and round |
   | `mallets.xylophone` | wooden bars, hard mallets: bright, dry, short |
-  | `mallets.vibraphone` | metal bars that ring and pulse (its motor). A note stops when you let go of its key; hold the sustain pedal to let it ring |
+  | `mallets.vibraphone` | metal bars that ring and pulse (its motor). A note fades a quarter of a second after you let go of its key (`damper`: 1 stops it at once, 0 lets it ring); hold the sustain pedal to let it ring |
   | `mallets.glockenspiel` | small steel bars: bright, glassy, long |
-  | `mallets.celesta` | steel plates and felt hammers, played from keys: soft and sweet; stops when you let go |
+  | `mallets.celesta` | steel plates and felt hammers, played from keys: soft and sweet; fades soon after you let go |
   | `mallets.tubularBells` | long metal tubes: church-like bells that ring a long time |
   | `mallets.kalimba` | metal tines plucked by thumbs, with a little buzz |
   | `mallets.steelPan` | a steel drum's notes: sweet and singing |
