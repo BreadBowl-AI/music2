@@ -1,4 +1,4 @@
-//! music2's own instruments' cards (CARD-130 to CARD-144, CARD-155): each picture draws at the values given,
+//! music2's own instruments' cards (CARD-130 to CARD-144): each picture draws at the values given,
 //! with the dots and the words its rule says, as the picture runner draws it for a window or an
 //! agent; and std's Limit and Master their ceiling. Whether a picture drawn from a kernel's own sums
 //! is the sound is checked against a render in `crates/editor/src/instrument_pictures_tests.rs`.
@@ -15,7 +15,7 @@ fn root() -> PathBuf {
 /// std and music2's own packs, by name and folder.
 fn packages() -> Vec<(String, PathBuf)> {
     let mut p = vec![("std".to_string(), root().join("std"))];
-    for pack in ["drums", "synths", "wavetable", "vocals", "mixing", "effects", "keys", "guitars"] {
+    for pack in ["drums", "synths", "wavetable", "vocals", "mixing", "effects", "keys"] {
         p.push((format!("@m2/{pack}"), root().join("packs/@m2").join(pack)));
     }
     p
@@ -315,69 +315,6 @@ fn limit_and_master_draw_their_ceiling_to_drag() {
     }
 }
 
-/// Every sound of @m2/guitars (PACK-39), by its id.
-const GUITARS: [&str; 16] = [
-    "guitar-acoustic",
-    "guitar-nylon",
-    "guitar-electric",
-    "guitar-crunch",
-    "guitar-12-string",
-    "guitar-bass",
-    "guitar-pick-bass",
-    "guitar-slap-bass",
-    "guitar-upright-bass",
-    "guitar-harp",
-    "guitar-banjo",
-    "guitar-mandolin",
-    "guitar-ukulele",
-    "guitar-sitar",
-    "guitar-koto",
-    "guitar-custom",
-];
-
-// CARD-155: every sound of @m2/guitars draws its string on its face, first: its first 16 harmonics
-// faint, each as tall as the pick position's comb, |sin(π k position)|; the string pulled up at the
-// pick position, with a dot there that moves it across; an electric's pickup as a guide line and a
-// dot (P) of its own; and the harmonic the pluck leaves out, in words.
-#[test]
-fn every_guitar_draws_its_string_plucked() {
-    let runner = Runner::new();
-    let catalog = m2_script::describe(&packages());
-    for id in GUITARS {
-        let cid = format!("@m2/guitars:{id}");
-        let d = catalog.components.get(&cid).unwrap_or_else(|| panic!("no {cid}: {:?}", catalog.problems));
-        assert_eq!(d.editor.face.first().map(String::as_str), Some("string"), "{cid}'s face starts with its string");
-    }
-    let d = draw(&runner, "@m2/guitars:guitar-acoustic", "string", json!({"position": 0.2})).unwrap();
-    assert_eq!(kinds(&d), ["bars", "line", "handle"]);
-    assert_eq!(d["shapes"][1]["name"], "string");
-    assert_eq!(floats(&d["shapes"][1]["points"]), [0.0, 0.0, 0.2, 0.6, 1.0, 0.0], "from the bridge up to the pluck and down to the nut");
-    assert_eq!(dots(&d), ["x=position"]);
-    let bars = floats(&d["shapes"][0]["points"]);
-    assert_eq!(bars.len(), 32);
-    for k in 1..=16 {
-        let (x, y) = (bars[2 * k - 2], bars[2 * k - 1]);
-        assert!((x - k as f64 / 17.0).abs() < 1e-12);
-        let want = -0.95 + 0.7 * (std::f64::consts::PI * k as f64 * 0.2).sin().abs();
-        assert!((y - want).abs() < 1e-9, "harmonic {k}: {y}, not {want}");
-    }
-    assert_eq!(d["words"], "Plucked 0.2 of the way from the bridge: its 5th harmonic is missing. Drag the dot to move it");
-    let d = draw(&runner, "@m2/guitars:guitar-electric", "string", json!({"position": 0.25, "pickup": 0.12})).unwrap();
-    assert_eq!(kinds(&d), ["bars", "line", "mark", "handle", "handle"]);
-    assert_eq!(dots(&d), ["x=pickup", "x=position"]);
-    assert_eq!(
-        d["words"],
-        "Plucked 0.25 of the way from the bridge: its 4th harmonic is missing. Drag the dot to move it. Its pickup is 0.12 of the way from the bridge: drag P to move it"
-    );
-    // A piezo (pickup 0) draws no pickup; a pluck that leaves none of the first 16 out says so.
-    let d = draw(&runner, "@m2/guitars:guitar-custom", "string", json!({"position": 0.137, "pickup": 0})).unwrap();
-    assert_eq!(kinds(&d), ["bars", "line", "handle"]);
-    assert_eq!(
-        d["words"],
-        "Plucked 0.14 of the way from the bridge: it keeps all its first 16 harmonics. Drag the dot to move it. It is heard at the bridge"
-    );
-}
-
 // CARD-142: each of these cards names its face, and a picture on its face is on no tab,
 // so no card draws one picture twice.
 #[test]
@@ -408,12 +345,7 @@ fn a_face_picture_is_on_no_tab() {
         "@m2/keys:epiano-custom",
         "@m2/keys:clav",
         "@m2/keys:clav-custom",
-    ]
-    .into_iter()
-    .map(String::from)
-    .chain(GUITARS.map(|id| format!("@m2/guitars:{id}")))
-    {
-        let cid = cid.as_str();
+    ] {
         let d = catalog.components.get(cid).unwrap_or_else(|| panic!("no {cid}"));
         let (groups, named) = (&d.editor.groups, !d.editor.face.is_empty());
         // The face it names, else its first group (taste.md DV-12), which is then no tab.
@@ -428,7 +360,7 @@ fn a_face_picture_is_on_no_tab() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 39);
+    assert_eq!(checked, 23);
 }
 
 // CARD-135, CARD-138, CARD-139, CARD-141, CARD-143, CARD-144, CARD-147: each card's face is the one its rule

@@ -1,9 +1,0 @@
-{
-  "m2preset": 1,
-  "name": "Bright",
-  "sound": "@m2/guitars:guitar-acoustic",
-  "values": {
-    "brightness": 0.8,
-    "position": 0.1
-  }
-}

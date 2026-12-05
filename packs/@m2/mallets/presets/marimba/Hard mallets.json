@@ -1,9 +1,0 @@
-{
-  "m2preset": 1,
-  "name": "Hard mallets",
-  "sound": "@m2/mallets:marimba",
-  "values": {
-    "brightness": 0.2,
-    "hardness": 0.75
-  }
-}

@@ -1,9 +1,0 @@
-{
-  "m2preset": 1,
-  "name": "Muted",
-  "sound": "@m2/guitars:guitar-bass",
-  "values": {
-    "brightness": 0.3,
-    "mute": 0.6
-  }
-}

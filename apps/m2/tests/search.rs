@@ -82,9 +82,7 @@ fn with_the_app_closed_m2_searches_std_and_your_presets() {
         [
             "sound:std/@m2/wavetable:wavetable/Short pluck",
             "sound:std/@m2/synths:synth-pluck/Glass",
-            "sound:std/@m2/synths:synth-pluck/Soft",
-            // a kalimba is a plucked tine: its sound's words say so
-            "sound:std/@m2/mallets:kalimba/No buzz"
+            "sound:std/@m2/synths:synth-pluck/Soft"
         ],
         "--kind sound: only sounds"
     );

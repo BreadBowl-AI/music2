@@ -100,14 +100,14 @@ fn every_listed_instrument_adds_confined_and_the_song_sounds_the_same() {
     let mut s = f.open();
     let before = render(&s, 2.0);
     let list = s.instruments();
-    assert_eq!(list.len(), 48);
+    assert_eq!(list.len(), 22);
     for i in &list {
         let made = s.add_track(&i.component, None, None, None).unwrap_or_else(|e| panic!("{}: {e}", i.component));
         let text = f.read(&made.edited.file);
         assert!(text.contains(&format!("{}(lane.notes(\"{}\"))", i.name, i.lane)), "{text}");
         assert!(f.0.join(format!("data/{}/{}.json", made.module, i.lane)).exists(), "{}", i.component);
     }
-    assert_eq!(order(&s).len(), 4 + 48);
+    assert_eq!(order(&s).len(), 4 + 22);
     assert_eq!(render(&s, 2.0), before);
 }
 
@@ -485,8 +485,8 @@ fn near(a: &str, b: &str) -> bool {
 }
 
 // T3, the + Track list: music2's ready-made sounds first, in groups (drums from a `hits` lane): Drum
-// and FM metal; then the instruments; then the other groups by name: @m2/keys' Keys (PACK-37), the
-// mallets (PACK-38), @m2/keys' Organ, the sampler, and the ones with every knob. @m2/synths'
+// and FM metal; then the instruments; then the other groups by name: @m2/keys' Keys and Organ
+// (PACK-37), the sampler, and the ones with every knob. @m2/synths'
 // first three instruments have fuller ones in the polysynth, so they have no category and the list
 // leaves them out (PACK-15); so does the drum machine, since "Drum kit" names a group of Drum tracks
 // (KIT-2), whose kits + Track lists in a group of their own (KIT-5). No two rows, an instrument's or
@@ -501,11 +501,6 @@ fn the_instruments_are_stds_sounds_in_order() {
     let drum = |c, l| (c, l, "Drums", "hits");
     let inst = |c, l| (c, l, "Instruments", "notes");
     let design = |c, l| (c, l, "Sound design", "notes");
-    // @m2/guitars' (PACK-39), in the categories a studio's library groups them by.
-    let bass = |c, l| (c, l, "Bass", "notes");
-    let guitar = |c, l| (c, l, "Guitar", "notes");
-    let world = |c, l| (c, l, "World", "notes");
-    let mallet = |c, l| (c, l, "Mallets", "notes");
     let want = [
         drum("@m2/drums:drum", "Drum"),
         drum("@m2/synths:fm-metal", "FM metal"),
@@ -519,42 +514,16 @@ fn the_instruments_are_stds_sounds_in_order() {
         inst("@m2/synths:synth-bass", "Synth bass"),
         inst("@m2/synths:synth-strings", "Strings"),
         inst("@m2/wavetable:wavetable", "Wavetable"),
-        bass("@m2/guitars:guitar-bass", "Bass guitar"),
-        bass("@m2/guitars:guitar-pick-bass", "Pick bass"),
-        bass("@m2/guitars:guitar-slap-bass", "Slap bass"),
-        bass("@m2/guitars:guitar-upright-bass", "Upright bass"),
-        guitar("@m2/guitars:guitar-acoustic", "Acoustic guitar"),
-        guitar("@m2/guitars:guitar-nylon", "Nylon guitar"),
-        guitar("@m2/guitars:guitar-electric", "Electric guitar"),
-        guitar("@m2/guitars:guitar-crunch", "Crunch guitar"),
-        guitar("@m2/guitars:guitar-12-string", "12-string guitar"),
         ("@m2/keys:clav", "Clavinet", "Keys", "notes"),
         ("@m2/keys:epiano", "Electric Piano", "Keys", "notes"),
         ("@m2/keys:epiano-reed", "Reed Piano", "Keys", "notes"),
-        mallet("@m2/mallets:marimba", "Marimba"),
-        mallet("@m2/mallets:xylophone", "Xylophone"),
-        mallet("@m2/mallets:vibraphone", "Vibraphone"),
-        mallet("@m2/mallets:glockenspiel", "Glockenspiel"),
-        mallet("@m2/mallets:celesta", "Celesta"),
-        mallet("@m2/mallets:tubular-bells", "Tubular bells"),
-        mallet("@m2/mallets:kalimba", "Kalimba"),
-        mallet("@m2/mallets:steel-pan", "Steel pan"),
-        mallet("@m2/mallets:music-box", "Music box"),
         ("@m2/keys:organ", "Organ", "Organ", "notes"),
         ("std:sampler", "Sampler", "Sampler", "notes"),
-        design("@m2/guitars:guitar-custom", "Plucked string"),
         design("@m2/keys:clav-custom", "Clavinet, every knob"),
         design("@m2/keys:epiano-custom", "Electric Piano, every knob"),
         design("@m2/keys:organ-custom", "Organ, every knob"),
-        design("@m2/mallets:mallets-custom", "Mallets"),
         design("@m2/synths:fm-custom", "FM synth"),
         design("@m2/synths:synth-custom", "Polysynth"),
-        ("@m2/guitars:guitar-harp", "Harp", "Strings", "notes"),
-        world("@m2/guitars:guitar-banjo", "Banjo"),
-        world("@m2/guitars:guitar-mandolin", "Mandolin"),
-        world("@m2/guitars:guitar-ukulele", "Ukulele"),
-        world("@m2/guitars:guitar-sitar", "Sitar"),
-        world("@m2/guitars:guitar-koto", "Koto"),
     ];
     assert_eq!(rows, want);
     let first = ["bass", "pluck", "pad"].map(|id| format!("@m2/synths:{id}"));

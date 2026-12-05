@@ -3671,15 +3671,15 @@ fn tracks_are_added_duplicated_and_deleted_and_the_player_follows() {
     let names: Vec<String> =
         graph.state().unwrap()["instruments"].as_array().unwrap().iter().map(|i| i["label"].as_str().unwrap().into()).collect();
     // std's ready-made sounds (T3): drums (the Drum, then FM metal: the drum machine is no longer
-    // listed, KIT-2), instruments (the Wavetable their last), then the groups by name: the
-    // instruments packs' Bass, Guitar, Keys, Mallets and Organ, the sampler, the ones with every knob
-    // (Polysynth their last), Strings (the Harp) and World (the Koto last).
-    assert_eq!(names.len(), 48, "{names:?}");
+    // listed, KIT-2), instruments (the Wavetable their last), then the groups by name: @m2/keys'
+    // Keys (the Clavinet first) and Organ, the sampler, then the ones with every knob (Polysynth
+    // their last).
+    assert_eq!(names.len(), 22, "{names:?}");
     assert_eq!(
-        (names[0].as_str(), names[1].as_str(), names[2].as_str(), names[11].as_str(), names[12].as_str(), names[34].as_str()),
-        ("Drum", "FM metal", "FM keys", "Wavetable", "Bass guitar", "Sampler")
+        (names[0].as_str(), names[1].as_str(), names[2].as_str(), names[11].as_str(), names[12].as_str(), names[16].as_str()),
+        ("Drum", "FM metal", "FM keys", "Wavetable", "Clavinet", "Sampler")
     );
-    assert_eq!((names[41].as_str(), names[42].as_str(), names[47].as_str()), ("Polysynth", "Harp", "Koto"), "{names:?}");
+    assert_eq!((names[15].as_str(), names[21].as_str()), ("Organ", "Polysynth"), "{names:?}");
     assert_eq!(graph.state().unwrap()["palette"][0], "rose");
     let added = graph.add_track(token, "@m2/synths:synth-pluck", None, None, Some("kick".into())).unwrap();
     assert_eq!(

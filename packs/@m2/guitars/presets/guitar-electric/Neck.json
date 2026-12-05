@@ -1,9 +1,0 @@
-{
-  "m2preset": 1,
-  "name": "Neck",
-  "sound": "@m2/guitars:guitar-electric",
-  "values": {
-    "brightness": 0.4,
-    "pickup": 0.25
-  }
-}

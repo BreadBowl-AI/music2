@@ -468,6 +468,6 @@ mod tests {
             assert_eq!(format!("{e:#}"), "missing export `nothing_ports`", "{}", dir.display());
             checked += 1;
         }
-        assert_eq!(checked, 11, "std's module and the 10 packs'");
+        assert_eq!(checked, 9, "std's module and the 8 packs'");
     }
 }
