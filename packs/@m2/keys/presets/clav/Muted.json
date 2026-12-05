@@ -1,0 +1,9 @@
+{
+  "m2preset": 1,
+  "name": "Muted",
+  "sound": "@m2/keys:clav",
+  "values": {
+    "brightness": 0.4,
+    "mute": 0.8
+  }
+}

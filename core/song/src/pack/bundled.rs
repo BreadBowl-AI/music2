@@ -61,9 +61,10 @@ pub fn std_listing(dir: &Path) -> Result<super::Listing, String> {
 }
 
 /// The `m2pkg.toml` of each pack this source tree bundles, compiled in: what music2 comes with.
-const BUNDLES: [&str; 7] = [
+const BUNDLES: [&str; 8] = [
     include_str!("../../../../packs/@m2/drums/m2pkg.toml"),
     include_str!("../../../../packs/@m2/effects/m2pkg.toml"),
+    include_str!("../../../../packs/@m2/keys/m2pkg.toml"),
     include_str!("../../../../packs/@m2/mixing/m2pkg.toml"),
     include_str!("../../../../packs/@m2/notes/m2pkg.toml"),
     include_str!("../../../../packs/@m2/synths/m2pkg.toml"),
