@@ -80,13 +80,12 @@ checked (`m2 pack check`), installed in a scratch store, played and rendered.
 | `@m2/brass` | trumpet, French horn, trombone, tuba | VSCO 2 CE |
 | `@m2/woodwinds` | flute, piccolo, oboe, clarinet, bassoon, tenor sax, recorders | VSCO 2 CE, VCSL |
 | `@m2/orchestral-percussion` | timpani, the orchestra's drums and cymbals, gong, triangle | VSCO 2 CE, VCSL |
-| `@m2/mallets` | marimba, xylophone, vibraphone, glockenspiel, tubular bells, celesta, music box, steel pan | VSCO 2 CE, VCSL, §7's |
+| `@m2/mallets` | marimba, xylophone, vibraphone, glockenspiel, tubular bells, celesta, steel pan | VSCO 2 CE or VCSL (the better of each), Neil Bickford's celesta (CC0), Jeff Learman's jSteelDrum (Unlicense) |
 | `@m2/classic-keys` | harpsichord, pipe organ, upright piano | VCSL, VSCO 2 CE |
-| `@m2/world` | kalimba, mbira, balafon, dan tranh, harmonica, didgeridoo, ocarina, strumstick; sitar, koto | VCSL, §7's |
+| `@m2/world` | kalimba, mbira, balafon, dan tranh, harmonica, didgeridoo, ocarina, strumstick, sitar | VCSL; the sitar from the Discord SFZ GM bank (CC0) |
 | `@m2/hollow-body-guitars` | Karoryfer's Black and Green guitars | Karoryfer (CC0) |
-| `@m2/acoustic-guitars` | steel-string, nylon and 12-string guitars, ukulele, mandolin, banjo | §7's |
-| `@m2/electric-guitars` | clean electric guitars | §7's |
-| `@m2/basses` | electric bass (finger, pick, slap), upright bass | §7's |
+| `@m2/guitars` | steel-string, nylon, electric and 12-string guitars, banjo, ukulele | Meta's steel and nylon guitars, FreePats (FSBS Clean, ukulele), ganjo (all CC0) |
+| `@m2/basses` | bass guitar (finger, pick), hollow-body bass, upright bass | Karoryfer Samples (CC0) |
 
 All three sources are CC0: VSCO 2 Community Edition and the Versilian Community Sample Library (Sam Gossner,
 Versilian Studios), and Karoryfer Samples' Black and Green Guitars. Each pack's README credits them anyway. The
@@ -120,10 +119,11 @@ The owner heard the first round on a listening page and said the modelled instru
 cause: each was checked by numbers (pitch, decay, level), never side by side with a recording of the real
 instrument. So:
 
-- **Mallets and guitars are recorded.** Free recordings (CC0 or CC-BY) for what VSCO 2 CE and VCSL don't have:
-  steel-string, nylon, 12-string and electric guitars, electric and upright basses, banjo, mandolin, ukulele, sitar,
-  koto, celesta, music box, steel pan. One of each instrument, in its family's pack (§3), so the browser never
-  shows two marimbas.
+- **Mallets and guitars are recorded.** Free recordings (CC0 or public domain) for what VSCO 2 CE and VCSL don't
+  have: steel-string, nylon and electric guitars, basses, banjo, ukulele, sitar, celesta, steel pan. The 12-string
+  is the steel guitar doubled, as no recording was found. None could be found for a mandolin, a music box, a koto
+  or a slap bass whose licence lets us share it (gaps.md). One of each instrument, in its family's pack (§3), so
+  the browser never shows two marimbas.
 - **The keys are tuned against recordings.** For each sound (the organ, the rotary, the two electric pianos, the
   clavinet): recordings of the real instrument at several notes and velocities. Measured on both: the partials over
   time, the attack, the noises (key click, thump, release), how velocity changes the tone, and for the rotary its
