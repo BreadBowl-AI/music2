@@ -15,6 +15,7 @@ import { master, mixer } from "std/mix";
 import { sampler } from "std/sampler";
 import { tune, vocoder, voiceChanger } from "@m2/vocals";
 import { wavetable } from "@m2/wavetable";
+import { clav, epiano, organ, rotary } from "@m2/keys";
 
 export default song(({ lane, time }) => {
   const sweep = lfo(time.beats, { period: 2 });
@@ -77,5 +78,10 @@ export default song(({ lane, time }) => {
   const loud = clip(add(hit, pulse), { gain: 6 });
   const jet = flanger(soft, { feedback: -0.4 });
   const cloud = grains(buzz, { pitch: 7 });
-  return master(mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud }));
+  const organs = rotary(add(organ.vintage(lane.notes("organ"), { d4: 6, percussion: 0.5, vibrato: "V2", speed: level }), organ.custom(lane.notes("organ2"), { leak: 0.5, rotor: false })), { balance: 0.2 });
+  const pianos = add(add(epiano.vintage(lane.notes("rhodes"), { bark: level }), epiano.reed(lane.notes("wurli"))), epiano.custom(lane.notes("piano"), { stereo: false }));
+  const clavs = add(clav.vintage(lane.notes("clav"), { pickup: "bridge" }), clav.custom(lane.notes("clav2"), { mute: 0.5 }));
+  return master(
+    mixer({ drums: beat, fx: { in: fx, db: -4 }, synth: { in: tones, pan: -0.3 }, saws, lines, keys, metal, kit, chops, mixed, tables, voice, noted, changed, talking, loud, jet, cloud, organs, pianos, clavs }),
+  );
 });

@@ -11,6 +11,7 @@ mod cell;
 mod decode;
 mod events;
 mod fpenv;
+mod keys;
 mod kinds;
 mod latency;
 mod limits;

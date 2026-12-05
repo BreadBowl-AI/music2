@@ -1,0 +1,20 @@
+{
+  "m2preset": 1,
+  "name": "Gospel",
+  "sound": "@m2/keys:organ",
+  "values": {
+    "click": 0.5,
+    "d1": 8,
+    "d16": 8,
+    "d1_3": 8,
+    "d1_6": 8,
+    "d2": 8,
+    "d3": 8,
+    "d4": 8,
+    "d5": 8,
+    "d8": 8,
+    "drive": 0.3,
+    "percussion": 0,
+    "speed": 1
+  }
+}
