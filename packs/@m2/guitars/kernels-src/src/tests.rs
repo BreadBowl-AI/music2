@@ -530,51 +530,355 @@ fn a_high_note_folds_nothing_below_its_fundamental() {
 
 // ---------------------------------------------------------------- levels
 
-/// Some of the pack's sounds, as their TypeScript patches the string (src/index.ts).
-fn sounds() -> Vec<(&'static str, Vec<f32>, f32)> {
-    vec![
-        ("acoustic", patch(&[(BODY, DREADNOUGHT), (PLUCK, PICK), (STIFFNESS, 0.08), (POSITION, 0.16), (LEVEL, -4.5)]), 52.0),
-        ("nylon", patch(&[(BODY, CLASSICAL), (PLUCK, FINGER), (BRIGHTNESS, 0.45), (POSITION, 0.2), (DECAY, 3.0), (LEVEL, -1.0)]), 52.0),
-        ("electric", patch(&[(BODY, NONE), (PICKUP, 0.12), (STIFFNESS, 0.05), (DECAY, 5.0), (LEVEL, -1.0)]), 52.0),
-        ("bass", patch(&[(BODY, NONE), (PICKUP, 0.15), (PLUCK, FINGER), (STIFFNESS, 0.2), (DECAY, 5.0), (LEVEL, -1.0)]), 33.0),
-        ("slap", patch(&[(BODY, NONE), (PICKUP, 0.1), (PLUCK, SLAP), (STIFFNESS, 0.25), (BRIGHTNESS, 0.7), (LEVEL, -3.0)]), 33.0),
-        ("upright", patch(&[(BODY, UPRIGHT), (PLUCK, FINGER), (BRIGHTNESS, 0.25), (DECAY, 2.0), (LEVEL, 0.0)]), 33.0),
-        ("harp", patch(&[(BODY, HARP), (PLUCK, FINGER), (POSITION, 0.3), (DECAY, 4.5), (RELEASE, 0.8), (LEVEL, -1.0)]), 64.0),
-        ("banjo", patch(&[(BODY, BANJO), (PLUCK, PICK), (BRIGHTNESS, 0.75), (DECAY, 1.5), (LEVEL, -3.0)]), 64.0),
-        ("ukulele", patch(&[(BODY, SMALL), (PLUCK, FINGER), (BRIGHTNESS, 0.45), (DECAY, 2.0), (LEVEL, 1.0)]), 67.0),
-        (
-            "mandolin",
-            patch(&[(BODY, SMALL), (PLUCK, PICK), (COURSE, UNISON), (DETUNE, 3.0), (STRUM, 0.002), (BRIGHTNESS, 0.7), (LEVEL, -6.0)]),
-            67.0,
-        ),
-        ("12-string", patch(&[(BODY, DREADNOUGHT), (PLUCK, PICK), (COURSE, OCTAVE), (STRUM, 0.006), (LEVEL, -9.0)]), 52.0),
-        ("sitar", patch(&[(BODY, DREADNOUGHT), (PLUCK, PICK), (BUZZ, 0.7), (SYMPATHETIC, 0.6), (LEVEL, -9.0)]), 50.0),
-        ("koto", patch(&[(BODY, CLASSICAL), (PLUCK, PICK), (POSITION, 0.08), (BRIGHTNESS, 0.75), (LEVEL, -1.0)]), 62.0),
-    ]
+/// A named sound, as its TypeScript plays it (src/index.ts): the string's patch at the sound's own
+/// defaults, the amp after it (drive and level in dB) where it has one, and a pitch it is played at.
+struct Sound {
+    name: &'static str,
+    patch: Vec<f32>,
+    amp: Option<(f32, f32)>,
+    pitch: f32,
 }
 
-// The rules for every instrument: one note at velocity 0.8 peaks between -14 and -6 dBFS; a chord
-// of six, strummed, never clips.
+/// Every named sound of the pack. Kept the same as src/index.ts by hand: a level changed there is
+/// changed here.
+fn sounds() -> Vec<Sound> {
+    let sound = |name, changes: &[(usize, f32)], pitch| Sound { name, patch: patch(changes), amp: None, pitch };
+    let mut all = vec![
+        sound(
+            "acoustic",
+            &[
+                (PLUCK, PICK),
+                (BODY, DREADNOUGHT),
+                (STIFFNESS, 0.08),
+                (POSITION, 0.16),
+                (BRIGHTNESS, 0.5),
+                (DECAY, 5.0),
+                (VEL_AMOUNT, 0.6),
+                (LEVEL, ACOUSTIC),
+            ],
+            52.0,
+        ),
+        sound(
+            "nylon",
+            &[(PLUCK, FINGER), (BODY, CLASSICAL), (POSITION, 0.2), (BRIGHTNESS, 0.45), (DECAY, 3.0), (VEL_AMOUNT, 0.65), (LEVEL, NYLON)],
+            52.0,
+        ),
+        sound(
+            "electric",
+            &[
+                (PLUCK, PICK),
+                (BODY, NONE),
+                (PICKUP, 0.12),
+                (STIFFNESS, 0.05),
+                (POSITION, 0.18),
+                (BRIGHTNESS, 0.5),
+                (DECAY, 5.0),
+                (VEL_AMOUNT, 0.6),
+                (LEVEL, ELECTRIC),
+            ],
+            52.0,
+        ),
+        sound(
+            "12-string",
+            &[
+                (PLUCK, PICK),
+                (BODY, DREADNOUGHT),
+                (COURSE, OCTAVE),
+                (DETUNE, 2.0),
+                (STRUM, 0.006),
+                (STIFFNESS, 0.08),
+                (POSITION, 0.16),
+                (BRIGHTNESS, 0.55),
+                (DECAY, 5.0),
+                (VEL_AMOUNT, 0.6),
+                (LEVEL, TWELVE),
+            ],
+            52.0,
+        ),
+        sound(
+            "bass",
+            &[
+                (PLUCK, FINGER),
+                (BODY, NONE),
+                (PICKUP, 0.15),
+                (STIFFNESS, 0.2),
+                (POSITION, 0.2),
+                (BRIGHTNESS, 0.45),
+                (DECAY, 5.0),
+                (VEL_AMOUNT, 0.5),
+                (LEVEL, BASS),
+            ],
+            33.0,
+        ),
+        sound(
+            "pick bass",
+            &[
+                (PLUCK, PICK),
+                (BODY, NONE),
+                (PICKUP, 0.12),
+                (STIFFNESS, 0.2),
+                (POSITION, 0.15),
+                (BRIGHTNESS, 0.55),
+                (DECAY, 4.0),
+                (VEL_AMOUNT, 0.5),
+                (LEVEL, PICK_BASS),
+            ],
+            33.0,
+        ),
+        sound(
+            "slap",
+            &[
+                (PLUCK, SLAP),
+                (BODY, NONE),
+                (PICKUP, 0.1),
+                (STIFFNESS, 0.25),
+                (POSITION, 0.12),
+                (BRIGHTNESS, 0.7),
+                (DECAY, 3.0),
+                (VEL_AMOUNT, 0.55),
+                (LEVEL, SLAP_BASS),
+            ],
+            33.0,
+        ),
+        sound(
+            "upright",
+            &[
+                (PLUCK, FINGER),
+                (BODY, UPRIGHT),
+                (STIFFNESS, 0.05),
+                (POSITION, 0.25),
+                (BRIGHTNESS, 0.25),
+                (DECAY, 2.0),
+                (VEL_AMOUNT, 0.6),
+                (LEVEL, UPRIGHT_BASS),
+            ],
+            33.0,
+        ),
+        sound(
+            "harp",
+            &[
+                (PLUCK, FINGER),
+                (BODY, HARP),
+                (POSITION, 0.3),
+                (BRIGHTNESS, 0.5),
+                (DECAY, 4.5),
+                (RELEASE, 0.8),
+                (VEL_AMOUNT, 0.6),
+                (LEVEL, HARP_LEVEL),
+            ],
+            64.0,
+        ),
+        sound(
+            "banjo",
+            &[
+                (PLUCK, PICK),
+                (BODY, BANJO),
+                (STIFFNESS, 0.05),
+                (POSITION, 0.12),
+                (BRIGHTNESS, 0.75),
+                (DECAY, 1.5),
+                (VEL_AMOUNT, 0.55),
+                (LEVEL, BANJO_LEVEL),
+            ],
+            64.0,
+        ),
+        sound(
+            "mandolin",
+            &[
+                (PLUCK, PICK),
+                (BODY, SMALL),
+                (COURSE, UNISON),
+                (DETUNE, 3.0),
+                (STRUM, 0.002),
+                (STIFFNESS, 0.05),
+                (POSITION, 0.14),
+                (BRIGHTNESS, 0.7),
+                (DECAY, 1.8),
+                (VEL_AMOUNT, 0.55),
+                (LEVEL, MANDOLIN),
+            ],
+            67.0,
+        ),
+        sound(
+            "ukulele",
+            &[(PLUCK, FINGER), (BODY, SMALL), (POSITION, 0.22), (BRIGHTNESS, 0.45), (DECAY, 2.0), (VEL_AMOUNT, 0.6), (LEVEL, UKULELE)],
+            67.0,
+        ),
+        sound(
+            "sitar",
+            &[
+                (PLUCK, PICK),
+                (BODY, DREADNOUGHT),
+                (POSITION, 0.14),
+                (BRIGHTNESS, 0.55),
+                (BUZZ, 0.7),
+                (SYMPATHETIC, 0.6),
+                (DECAY, 6.0),
+                (VEL_AMOUNT, 0.55),
+                (LEVEL, SITAR),
+            ],
+            50.0,
+        ),
+        sound(
+            "koto",
+            &[(PLUCK, PICK), (BODY, CLASSICAL), (POSITION, 0.08), (BRIGHTNESS, 0.75), (DECAY, 3.0), (VEL_AMOUNT, 0.6), (LEVEL, KOTO)],
+            62.0,
+        ),
+        sound("plucked string", &[(LEVEL, -6.5)], 52.0),
+    ];
+    all.push(Sound {
+        amp: Some((20.0, CRUNCH_AMP)),
+        ..sound(
+            "crunch",
+            &[
+                (PLUCK, PICK),
+                (BODY, NONE),
+                (PICKUP, 0.08),
+                (STIFFNESS, 0.05),
+                (POSITION, 0.15),
+                (BRIGHTNESS, 0.6),
+                (DECAY, 6.0),
+                (VEL_AMOUNT, 0.4),
+                (LEVEL, CRUNCH),
+            ],
+            52.0,
+        )
+    });
+    all
+}
+
+// The named sounds' levels in dB, as src/index.ts sets them.
+const ACOUSTIC: f32 = -6.5;
+const NYLON: f32 = -1.0;
+const ELECTRIC: f32 = -2.5;
+const TWELVE: f32 = -11.0;
+const BASS: f32 = -2.0;
+const PICK_BASS: f32 = -4.0;
+const SLAP_BASS: f32 = -3.0;
+const UPRIGHT_BASS: f32 = 0.0;
+const HARP_LEVEL: f32 = -1.0;
+const BANJO_LEVEL: f32 = -7.0;
+const MANDOLIN: f32 = -9.0;
+const UKULELE: f32 = -2.5;
+const SITAR: f32 = -13.0;
+const KOTO: f32 = -8.0;
+const CRUNCH: f32 = 0.5;
+const CRUNCH_AMP: f32 = -2.0;
+
+/// Notes played on a sound, summed as its voices are, through its amp when it has one.
+fn played(sound: &Sound, notes: &[(f32, f32, usize, usize)], frames: usize) -> Vec<f32> {
+    let x = notes_at(SR, &sound.patch, notes, frames);
+    match sound.amp {
+        None => x,
+        Some((drive, level)) => play_at::<Amp>(SR, 1, frames, BLOCK, &|port, _, t| match port {
+            0 => x[t],
+            1 => drive,
+            2 => 0.5,
+            _ => level,
+        })
+        .left(),
+    }
+}
+
+// The rules for every instrument: one note at velocity 0.8 peaks between -14 and -6 dBFS; a chord at
+// velocity 0.8 never clips: four notes struck together, G3, B3, D4 and G4 (where their attacks
+// line up most), and six strummed, low to high, 12 ms apart, each stay under -1 dBFS.
 #[test]
 fn levels_suit_a_mix() {
-    for (name, p, pitch) in sounds() {
-        let one = db(peak(&note(&p, pitch, 0.8, s(1.0))));
-        println!("{name}: one note peaks at {one:.1} dBFS");
-        assert!((-14.0..=-6.0).contains(&one), "{name}: one note peaks at {one:.1} dBFS");
-        let chord: Vec<_> =
-            [0.0, 7.0, 12.0, 16.0, 19.0, 24.0].iter().enumerate().map(|(i, &n)| (pitch + n - 12.0, 0.8, i * s(0.012), s(1.5))).collect();
-        let pk = db(peak(&notes_at(SR, &p, &chord, s(1.5))));
-        println!("{name}: a strummed chord peaks at {pk:.1} dBFS");
-        assert!(pk < -1.0, "{name}: a strummed chord peaks at {pk:.1} dBFS");
+    let mut wrong = vec![];
+    for sound in sounds() {
+        let name = sound.name;
+        let one = db(peak(&played(&sound, &[(sound.pitch, 0.8, 0, s(1.0))], s(1.0))));
+        let together: Vec<_> = [55.0, 59.0, 62.0, 67.0].iter().map(|&n| (n, 0.8, 0, s(1.5))).collect();
+        let four = db(peak(&played(&sound, &together, s(1.5))));
+        let strum: Vec<_> = [0.0, 7.0, 12.0, 16.0, 19.0, 24.0]
+            .iter()
+            .enumerate()
+            .map(|(i, &n)| (sound.pitch + n - 12.0, 0.8, i * s(0.012), s(1.5)))
+            .collect();
+        let six = db(peak(&played(&sound, &strum, s(1.5))));
+        println!("{name:15} one note {one:6.1} dBFS, G3 to G4 together {four:6.1}, six strummed {six:6.1}");
+        if !(-14.0..=-6.0).contains(&one) || four >= -1.0 || six >= -1.0 {
+            wrong.push(format!("{name}: one note {one:.1} dBFS, four together {four:.1}, six strummed {six:.1}"));
+        }
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The power, in dB, between `lo` and `hi` Hz against the power at the fundamental `f` (its main lobe).
+fn band_against_fundamental(x: &[f32], f: f64, lo: f64, hi: f64) -> f64 {
+    let spec = spectrum(x, SR);
+    let band: f64 = spec.iter().filter(|s| s.0 >= lo && s.0 <= hi).map(|s| s.1).sum();
+    10.0 * band.max(1e-300).log10() - power_at(&spec, f)
+}
+
+// PACK-39: a plucked string is bright as it starts, whatever its pluck: a nylon string plucked with
+// the flesh of a finger, a harp's, a fingered bass's. Published spectra of plucked strings (Fletcher
+// and Rossing, The Physics of Musical Instruments, ch. 9; Erkut, Valimaki et al. on classical guitar
+// tones) put the attack's partials from 2 to 5 kHz some 10 to 30 dB under the fundamental on a nylon
+// or a steel guitar played mezzo forte near the sound hole, a little less on steel. So in a note's
+// first 100 ms (a G3 for the guitars and the harp, an A1 for the bass), the 2 to 5 kHz band holds
+// between -32 and -8 dB of the fundamental's power: not muffled, not harsh.
+#[test]
+fn a_pluck_is_bright_as_it_starts() {
+    let mut wrong = vec![];
+    for sound in sounds() {
+        let (pitch, range) = match sound.name {
+            "acoustic" | "nylon" | "harp" | "ukulele" => (55.0, -32.0..=-8.0),
+            // An electric's single coil rings near 4.5 kHz, as a real one's does: brighter still.
+            "electric" => (55.0, -24.0..=-4.0),
+            "bass" | "upright" => (33.0, -45.0..=-15.0),
+            _ => continue,
+        };
+        let x = played(&sound, &[(pitch, 0.8, 0, s(0.5))], s(0.5));
+        let f = hz(pitch) as f64;
+        let b = band_against_fundamental(&x[..s(0.1)], f, 2_000.0, 5_000.0);
+        println!("{:10} 2 to 5 kHz in its first 100 ms: {b:6.1} dB against its fundamental", sound.name);
+        if !range.contains(&b) {
+            wrong.push(format!("{}: {b:.1} dB, not in {range:?}", sound.name));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+// PACK-39: brightness and the pick position change the tone, not the loudness: a nylon guitar's
+// note at brightness 0 and 1, plucked at 0.08 and 0.3, is as loud (its first half second's RMS)
+// within 2 dB of the sound at its defaults, while brightness 1 lifts the 2 to 5 kHz band by over
+// 10 dB against brightness 0.
+#[test]
+fn brightness_and_position_change_the_tone_not_the_loudness() {
+    let nylon = sounds().into_iter().find(|x| x.name == "nylon").unwrap();
+    let at = |changes: &[(usize, f32)]| {
+        let mut p = nylon.patch.clone();
+        for &(port, v) in changes {
+            p[port] = v;
+        }
+        let x = notes_at(SR, &p, &[(55.0, 0.8, 0, s(0.6))], s(0.6));
+        let spec = spectrum(&x[..s(0.1)], SR);
+        let band = 10.0 * spec.iter().filter(|s| s.0 >= 2_000.0 && s.0 <= 5_000.0).map(|s| s.1).sum::<f64>().log10();
+        (db(rms(&x[..s(0.5)])), band)
+    };
+    let (home, _) = at(&[]);
+    let mut wrong = vec![];
+    for (b, pos) in [(0.0, 0.2), (1.0, 0.2), (0.45, 0.08), (0.45, 0.3), (1.0, 0.08), (0.0, 0.3)] {
+        let (level, _) = at(&[(BRIGHTNESS, b), (POSITION, pos)]);
+        println!("brightness {b}, position {pos}: {:+.1} dB", level - home);
+        if (level - home).abs() > 2.0 {
+            wrong.push(format!("brightness {b}, position {pos}: {:+.1} dB", level - home));
+        }
+    }
+    let lift = at(&[(BRIGHTNESS, 1.0)]).1 - at(&[(BRIGHTNESS, 0.0)]).1;
+    println!("brightness 0 to 1 lifts 2 to 5 kHz by {lift:.1} dB");
+    assert!(lift > 10.0, "brightness lifts 2 to 5 kHz by {lift:.1} dB");
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]
 fn no_dc_at_any_setting() {
-    for (name, p, pitch) in sounds() {
-        let x = note(&p, pitch, 1.0, s(2.0));
+    for sound in sounds() {
+        let x = played(&sound, &[(sound.pitch, 1.0, 0, s(2.0))], s(2.0));
         let m = dc(&x[s(0.3)..]);
-        assert!(m.abs() <= 1e-4, "{name}: {m:e}");
+        assert!(m.abs() <= 1e-4, "{}: {m:e}", sound.name);
     }
 }
 

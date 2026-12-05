@@ -102,7 +102,7 @@ A song made before std 0.8 is moved to the packs in one step by **Upgrade it** i
   | Knob | Meaning |
   |---|---|
   | `position` ("pick position") | where the string is plucked, from the bridge: 0.05 is thin and bright, 0.3 round and soft. Plucked 1/5 of the way along, the 5th harmonic (an overtone: one of the higher pitches a note is made of) is missing |
-  | `brightness` | how bright the pluck is, and how long its highs ring |
+  | `brightness` | how bright the pluck is, and how long its highs ring. Like `position`, it changes the tone, not how loud the note is |
   | `decay` | how long a note rings, in seconds, for middle C; a lower note rings longer |
   | `mute` ("palm mute") | the side of the hand resting on the strings: short, thick notes (rock chugs, muted bass) |
   | `pickup` | where an electric's pickup sits, from the bridge: near it (0.06) thin and bright, near the neck (0.25) round |

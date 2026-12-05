@@ -2340,7 +2340,7 @@ export default song(({ lane, time }) => {
     // song.ts:114 `guitar.custom` leaves out detune: a cable written in
     guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, detune: wobble }),
     // song.ts:114 `guitar.custom` leaves out level: a value written in
-    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, level: -4.5 }),
+    guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, level: -6.5 }),
     // song.ts:114 `guitar.custom` leaves out level: a cable written in
     guitar.custom(lane.notes("plucked"), { pluck: "slap", body: "none", pickup: 0.1, course: "octave", drive: 12, level: wobble }),
     // song.ts:114 `guitar.custom` leaves out mute: a value written in

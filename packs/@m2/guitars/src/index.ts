@@ -89,7 +89,7 @@ export const guitar = {
     },
     (notes: Events, p: Params): Audio =>
       play(notes, p.voices, (n) =>
-        engine(n, { pluck: PICK, body: DREADNOUGHT, stiffness: 0.08, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: -4.5 }),
+        engine(n, { pluck: PICK, body: DREADNOUGHT, stiffness: 0.08, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: -6.5 }),
       ),
     { string: STRING },
   ),
@@ -139,7 +139,7 @@ export const guitar = {
     },
     (notes: Events, p: Params): Audio =>
       play(notes, p.voices, (n) =>
-        engine(n, { pluck: PICK, body: NONE, pickup: p.pickup, stiffness: 0.05, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: -1 }),
+        engine(n, { pluck: PICK, body: NONE, pickup: p.pickup, stiffness: 0.05, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: -2.5 }),
       ),
     { string: ELECTRIC },
   ),
@@ -178,7 +178,7 @@ export const guitar = {
         p.drive,
         p.tone,
         // A driven amp packs a note's sound denser, so as loud a peak is louder to the ear.
-        -7,
+        -2,
       ),
     { string: ELECTRIC },
   ),
@@ -222,7 +222,7 @@ export const guitar = {
           mute: p.mute,
           decay: p.decay,
           vel_amount: p.velSens,
-          level: -9,
+          level: -11,
         }),
       ),
     { string: STRING },
@@ -248,7 +248,7 @@ export const guitar = {
     },
     (notes: Events, p: Params): Audio =>
       play(notes, p.voices, (n) =>
-        engine(n, { pluck: FINGER, body: NONE, pickup: p.pickup, stiffness: 0.2, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: -1 }),
+        engine(n, { pluck: FINGER, body: NONE, pickup: p.pickup, stiffness: 0.2, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: -2 }),
       ),
     { string: ELECTRIC },
   ),
@@ -373,7 +373,7 @@ export const guitar = {
     },
     (notes: Events, p: Params): Audio =>
       play(notes, p.voices, (n) =>
-        engine(n, { pluck: PICK, body: BANJO, stiffness: 0.05, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: -3 }),
+        engine(n, { pluck: PICK, body: BANJO, stiffness: 0.05, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: -7 }),
       ),
     { string: STRING },
   ),
@@ -415,7 +415,7 @@ export const guitar = {
           brightness: p.brightness,
           decay: p.decay,
           vel_amount: p.velSens,
-          level: -6,
+          level: -9,
         }),
       ),
     { string: STRING },
@@ -441,7 +441,7 @@ export const guitar = {
     },
     (notes: Events, p: Params): Audio =>
       play(notes, p.voices, (n) =>
-        engine(n, { pluck: FINGER, body: SMALL, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: 1 }),
+        engine(n, { pluck: FINGER, body: SMALL, position: p.position, brightness: p.brightness, mute: p.mute, decay: p.decay, vel_amount: p.velSens, level: -2.5 }),
       ),
     { string: STRING },
   ),
@@ -472,7 +472,7 @@ export const guitar = {
     },
     (notes: Events, p: Params): Audio =>
       play(notes, p.voices, (n) =>
-        engine(n, { pluck: PICK, body: DREADNOUGHT, position: p.position, brightness: 0.55, buzz: p.buzz, sympathetic: p.sympathetic, decay: p.decay, vel_amount: p.velSens, level: -9 }),
+        engine(n, { pluck: PICK, body: DREADNOUGHT, position: p.position, brightness: 0.55, buzz: p.buzz, sympathetic: p.sympathetic, decay: p.decay, vel_amount: p.velSens, level: -13 }),
       ),
     { string: STRING },
   ),
@@ -497,7 +497,7 @@ export const guitar = {
     },
     (notes: Events, p: Params): Audio =>
       play(notes, p.voices, (n) =>
-        engine(n, { pluck: PICK, body: CLASSICAL, position: p.position, brightness: p.brightness, decay: p.decay, vel_amount: p.velSens, level: -1 }),
+        engine(n, { pluck: PICK, body: CLASSICAL, position: p.position, brightness: p.brightness, decay: p.decay, vel_amount: p.velSens, level: -8 }),
       ),
     { string: STRING },
   ),
@@ -532,7 +532,7 @@ export const guitar = {
         sympathetic: control.frac(0).range(0, 1).label("sympathetic strings"),
         velSens: VEL_SENS(0.6),
         // As loud as the Acoustic guitar, which it starts as.
-        level: control.db(-4.5).range(-24, 12),
+        level: control.db(-6.5).range(-24, 12),
       },
       settings: { voices: setting.int(8) },
       output: port.audio(),

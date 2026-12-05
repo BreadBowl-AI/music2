@@ -70,6 +70,8 @@ const BRIDGE: f32 = 0.75;
 const BUZZ_LEVEL: f32 = 20.0;
 /// Where the buzz's highs start, in Hz.
 const BUZZ_HZ: f32 = 1_200.0;
+/// The most a note starts late, so a chord's attacks don't stack, in seconds.
+const LATE: f32 = 0.003;
 /// The mod wheel's vibrato: its rate in Hz and its depth at full wheel, in semitones.
 const VIBRATO_HZ: f32 = 5.5;
 const VIBRATO: f32 = 1.0 / 3.0;
@@ -326,6 +328,8 @@ impl Sympathy {
 /// and a lowpass, brighter the harder it is played.
 #[derive(Clone, Copy, Default)]
 struct Pluck {
+    /// Samples before it starts.
+    wait: u32,
     /// Samples since it started.
     t: u32,
     /// The pulse: its width in samples and its height.
@@ -349,6 +353,10 @@ struct Pluck {
 
 impl Pluck {
     fn next(&mut self, noise: &mut Noise) -> f32 {
+        if self.wait > 0 {
+            self.wait -= 1;
+            return 0.0;
+        }
         let t = self.t as f32;
         self.t = self.t.saturating_add(1);
         let mut x = 0.0;
@@ -501,8 +509,11 @@ impl GuitarString {
         let v = self.velocity;
         let bright = clampf(at(BRIGHTNESS), 0.0, 1.0);
         let (width_ms, base_hz, click, snap) = match self.pluck_kind {
-            0 => (2.2 - 1.6 * v, 1_800.0, 0.0, 0.0),
-            1 => (0.7 - 0.5 * v, 4_500.0, 0.12 * v, 0.0),
+            // A fingertip lets go of the string in a few tenths of a millisecond (its flesh rounds the
+            // string's corner, which the lowpass stands for): a wider, slower rise left a nylon
+            // string's attack with nothing above 2 kHz, 50 dB under its fundamental.
+            0 => (0.9 - 0.6 * v, 3_500.0, 0.0, 0.0),
+            1 => (0.8 - 0.7 * v, 7_000.0, 0.12 * v, 0.0),
             _ => (2.2 - 1.2 * v, 3_000.0, 0.0, 0.6 * v),
         };
         let period = sr / f;
@@ -517,10 +528,19 @@ impl GuitarString {
             (STEP_LEVEL * level * 2.0 / width, (-1.0 / (2.0 * period)).exp())
         };
         let fc = clampf(base_hz * (2.0 * (bright - 0.5)).exp2() * (4.0 * (v - 0.6)).exp2(), 60.0, 0.45 * sr);
+        // The pick position changes the tone, not the loudness: the comb's loss, weighed over the
+        // note's harmonics as the pluck gives them, is given back against a pluck at 0.2.
+        let position = clampf(at(POSITION), 0.02, 0.5);
+        let height = height
+            * (comb_weight(0.2, f, fc, self.pluck_kind != 2, sr) / comb_weight(position, f, fc, self.pluck_kind != 2, sr)).clamp(0.5, 4.0);
+        // A chord's notes struck together don't land on one sample: each starts up to 3 ms late, by
+        // its pitch, the same every time, as a hand's never do, so their attacks don't stack.
+        let late = (hash((pitch_of(at(PITCH)) * 16.0) as i32 as u32, 11) >> 8) as f32 / (1u32 << 24) as f32 * LATE * sr;
         // A burst of noise longer than a period piles up round the loop: a high note gets less.
         let burst = if self.pluck_kind == 2 { 0.004 } else { 0.0005 } * sr;
         let pile = (period / burst).min(1.0).sqrt();
         self.pluck = Pluck {
+            wait: late as u32,
             t: 0,
             width,
             height,
@@ -535,7 +555,7 @@ impl GuitarString {
             last: 0.0,
         };
         self.noise = Noise::new(hash(f.to_bits(), self.velocity.to_bits()));
-        self.exciting = ((rings_for(body) + 0.03) * sr + self.strum + period) as u32;
+        self.exciting = ((rings_for(body) + 0.03) * sr + self.strum + period + late) as u32;
         if self.electric {
             self.coil = Svf::lowpass(sr, 4_500.0f32.min(0.4 * sr), 1.6);
         }
@@ -880,6 +900,25 @@ impl Kernel for GuitarString {
     fn active(&self) -> bool {
         self.sounding
     }
+}
+
+/// How much of a note at `f` a pluck at `position` gives, the pick position's comb weighed over its
+/// harmonics (to the 32nd, under 0.45 of the rate) as a pull or a strike gives them, through the
+/// pluck's two-pole lowpass at `fc`.
+fn comb_weight(position: f32, f: f32, fc: f32, pull: bool, sr: f32) -> f32 {
+    let mut sum = 0.0;
+    for k in 1..=32 {
+        let fk = k as f32 * f;
+        if fk > 0.45 * sr {
+            break;
+        }
+        let comb = 2.0 * (std::f32::consts::PI * k as f32 * position).sin();
+        let lp = 1.0 / (1.0 + (fk / fc) * (fk / fc));
+        // A pull's harmonics fall as 1/n, and a low one rings longer, so it counts for more of how
+        // loud the note is: as 1/n³ in power, a strike's as 1/n.
+        sum += comb * comb * lp * lp / if pull { (k * k * k) as f32 } else { k as f32 };
+    }
+    sum.sqrt().max(1e-6)
 }
 
 /// A pickup's comb, turned up so a pickup near the bridge is about as loud as one near the neck.
