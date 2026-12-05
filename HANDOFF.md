@@ -567,6 +567,8 @@ whether it is one of these or a real failure, and fixes the real ones (most were
    - **Tune and a voice's notes, by ear** (gaps #50, #51): the tests use a made-up singer; a real voice is owed.
    - **Their own songs**: `m2 upgrade <song>` (or Upgrade it) on each, e.g. "Beat Pack" (std "0.4"); then Make it a
      kit on any drum machine track, if wanted.
+   - **The old name `BreadBowl-AI`**: since the repo moved (2026-12-05, to `BreadBowlAI/music2-daw`), anyone could
+     register it. The old repo addresses forward only until someone does; an empty org of that name keeps them safe.
 5. **Tiers**: `st-midi` and `s8-clips` can come back to the PR tier (their flakes' cause was fixed in #72), after a
    few clean nightlies.
    Three of the six speed tests are left out of GitHub's Mac job (`ci/shared-cpu-tests.txt`, Known flakes): a
