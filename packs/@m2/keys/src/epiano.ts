@@ -4,9 +4,10 @@
 // `tine`, a Rhodes) or a reed (`reed`, a Wurlitzer), and its pickup turns the swing into sound.
 // Played softly it is round; played hard it barks, its pickup driven into harmonics. Velocity is
 // the whole instrument: harder is louder, brighter and barkier. `bark` is how near the pickup sits,
-// `bell` how much of the tine's bell and attack rings. Then `@m2/keys:tremolo`, its amp's tremolo:
-// a pan from side to side (a Suitcase's), or with `stereo` off, the level up and down (a
-// Wurlitzer's).
+// `bell` how loud the tine's bell rings. Each is tuned against recordings of the real one (a Rhodes
+// Mark I, a Wurlitzer EP200 and 200A): how far each key swings, its bell, its decay, the hammer's
+// knock. Then `@m2/keys:tremolo`, its amp's tremolo: a pan from side to side (a Suitcase's), or with
+// `stereo` off, the level up and down (a Wurlitzer 200A's, which the reed plays, at its 6 Hz).
 //
 // `epiano.vintage` (a tine) and `epiano.reed` (a reed) have the knobs that matter; `epiano.custom`
 // adds velocity's reach, the damper, its thump, the tremolo's stereo switch and the level.
@@ -18,8 +19,9 @@ const SOUND = {
   model: control.choice(["tine", "reed"], "tine"),
   bark: control.frac(0.5).range(0, 1),
   bell: control.frac(0.5).range(0, 1),
-  // The time a note takes to die away at middle C: longer low, shorter high.
-  decay: control.secs(6).range(0.5, 20).log(),
+  // The time a note takes to die away at middle C: longer low, shorter high. A Rhodes rings 19 s
+  // (its recording's), a Wurlitzer a little over a third of that.
+  decay: control.secs(19).range(0.5, 40).log(),
   // The amp's treble.
   tone: control.frac(0.5).range(0, 1),
   // The tremolo: how often it moves and how far (0 is none).
@@ -53,15 +55,23 @@ function play(notes: Events, p: Params, more: { velSens?: unknown; damper?: unkn
 
 const NOTE = { note: { draw: (_v: any, p: any) => note(p), words: () => noteWords() } };
 
-/** A named electric piano: the tine's (a Rhodes) or the reed's (a Wurlitzer), as its model starts. */
+/**
+ * A named electric piano: the tine's (a Rhodes) or the reed's (a Wurlitzer), as its model starts. The
+ * reed's tremolo is a 200A's: the level up and down, 6 Hz by its service manual.
+ */
 function named(id: string, label: string, model: "tine" | "reed", description: string) {
+  const reed = model === "reed";
   return component(
     {
       id,
       label,
       signature: signature<(notes: Events) => Audio>(),
       inputs: { notes: port.notes() },
-      controls: { ...SOUND, model: control.choice(["tine", "reed"], model) },
+      controls: {
+        ...SOUND,
+        model: control.choice(["tine", "reed"], model),
+        ...(reed ? { rate: control.hz(6).range(1, 10).log().label("tremolo rate") } : {}),
+      },
       settings: { voices: setting.int(16) },
       output: port.audio(),
       editor: {
@@ -72,18 +82,19 @@ function named(id: string, label: string, model: "tine" | "reed", description: s
         groups: { Sound: ["model", "bark", "bell", "decay", "tone"], Tremolo: ["rate", "depth"] },
       },
     },
-    (notes: Events, p: Params): Audio => play(notes, p, {}),
+    (notes: Events, p: Params): Audio => play(notes, p, reed ? { stereo: 0 } : {}),
     NOTE,
   );
 }
 
 export const epiano = {
-  /** A vintage electric piano, a struck tine (a Rhodes): round when soft, barking when hard, with tremolo. */
+  /** A vintage electric piano, a struck tine (a Rhodes Mark I): round when soft, barking when hard, with tremolo. */
   vintage: named("epiano", "Electric Piano", "tine", "A vintage electric piano, a struck tine (Rhodes): round when soft, barking when hard, with tremolo"),
 
   /**
-   * The same piano starting as a struck reed (a Wurlitzer): shorter, reedier, growling when hard. Its
-   * own sound, as a preset holds numbers only and can't pick the model (FMT-22).
+   * The same piano starting as a struck reed (a Wurlitzer 200A): shorter, reedier, growling when hard,
+   * its tremolo the 200A's. Its own sound, as a preset holds numbers only and can't pick the model
+   * (FMT-22).
    */
   reed: named("epiano-reed", "Reed Piano", "reed", "A vintage electric piano, a struck reed (Wurlitzer): short and reedy, growling when hard"),
 

@@ -15,7 +15,13 @@
 //!   their difference, the bridge's matched to the neck's at the fundamental, so the lows cancel:
 //!   thin and funky.
 //! - **The mute**: felt on the strings, shorter and duller.
-//! - **The key-off**: the yarn damps it within about 60 ms, with a short thunk of the pad dropping.
+//! - **The key-off**: the tangent leaves the string, which drops three semitones as the yarn damps it
+//!   (about 19 dB in its first 40 ms), with a short thunk of the pad dropping.
+//! - **The amp**: the D6's, 3 dB down under 130 Hz and 3 dB up over 4 kHz.
+//!
+//! Its numbers are measured from a D6: a recording of one by Markus Ruffing (Wikimedia Commons, free
+//! to use), where an open string rings 20 to 30 s, and Gabrielli et al.'s measurements (EURASIP J. Adv.
+//! Signal Process. 2013:103): the drop at release, the amp.
 
 use m2_dsp::voice::{DcBlock, END, Memo, Noise, Ramp, T60, TICK, clampf, hz, one_pole, pitch_of};
 use m2_kernel::{Cfg, Io, Kernel, db_to_gain, export};
@@ -36,22 +42,30 @@ const INPUTS: usize = 10;
 /// The lowest note its line holds a period of.
 const LOWEST_HZ: f32 = 20.0;
 /// Where each pickup sits along the string, from the bridge.
-const NECK: f32 = 0.18;
+const NECK: f32 = 0.17;
 const BRIDGE: f32 = 0.07;
 /// Each pickup choice's gain, so each is about as loud: neck, bridge, both, out of phase.
 const PICKUP_GAIN: [f32; 4] = [0.85, 0.95, 1.0, 0.5];
 /// A decay at middle C is this much longer an octave down.
 const LONGER: f32 = 1.4;
+/// The mute at 1 shortens the decay by this many octaves (about 25 s to a third of one).
+const MUTE_OCTAVES: f32 = 6.4;
 /// The loss filter: how much the highs die first, open and fully muted; how much shorter the mute
 /// makes it; and how dull, a lowpass after the pickups from 18 kHz open to this fully muted. (The
 /// felt dulls the string itself too, but a loss filter that strong in the string would pull its
 /// note flat as it dies.)
 const LOSS: [f32; 2] = [0.08, 0.2];
-const MUTE_SHORTER: f32 = 0.92;
 const MUTE_DULL: [f32; 2] = [18000.0, 1500.0];
-/// The yarn's time to −60 dB, and how dull it is.
-const YARN: f32 = 0.06;
+/// The yarn's time to −60 dB, and how dull it is: the recording's released notes fall 18 to 20 dB in
+/// 40 ms.
+const YARN: f32 = 0.2;
 const YARN_LOSS: f32 = 0.5;
+/// Let go, the string drops this many semitones (Gabrielli et al. §2.3.1), over this long.
+const RELEASE_DROP: f32 = 3.0;
+const RELEASE_GLIDE: f32 = 0.004;
+/// The D6's amp: a first-order low shelf at 130 Hz and high shelf at 4 kHz, 3 dB each.
+const AMP_LOW: (f32, f32) = (130.0, -3.0);
+const AMP_HIGH: (f32, f32) = (4000.0, 3.0);
 /// The strike: its length at the softest and the hardest, and its brightness's range.
 const STRIKE: [f32; 2] = [0.0008, 0.00015];
 const STRIKE_CUT: [f32; 2] = [300.0, 5000.0];
@@ -61,11 +75,14 @@ const STRIKE_CUT: [f32; 2] = [300.0, 5000.0];
 const SPREAD: usize = 6;
 const SPREAD_C: [f32; 2] = [-0.8, -0.5];
 /// The thunk: its level at `thunk` 1, its time to −60 dB, its lowpass.
-const THUNK_LEVEL: f32 = 0.06;
-const THUNK_TIME: f32 = 0.03;
-const THUNK_CUT: f32 = 180.0;
+const THUNK_LEVEL: f32 = 0.1;
+const THUNK_TIME: f32 = 0.08;
+const THUNK_CUT: f32 = 120.0;
 /// Output gain: one note at velocity 0.8 peaks near −10 dBFS.
 const OUT: f32 = 4.2;
+/// Above E4 a thinner string's strike is quieter: this many dB a key up, to the D6's top E6, make it
+/// up, so the keyboard plays evenly.
+const TREBLE_DB: f32 = 0.35;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Stage {
@@ -115,9 +132,23 @@ pub struct Clav {
     /// How loud it still is, to know when it has ended.
     env: f32,
     env_fall: f32,
+    /// Samples since the key was let go.
+    since: u32,
+    /// The amp's shelves: each first-order section's coefficients (b0, b1, a1) and last in and out.
+    amp: [[f32; 3]; 2],
+    amp_s: [[f32; 2]; 2],
     out: Ramp,
     level: Memo,
     jump: bool,
+}
+
+/// A first-order shelf, `db` above `f` (high) or below it (low), flat elsewhere (bilinear,
+/// prewarped): its (b0, b1, a1).
+fn shelf(sr: f32, f: f32, db: f32, high: bool) -> [f32; 3] {
+    let g = db_to_gain(db);
+    let w = (std::f32::consts::PI * f.min(0.45 * sr) / sr).tan();
+    let (b0, b1) = if high { (g + w, w - g) } else { (1.0 + g * w, g * w - 1.0) };
+    [b0 / (1.0 + w), b1 / (1.0 + w), (w - 1.0) / (1.0 + w)]
 }
 
 impl Clav {
@@ -157,6 +188,9 @@ impl Clav {
             match_k: (std::f32::consts::PI * NECK).sin() / (std::f32::consts::PI * BRIDGE).sin(),
             env: 0.0,
             env_fall: (-T60 / (0.01 * sr)).exp(),
+            since: 0,
+            amp: [shelf(sr, AMP_LOW.0, AMP_LOW.1, false), shelf(sr, AMP_HIGH.0, AMP_HIGH.1, true)],
+            amp_s: [[0.0; 2]; 2],
             out: Ramp::default(),
             level: Memo::new(),
             jump: true,
@@ -198,6 +232,7 @@ impl Clav {
             self.dull = 0.0;
             self.spread = [(0.0, 0.0); SPREAD];
             self.env = 0.0;
+            self.amp_s = [[0.0; 2]; 2];
         }
         let vel = clampf(at(VEL_AMOUNT), 0.0, 1.0);
         let v = 1.0 - vel * (1.0 - clampf(at(VELOCITY), 0.0, 1.0));
@@ -220,19 +255,23 @@ impl Clav {
         let jump = std::mem::take(&mut self.jump);
         let pitch = pitch_of(at(PITCH));
         let mute = clampf(at(MUTE), 0.0, 1.0);
-        let (t60, a) = if self.stage == Stage::Released {
-            (YARN, YARN_LOSS)
+        let (t60, a, played) = if self.stage == Stage::Released {
+            // The tangent has left the string: it drops as the yarn damps it.
+            let glide = clampf(self.since as f32 / (RELEASE_GLIDE * self.sr), 0.0, 1.0);
+            (YARN, YARN_LOSS, pitch - RELEASE_DROP * glide)
         } else {
-            let t = clampf(at(DECAY), 0.3, 10.0) * LONGER.powf((60.0 - pitch) / 12.0) * (1.0 - MUTE_SHORTER * mute);
-            (t, LOSS[0] + (LOSS[1] - LOSS[0]) * mute)
+            let t = clampf(at(DECAY), 0.3, 40.0) * LONGER.powf((60.0 - pitch) / 12.0) * (-MUTE_OCTAVES * mute).exp2();
+            (t, LOSS[0] + (LOSS[1] - LOSS[0]) * mute, pitch)
         };
         let sr = self.sr;
         self.dull_g = self.dull_at.get(mute, |m| one_pole((MUTE_DULL[0] * (MUTE_DULL[1] / MUTE_DULL[0]).powf(m)).min(0.45 * sr), sr));
         self.dull = m2_dsp::voice::flush(self.dull);
-        self.tune(pitch, t60, a);
+        self.tune(played, t60, a);
         let pickup = clampf(at(PICKUP) + 0.5, 0.0, 3.5) as usize;
-        self.out.to(OUT * PICKUP_GAIN[pickup] * self.level.get(clampf(at(LEVEL), -60.0, 12.0), db_to_gain), jump);
+        let even = db_to_gain(TREBLE_DB * clampf(pitch - 64.0, 0.0, 24.0));
+        self.out.to(OUT * PICKUP_GAIN[pickup] * even * self.level.get(clampf(at(LEVEL), -60.0, 12.0), db_to_gain), jump);
         self.lp = m2_dsp::voice::flush(self.lp);
+        self.amp_s = self.amp_s.map(|s| s.map(m2_dsp::voice::flush));
     }
 
     /// The wave `d` samples back (between samples, in a straight line).
@@ -276,6 +315,7 @@ impl Kernel for Clav {
                     self.stage = Stage::Released;
                     self.thunk = THUNK_LEVEL * clampf(at(THUNK), 0.0, 1.0);
                     self.clock = 0;
+                    self.since = 0;
                 }
             }
             if self.stage == Stage::Idle {
@@ -286,6 +326,7 @@ impl Kernel for Clav {
                 self.tick(&at);
             }
             self.clock = (self.clock + 1) % TICK;
+            self.since = self.since.saturating_add(1);
             // Round the string: the line, the allpass, the loss.
             let len = self.line.len();
             let v = self.line[(self.at + len - (self.n - 1) % len) % len];
@@ -328,6 +369,12 @@ impl Kernel for Clav {
                 self.thunk_lp += self.thunk_g * (self.noise.next() - self.thunk_lp);
                 y += self.thunk * self.thunk_lp * 6.0;
                 self.thunk = if self.thunk * self.thunk_fall < END * THUNK_LEVEL { 0.0 } else { self.thunk * self.thunk_fall };
+            }
+            // The amp's shelves.
+            for (c, st) in self.amp.iter().zip(&mut self.amp_s) {
+                let z = c[0] * y + c[1] * st[0] - c[2] * st[1];
+                *st = [y, z];
+                y = z;
             }
             let x = y * self.out.next();
             self.env = (self.env * self.env_fall).max(x.abs());

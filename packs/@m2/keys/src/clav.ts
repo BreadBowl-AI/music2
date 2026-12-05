@@ -3,8 +3,8 @@
 // Each note is a voice of the pack's own `@m2/keys:clav` kernel: a string struck by a hammer pad
 // against its anvil, heard by two pickups. Harder is louder and brighter. `pickup` is which: the
 // neck's is warm, the bridge's bright, both together full, and both out of phase thin and funky.
-// `mute` damps the strings, for the short, choked funk sound. Let go, a key's string stops with a
-// little thunk.
+// `mute` damps the strings, for the short, choked funk sound. Let go, the tangent leaves the
+// string, which drops three semitones as its yarn stops it, with a little thunk, as a D6's does.
 //
 // `clav.vintage` has the knobs that matter; `clav.custom` adds the decay, the thunk, velocity's
 // reach and the level.
@@ -71,8 +71,8 @@ export const clav = {
       inputs: { notes: port.notes() },
       controls: {
         ...SOUND,
-        // How long a note rings at middle C, held, unmuted.
-        decay: control.secs(3).range(0.3, 10).log(),
+        // How long a note rings at middle C, held, unmuted: a D6's open string rings long (25 s).
+        decay: control.secs(25).range(0.3, 40).log(),
         thunk: control.frac(0.5).range(0, 1),
         velSens: control.frac(0.8).range(0, 1).label("vel sens"),
         level: control.db(0).range(-24, 12),

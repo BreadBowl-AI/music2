@@ -65,7 +65,7 @@ outputs = ["out: audio<2>"]
 
 [[kernel]]
 name = "epiano"
-description = "One voice of an electric piano (PACK-37): a hammer strikes a tine (model tine, a Rhodes: its note, a bell partial and an attack transient) or a reed (model reed, a Wurlitzer), whose swing across its pickup's field barks when played hard (bark: how near the pickup sits). Velocity sets the swing: harder is louder, brighter and barkier. decay is the time to -60 dB at middle C, longer low; at release a felt damper stops it within damper seconds, with a soft thump. tone is the amp's treble. At twice the song's rate, decimated"
+description = "One voice of an electric piano (PACK-37): a hammer strikes a tine (model tine, a Rhodes Mark I: its note, a quiet bell and its tone bar) or a reed (model reed, a Wurlitzer), whose swing across its pickup's field barks when played hard (bark: how near the pickup sits), each key's swing measured from recordings of the real ones. Velocity sets the swing: harder is louder, brighter and barkier, and the hammer knocks. decay is the time to -60 dB at middle C (a Rhodes' 19 s; the reed's 0.37 of it), longer low; at release a felt damper stops it within damper seconds, with a soft thump. tone is the amp's treble. At twice the song's rate, decimated"
 inputs = [
   "pitch: control<semitones>",
   "gate: control<unit01>",
@@ -73,7 +73,7 @@ inputs = [
   "model: control<choice<tine|reed>> = 0",
   "bark: control<unit01> = 0.5",
   "bell: control<unit01> = 0.5",
-  "decay: control<seconds> = 6 in 0.5..20",
+  "decay: control<seconds> = 19 in 0.5..40",
   "tone: control<unit01> = 0.5",
   "damper: control<seconds> = 0.12 in 0.03..1",
   "thump: control<unit01> = 0.5",
@@ -96,7 +96,7 @@ outputs = ["out: audio<2>"]
 
 [[kernel]]
 name = "clav"
-description = "One voice of a clavinet (PACK-37): a string (a waveguide, in tune within a cent) struck by a hammer pad against its anvil; velocity is how hard, so harder is louder and brighter. pickup: neck, bridge, both, or both out of phase. mute damps the string; brightness the strike's. decay is the time to -60 dB at middle C. Let go, the yarn damps it within about 60 ms with a short thunk"
+description = "One voice of a clavinet (PACK-37): a string (a waveguide, in tune within a cent) struck by a hammer pad against its anvil; velocity is how hard, so harder is louder and brighter. pickup: neck, bridge, both, or both out of phase. mute damps the string; brightness the strike's. decay is the time to -60 dB at middle C (a D6's open string rings 25 s). Let go, the string drops three semitones as the yarn damps it, with a short thunk"
 inputs = [
   "pitch: control<semitones>",
   "gate: control<unit01>",
@@ -104,7 +104,7 @@ inputs = [
   "pickup: control<choice<neck|bridge|both|out of phase>> = 2",
   "mute: control<unit01> = 0",
   "brightness: control<unit01> = 0.6",
-  "decay: control<seconds> = 3 in 0.3..10",
+  "decay: control<seconds> = 25 in 0.3..40",
   "thunk: control<unit01> = 0.5",
   "vel_amount: control<unit01> = 0.8",
   "level: control<db> = 0 in -24..12",
