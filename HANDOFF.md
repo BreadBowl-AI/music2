@@ -5,6 +5,19 @@ design for whatever you pick up. Older versions of this page, with each track's 
 
 ## In short
 
+- **The instruments a studio has (track `instruments`, 2026-12-05; [the note](docs/designs/instruments/design.md)).**
+  Three new packs ship with music2, each modelled (maths, no recordings) with its own kernels, tests written first:
+  `@m2/keys` (PACK-37: a tonewheel Organ, one kernel for all keys, nine drawbars dragged on its card, percussion,
+  vibrato and chorus, into the Rotary, also an effect; the Electric Piano, tine and reed; the Clavinet), `@m2/mallets`
+  (PACK-38: one modal voice, nine sounds from marimba to music box, its modes drawn on the card) and `@m2/guitars`
+  (PACK-39: one waveguide string and an amp, 16 sounds: guitars, four basses, harp, banjo, mandolin, ukulele, sitar,
+  koto, the pick position dragged on the card). Each named sound has a `.custom` with every knob. A demo song found
+  chords that clipped, dull plucks, a vibraphone that stopped dead and an 8 dB spread of levels; each is fixed with a
+  test. Eight recorded packs (CC0: VSCO 2 CE, VCSL, Karoryfer; 73 instruments: orchestra, world, classic keys,
+  hollow-body guitars) and the grand piano re-made for today's `@m2/core` wait outside the repo, in
+  `~/m2-runs/instruments/{orch,world}/` (folders and `.tar.gz`), for the registry on R2 when the owner says so: an
+  `@m2/` pack music2 doesn't ship installs only from a registry (PACK-19). What they don't do yet: gaps.md, Sounds.
+
 - **CI builds the Rust tests once (track `ci-archive`, 2026-11-28).** The `rust-build` job builds every test program
   of the PR tier into one cargo-nextest archive (`ci/pr.sh rust-build <file>`), and the three `rust` parts run
   from it (`ci/pr.sh rust <i>/3 --archive <file>`), compiling nothing; before, each part compiled the whole
