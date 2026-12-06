@@ -3,7 +3,6 @@
 **In short**
 - music2's library (the registry) is built and tested but not live. This is the brief for putting it live:
   - Cloudflare R2's bucket and its web addresses;
-  - the owner name the robot checks, fixed;
   - music2 reading the library by default, in a new release;
   - the registry repo;
   - the 11 recorded packs listed (84 instruments), waiting on the project's server.
@@ -20,6 +19,10 @@
 
 ## Where things stand (2026-12-05)
 
+- **The repo moved on 2026-12-05.** It is `BreadBowlAI/music2-daw`: the org is named `BreadBowlAI` again (it was `BreadBowl-AI`), and the repo `music2-daw`. The guide's website is https://breadbowlai.github.io/music2-daw/.
+  - GitHub forwards the old repo addresses, but only until someone takes the free name `BreadBowl-AI`. Use only the new ones.
+  - `OURS = "BreadBowlAI"` in `core/song/src/registry.rs` is right as it is: `@m2/` packs come from `https://github.com/BreadBowlAI/…`.
+  - Merge `main` into this branch before you start.
 - **The latest release, 0.3.0, has `m2 registry`.** Tested on the server:
   - its `m2 pack check` passes all 11 packs below;
   - its `m2 registry add`, `pending` and `build` listed and built `@m2/basses` into a scratch bucket (4 items, 4 previews, 738 files), and the pack's hash didn't change (`~/m2-runs/instruments/inst2/r2test/`).
@@ -56,10 +59,10 @@ Not these, which the second round replaced:
 1. **The app's address for the library.** It is `packs.<a domain on their Cloudflare account>`; ask which domain. The bucket's `r2.dev` address is only for the robot: Cloudflare limits its rate, and it has no cache.
 2. **How Cloudflare gets set up.** Recommend that the owner clicks step 1 in Cloudflare's dashboard (about 10 minutes; you write each click out for them), and types the R2 key into GitHub themselves, so no agent sees it. The other way: a Cloudflare API token limited to R2 and that one name, given to you in an environment variable, never in chat or a file.
 3. **OK to make these public:**
-   - the repos `BreadBowl-AI/music2-registry` and `BreadBowl-AI/music2-packs`;
+   - the repos `BreadBowlAI/music2-registry` and `BreadBowlAI/music2-packs`;
    - the bucket;
    - music2 **0.4.0**, with step 2's changes and #183 if they approve it.
-4. **Who reviews the registry's pull requests.** CODEOWNERS needs a GitHub user or team. The template's `@BreadBowlAI` isn't one: it is the org's old name.
+4. **Who reviews the registry's pull requests.** CODEOWNERS needs a GitHub user or team. The template's `@BreadBowlAI` isn't one: it is the org itself, which GitHub reports as an unknown owner.
 
 ## Rules
 
@@ -83,29 +86,27 @@ Not these, which the second round replaced:
 - An **R2 API token** with Object Read & Write on that one bucket. It gives `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and the endpoint `https://<account id>.r2.cloudflarestorage.com` (`R2_ENDPOINT`).
 - The copy job sets each file's cache itself (read `main.yml`): blobs for a year, `catalog.json` for 300 s. Add no cache rule that overrides that.
 
-### 2. music2: the owner name and the default address (on this branch)
+### 2. music2: the default address and the reviewer (on this branch)
 
-> **Done differently (2026-12-06).** The org took back the name `BreadBowlAI` (the repo is now `BreadBowlAI/music2-daw`), so `OURS` stays `"BreadBowlAI"` and the repos are `BreadBowlAI/music2-registry` and `BreadBowlAI/music2-packs`. Read `BreadBowl-AI` below as `BreadBowlAI`. The reviewer is the owner's account, `@jerrydough`. The address is `https://music2-packs.suite2.app` (Cloudflare's free certificate covers one level under `suite2.app`). With a default, every test, suite and check runs with `M2_REGISTRY=none`, which REG-11 now names, so none reaches the internet.
+> **Done (2026-12-06).** The address is `https://music2-packs.suite2.app` (Cloudflare's free certificate covers one level under `suite2.app`). The reviewer is the owner's account, `@jerrydough`. With a default, every test, suite and check runs with `M2_REGISTRY=none`, which REG-11 now names, so none reaches the internet.
 
-- **`OURS`** in `core/song/src/registry.rs`: `"BreadBowlAI"` → `"BreadBowl-AI"`.
-  - Why: `@m2/` packs must come from `https://github.com/<OURS>/…` (REG-1, D2). The org was renamed, and the old name only redirects until someone else takes it.
-  - Also change: the tests that name it; the contract's words (REG-1 and REG-10: search "BreadBowlAI"); `registry/README.md`; `registry/.github/CODEOWNERS` (the reviewer from question 4); the workflows' comments.
+- **`registry/.github/CODEOWNERS`**: the reviewer from question 4, in place of `@BreadBowlAI`.
 - **`DEFAULT_REGISTRY`** = `"https://packs.<domain>"`. Also change:
   - REG-11's "stays empty until the owner picks the bucket's address", to name it;
   - `get_tests.rs`'s assertion, to the address (the test was waiting for this; it isn't weakened);
   - [the guide's library page](guide/library.md): the library now works with no setting.
-- **The bundled packs' `repository` lines** still name `BreadBowlAI`. Changing them changes released versions' bytes, which needs a version bump each (P5). Leave them for each pack's next real change, and add a line to [gaps.md](gaps.md).
+- **The bundled packs' `repository` lines** say `https://github.com/BreadBowlAI/music2`: the right owner, and the repo's old name, which GitHub forwards to `music2-daw`. Changing them changes released versions' bytes, which needs a version bump each (P5). Leave them for each pack's next real change, and add a line to [gaps.md](gaps.md).
 - **Land it:** run `ci/check.sh --pr`, open the pull request, then `~/m2-runs/land.sh <pr> <worktree> <branch>`. It waits for `ci-ok`, merges `main` in only on a conflict, then merges through the merge queue.
 
 ### 3. music2 0.4.0
 
 - Follow the release process: `.github/workflows/release.yml`, [docs/releases/](releases/), and how 0.3.0 was cut (HANDOFF.md).
 - Note the SHA-256 of `m2-0.4.0-linux-x86_64.tar.gz` from the release's `SHA256SUMS`.
-- If the owner doesn't want a release yet, the robot can run on 0.3.0 (tested). But then the packs' sources must be under the old name `BreadBowlAI`, and the app still needs `M2_REGISTRY`. Say so, and recommend the release.
+- If the owner doesn't want a release yet, the robot can run on 0.3.0 (tested): its owner check names `BreadBowlAI`, the org's name again. But the app still needs `M2_REGISTRY` until a release sets `DEFAULT_REGISTRY`. Say so, and recommend the release.
 
 ### 4. The registry repo
 
-- Make `BreadBowl-AI/music2-registry` (public) from `registry/`, as it is after step 2.
+- Make `BreadBowlAI/music2-registry` (public) from `registry/`, as it is after step 2.
 - In both workflows:
   - `M2_VERSION` = `0.4.0`, `M2_SHA256` = its hash;
   - `BUCKET_URL` = the `r2.dev` address;
@@ -115,10 +116,10 @@ Not these, which the second round replaced:
 
 ### 5. The packs: their repo, their releases, their listing
 
-- **The packs' repo.** Make `BreadBowl-AI/music2-packs` (public): a folder for each pack, with its README, LICENSE, and the tools and specs that built it (on the server: `inst2/guitars/tools`, `inst2/mallets/tools`, `orch/tools`, `world/tools`). No recordings: they ship in each release's `.tar.gz`.
+- **The packs' repo.** Make `BreadBowlAI/music2-packs` (public): a folder for each pack, with its README, LICENSE, and the tools and specs that built it (on the server: `inst2/guitars/tools`, `inst2/mallets/tools`, `orch/tools`, `world/tools`). No recordings: they ship in each release's `.tar.gz`.
 - **Each pack in the table.** Work on a copy, since `registry add` writes `m2pack.json`:
-  1. In its `m2pkg.toml`, set `repository = "https://github.com/BreadBowl-AI/music2-packs"`. `@m2/grand-piano` has no `repository` line yet: add one.
-  2. In a clone of the registry repo: `m2 registry add <registry> <copy> --source https://github.com/BreadBowl-AI/music2-packs/releases/download/<name>-0.1.0/<name>-0.1.0.tar.gz`. It checks the pack, writes its `m2pack.json`, and writes the pack's file in `packs/@m2/`.
+  1. In its `m2pkg.toml`, set `repository = "https://github.com/BreadBowlAI/music2-packs"`. `@m2/grand-piano` has no `repository` line yet: add one.
+  2. In a clone of the registry repo: `m2 registry add <registry> <copy> --source https://github.com/BreadBowlAI/music2-packs/releases/download/<name>-0.1.0/<name>-0.1.0.tar.gz`. It checks the pack, writes its `m2pack.json`, and writes the pack's file in `packs/@m2/`.
   3. Change nothing in the copy after that. From the folder that holds it, run `tar -czf <name>-0.1.0.tar.gz --exclude='.*' <name>`: the folder named as the pack's last part, as the README's step 5 says.
   4. Make the release `<name>-0.1.0` in `music2-packs`, with the `.tar.gz` attached.
 - **The listing.**
