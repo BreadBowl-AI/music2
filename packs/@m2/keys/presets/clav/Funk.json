@@ -1,0 +1,9 @@
+{
+  "m2preset": 1,
+  "name": "Funk",
+  "sound": "@m2/keys:clav",
+  "values": {
+    "brightness": 0.9,
+    "mute": 0.2
+  }
+}

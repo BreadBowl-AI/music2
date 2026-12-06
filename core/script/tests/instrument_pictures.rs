@@ -15,7 +15,7 @@ fn root() -> PathBuf {
 /// std and music2's own packs, by name and folder.
 fn packages() -> Vec<(String, PathBuf)> {
     let mut p = vec![("std".to_string(), root().join("std"))];
-    for pack in ["drums", "synths", "wavetable", "vocals", "mixing", "effects"] {
+    for pack in ["drums", "synths", "wavetable", "vocals", "mixing", "effects", "keys"] {
         p.push((format!("@m2/{pack}"), root().join("packs/@m2").join(pack)));
     }
     p
@@ -230,6 +230,63 @@ fn the_drum_draws_its_hit() {
     assert_eq!(d["words"], "Cymbal, one hit as it sounds: 1 s of it. Click it to hear it; drag its start for the punch");
 }
 
+// CARD-145: the Organ draws its nine drawbars, 16′ to 1′, each a bar as high as it is pulled out in
+// the B3's colours (16′ and 5⅓′ soft, the octaves main, the rest faint), its footage under it, and
+// a dot at its top that moves it up and down; while the percussion is on, the 1′'s dot is hollow.
+// Its words read the registration as an organist says it.
+#[test]
+fn the_organ_draws_its_drawbars() {
+    let runner = Runner::new();
+    let bars = ["d16", "d5", "d8", "d4", "d3", "d2", "d1_6", "d1_3", "d1"];
+    for cid in ["@m2/keys:organ", "@m2/keys:organ-custom"] {
+        let v = json!({"d16": 8, "d5": 8, "d8": 8, "d4": 0, "d3": 0, "d2": 0, "d1_6": 0, "d1_3": 0, "d1": 3.6, "percussion": 1});
+        let d = draw(&runner, cid, "drawbars", v).unwrap();
+        assert_eq!(dots(&d), bars.map(|b| format!("y={b}")), "{cid}");
+        let drawn: Vec<(f64, f64, &str)> = of(&d, "bars")
+            .iter()
+            .map(|b| (b["points"][0].as_f64().unwrap(), b["points"][1].as_f64().unwrap(), b["tone"].as_str().unwrap()))
+            .collect();
+        assert_eq!(
+            drawn,
+            [(1.0, 8.0, "soft"), (2.0, 8.0, "soft"), (3.0, 8.0, "main"), (9.0, 3.6, "main")],
+            "{cid}: a bar for each one pulled out"
+        );
+        let words: Vec<&str> = of(&d, "label").iter().map(|l| l["words"].as_str().unwrap()).collect();
+        assert_eq!(words, ["16′", "5⅓′", "8′", "4′", "2⅔′", "2′", "1⅗′", "1⅓′", "1′"]);
+        let handles = of(&d, "handle");
+        assert_eq!(handles.iter().map(|h| h["y"].as_f64().unwrap()).collect::<Vec<_>>(), [8.0, 8.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.6]);
+        assert_eq!(handles.iter().filter(|h| h["off"] == true).count(), 1, "the 1′ is hollow while the percussion is on");
+        assert_eq!(handles[8]["off"], true);
+        assert_eq!(
+            d["words"],
+            "Drawbars 88 8000 004: drag one up or down to pull it out or push it in. The 1′ is silent while the percussion is on."
+        );
+        let off = draw(
+            &runner,
+            cid,
+            "drawbars",
+            json!({"d16": 0, "d5": 0, "d8": 8, "d4": 7, "d3": 4, "d2": 0, "d1_6": 0, "d1_3": 0, "d1": 0, "percussion": 0}),
+        )
+        .unwrap();
+        assert!(of(&off, "handle").iter().all(|h| h.get("off").is_none_or(|o| o != true)));
+        assert_eq!(off["words"], "Drawbars 00 8740 000: drag one up or down to pull it out or push it in.");
+    }
+}
+
+// CARD-146: the Electric Piano's and the Clavinet's sounds draw middle C as they play it, held a
+// second, measured, under a place a click plays it.
+#[test]
+fn the_keys_draw_one_note() {
+    let runner = Runner::new();
+    for cid in ["epiano", "epiano-reed", "epiano-custom", "clav", "clav-custom"] {
+        let d = draw(&runner, &format!("@m2/keys:{cid}"), "note", json!({})).unwrap();
+        assert_eq!(kinds(&d), ["hit", "play"], "{cid}");
+        let hit = &of(&d, "hit")[0];
+        assert_eq!((hit["note"].as_f64(), hit["seconds"].as_f64()), (Some(60.0), Some(1.0)), "{cid}");
+        assert_eq!(d["words"], "Middle C as this sound plays it, held a second. Click it to hear it");
+    }
+}
+
 // CARD-143, CARD-144: std's Limit and Master draw their ceiling over their last seconds: the level
 // going in and coming out, from −36 to +6 dB, a guide line at now and one at the ceiling, and a dot on
 // the ceiling's line that moves it up and down. No line at 0 dB and no reduction above it: at the
@@ -281,6 +338,13 @@ fn a_face_picture_is_on_no_tab() {
         "@m2/drums:drum",
         "std:limit",
         "std:master",
+        "@m2/keys:organ",
+        "@m2/keys:organ-custom",
+        "@m2/keys:epiano",
+        "@m2/keys:epiano-reed",
+        "@m2/keys:epiano-custom",
+        "@m2/keys:clav",
+        "@m2/keys:clav-custom",
     ] {
         let d = catalog.components.get(cid).unwrap_or_else(|| panic!("no {cid}"));
         let (groups, named) = (&d.editor.groups, !d.editor.face.is_empty());
@@ -296,10 +360,10 @@ fn a_face_picture_is_on_no_tab() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 16);
+    assert_eq!(checked, 23);
 }
 
-// CARD-135, CARD-138, CARD-139, CARD-141, CARD-143, CARD-144: each card's face is the one its rule
+// CARD-135, CARD-138, CARD-139, CARD-141, CARD-143, CARD-144, CARD-147: each card's face is the one its rule
 // lists, in its order (review U6); the Drum's is its one group, Drum.
 #[test]
 fn each_face_is_the_one_its_rule_lists() {
@@ -325,6 +389,14 @@ fn each_face_is_the_one_its_rule_lists() {
         ("@m2/drums:drum", &["hit", "drum", "tune", "decay", "punch", "drive"]),
         ("std:limit", &["level", "ceiling"]),
         ("std:master", &["level", "db", "ceiling"]),
+        ("@m2/keys:organ", &["drawbars", "percussion", "vibrato", "speed", "drive"]),
+        ("@m2/keys:organ-custom", &["drawbars", "percussion", "vibrato", "speed", "drive"]),
+        ("@m2/keys:rotary", &["speed", "balance", "drive"]),
+        ("@m2/keys:epiano", &["note", "model", "bark", "bell", "depth"]),
+        ("@m2/keys:epiano-reed", &["note", "model", "bark", "bell", "depth"]),
+        ("@m2/keys:epiano-custom", &["note", "model", "bark", "bell", "depth"]),
+        ("@m2/keys:clav", &["note", "pickup", "mute", "brightness"]),
+        ("@m2/keys:clav-custom", &["note", "pickup", "mute", "brightness"]),
     ] {
         assert_eq!(face(cid), want, "{cid}'s face");
     }
