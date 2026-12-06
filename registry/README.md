@@ -23,7 +23,7 @@ This folder is a template, kept in music2's own repo at `registry/`. The owner c
 | `removed.toml` | the versions taken down, which only BreadBowlAI lists (there once one is) |
 | `.github/workflows/pull-request.yml` | the robot's advice on a pull request |
 | `.github/workflows/main.yml` | the robot after a merge: it checks against what is published, then fills the bucket |
-| `.github/CODEOWNERS` | who must review what: BreadBowlAI for everything outside `packs/` |
+| `.github/CODEOWNERS` | who must review what: the owner (`@jerrydough`) for everything outside `packs/` |
 
 A pack file:
 
@@ -99,14 +99,14 @@ So the copy job trusts nothing the build made. It takes only files at the bucket
 | Yank | the pack's author | add `yanked = "why"` to the version in its pack file, in a pull request | hidden from search; a song that uses it still gets it. Taking `yanked` out again offers it again |
 | Take down | BreadBowlAI only, for a licence or legal reason | add the version to `removed.toml`: `[[removed]]` with its `name`, `version`, `hash` (as its pack file lists it) and `why`. Its pack file stays as it is | its files are deleted from the bucket, and a song that used it says so in words. Samples already in songs stay: they are the song's files. A take-down is never taken back: its files are gone |
 
-After a take-down, the owner purges the deleted files from Cloudflare's cache too (in Cloudflare's dashboard, Caching, Purge by URL, each `https://packs.<our domain>/blobs/sha256/<hash>` the job says it deleted). The bucket's public address serves every file with a year's cache, so without a purge a deleted file can still be downloaded from Cloudflare's edge.
+After a take-down, the owner purges the deleted files from Cloudflare's cache too (in Cloudflare's dashboard, Caching, Purge by URL, each `https://music2-packs.suite2.app/blobs/sha256/<hash>` the job says it deleted). The bucket's public address serves every file with a year's cache, so without a purge a deleted file can still be downloaded from Cloudflare's edge.
 
 ## Setting it up
 
 For the owner, once: the storage (decision D1: Cloudflare R2) and its web address (decision D10).
 
 1. Make the repo `BreadBowlAI/music2-registry` from this folder.
-2. Make an R2 bucket. Give it a public address of our own for the app (`packs.<our domain>`), and turn on its own `r2.dev` address for the robot: `--from` must read the bucket itself, never a cache in front of it, or it could take a deleted file for one still there.
+2. Make an R2 bucket. Give it a public address of our own for the app (`music2-packs.suite2.app`), and turn on its own `r2.dev` address for the robot: `--from` must read the bucket itself, never a cache in front of it, or it could take a deleted file for one still there.
 3. In the repo's settings, make an environment `bucket` that only `main` may use, with three secrets: `R2_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`), `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (a key that may read and write that one bucket).
 4. In both workflows, set `M2_VERSION` and `M2_SHA256` to the first music2 release with `m2 registry` and the SHA-256 of its `m2-<version>-linux-x86_64.tar.gz` (from its `SHA256SUMS`), `BUCKET_URL` to the bucket's `r2.dev` address, and in `main.yml` `R2_BUCKET` to its name.
 5. Protect `main` (Settings, Branches, a rule for `main`):

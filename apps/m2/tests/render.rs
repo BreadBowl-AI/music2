@@ -29,6 +29,7 @@ fn the_cli_and_the_apps_export_write_the_same_file() {
     unsafe {
         std::env::set_var("M2_AUDIO", "none");
         std::env::set_var("M2_MIDI", "none");
+        std::env::set_var("M2_REGISTRY", "none");
     }
     let temp = Temp(std::env::temp_dir().join(format!("m2-render-cli-{}", std::process::id())));
     let song = temp.0.join("first-song");

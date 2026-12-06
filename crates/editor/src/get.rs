@@ -30,8 +30,12 @@ use crate::library::{Item, Kind, PresetOf, Query, Sample, SampleType, samples};
 use crate::packs::Install;
 
 /// The registry music2 reads when neither `M2_REGISTRY` nor the settings name one (REG-11):
-/// empty until the owner picks the bucket's address (design D10).
-pub const DEFAULT_REGISTRY: &str = "";
+/// music2's own library, a Cloudflare R2 bucket behind a name of ours (design D10).
+pub const DEFAULT_REGISTRY: &str = "https://music2-packs.suite2.app";
+
+/// What `M2_REGISTRY` or the settings' `registry` say for no registry at all (REG-11): nothing is
+/// fetched. Tests and offline machines say it.
+pub const NONE: &str = "none";
 
 /// The environment variable that names the registry (REG-11).
 pub const ENV: &str = "M2_REGISTRY";
@@ -56,9 +60,11 @@ fn deadline(size: u64) -> Duration {
 }
 
 /// Where the registry is (REG-11): `env` (`M2_REGISTRY`) when it says one, else `setting` (the
-/// settings' `registry`), else [`DEFAULT_REGISTRY`]; none when none says one.
+/// settings' `registry`), else [`DEFAULT_REGISTRY`]. An empty one says nothing; the first that
+/// says [`NONE`] (any case) means no registry.
 pub fn address(env: Option<&str>, setting: Option<&str>) -> Option<String> {
-    [env, setting, Some(DEFAULT_REGISTRY)].into_iter().flatten().map(str::trim).find(|a| !a.is_empty()).map(String::from)
+    let said = [env, setting, Some(DEFAULT_REGISTRY)].into_iter().flatten().map(str::trim).find(|a| !a.is_empty())?;
+    (!said.eq_ignore_ascii_case(NONE)).then(|| said.to_string())
 }
 
 /// The registry this program reads (REG-11), and the folder of its cache where what is fetched

@@ -67,7 +67,7 @@ Not these, which the second round replaced:
   - Never put a secret in a file, a commit, a log, a command line, or a message.
   - The R2 key goes only into the registry repo's `bucket` environment: typed there by the owner, or by `gh secret set --env bucket` reading an environment variable.
   - Never print one to check it.
-- **Scratch `HOME`** for anything that runs music2, with `M2_AUDIO=none` and `M2_MIDI=none`, and `CARGO_HOME` and `RUSTUP_HOME` set to the real ones. Never touch the real `~/.music2` or `~/Music`.
+- **Scratch `HOME`** for anything that runs music2, with `M2_AUDIO=none`, `M2_MIDI=none` and `M2_REGISTRY=none` (unless it reads a registry on purpose), and `CARGO_HOME` and `RUSTUP_HOME` set to the real ones. Never touch the real `~/.music2` or `~/Music`.
 - **Building:** `--locked`, never `cargo update`. Tests first. Never weaken a test. Contract first.
 - **One check at a time:** one `ci/check.sh --pr` at a time on the server (`flock ~/m2-runs/check.lock`).
 - **Long jobs and waits:** run long jobs where the owner can watch them (`~/m2-runs/tw`, tmux session `m2-sh`). Never send keys to a tmux session you didn't start. Every wait has a time limit. Never `pkill` by pattern.
@@ -84,6 +84,8 @@ Not these, which the second round replaced:
 - The copy job sets each file's cache itself (read `main.yml`): blobs for a year, `catalog.json` for 300 s. Add no cache rule that overrides that.
 
 ### 2. music2: the owner name and the default address (on this branch)
+
+> **Done differently (2026-12-06).** The org took back the name `BreadBowlAI` (the repo is now `BreadBowlAI/music2-daw`), so `OURS` stays `"BreadBowlAI"` and the repos are `BreadBowlAI/music2-registry` and `BreadBowlAI/music2-packs`. Read `BreadBowl-AI` below as `BreadBowlAI`. The reviewer is the owner's account, `@jerrydough`. The address is `https://music2-packs.suite2.app` (Cloudflare's free certificate covers one level under `suite2.app`). With a default, every test, suite and check runs with `M2_REGISTRY=none`, which REG-11 now names, so none reaches the internet.
 
 - **`OURS`** in `core/song/src/registry.rs`: `"BreadBowlAI"` → `"BreadBowl-AI"`.
   - Why: `@m2/` packs must come from `https://github.com/<OURS>/…` (REG-1, D2). The org was renamed, and the old name only redirects until someone else takes it.

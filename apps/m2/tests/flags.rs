@@ -32,6 +32,7 @@ impl Scratch {
             .env("HOME", self.0.join("home"))
             .env("M2_AUDIO", "none")
             .env("M2_MIDI", "none")
+            .env("M2_REGISTRY", "none")
             .args(args)
             .output()
             .unwrap()

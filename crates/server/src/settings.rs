@@ -12,8 +12,8 @@
 //! - `samples` (LIB-5): `["/Users/me/Samples"]`, your sample folders, whose WAV files the library
 //!   lists. Left out while there are none.
 //! - `registry` (REG-11): `"https://…"`, the registry ⌘F's From the library reads, when
-//!   `M2_REGISTRY` names none; left out, the default (none until the owner picks the bucket's
-//!   address). Read as the app starts.
+//!   `M2_REGISTRY` names none; `"none"` for no library; left out, music2's own
+//!   (`m2_editor::get::DEFAULT_REGISTRY`). Read as the app starts.
 //! - `record` (lane B, Q18): `{"count_in": true, "quantize": false}`: Record counts in one bar first,
 //!   and snaps the take's notes to Notes' grid. Left out while both are the defaults.
 //! - `midi` (lane B, Q28): `{"off": ["Keystation 49"]}`: the MIDI keyboards turned off, by the names

@@ -110,6 +110,7 @@ What the suites could have shared, and why they don't (checked 2026-10-20):
 | `CLAP_PATH`, the probe plugin | the plugin files are only read; what Surge XT writes goes to the run's `HOME`. The probe plugin lives in the server's memory (`M2_PROBE=1`) |
 | plugin shared memory (`/dev/shm`) | named `/m2-<server's pid>-<n>`, made with `O_EXCL`, removed once both sides map it; the plugin host talks over pipes |
 | MIDI and audio | `M2_AUDIO=none`, `M2_MIDI=inject`, `M2_AUDIO_INPUT=inject`: no device is opened |
+| the library | `M2_REGISTRY=none`: no suite fetches music2's own library from the internet; the `library` kind's suites read only the bucket the run serves (REG-11) |
 | Xvfb | only `ph-window` starts one, with `-displayfd`: the X server picks a free display |
 | files in the repo | none are written (suites run in `e2e/` but write only to their folders; `ci/check.sh`'s "repo unchanged" row checks). The server reads `web/dist`, `std`, `templates/` and `examples/` from the tree, never writes them |
 | a suite's log | each run's own file; a line that comes late is added to it by name, never through a closed descriptor another run may have by then, and a run counts only once its output has ended |

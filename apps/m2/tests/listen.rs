@@ -276,7 +276,13 @@ fn m2_listen_png_writes_a_band_picture() {
 fn spawn_listen(home: &Path, args: &[&str], env: &[(&str, &str)]) -> (Child, std::sync::mpsc::Receiver<String>, MutexGuard<'static, ()>) {
     let one = one_listen();
     let mut c = Command::new(env!("CARGO_BIN_EXE_m2"));
-    c.arg("listen").args(args).env("HOME", home).env("M2_AUDIO", "none").env("M2_MIDI", "none").env_remove("M2_AS");
+    c.arg("listen")
+        .args(args)
+        .env("HOME", home)
+        .env("M2_AUDIO", "none")
+        .env("M2_MIDI", "none")
+        .env("M2_REGISTRY", "none")
+        .env_remove("M2_AS");
     for (k, v) in env {
         c.env(k, v);
     }
@@ -625,6 +631,7 @@ fn m2_listen_refuses_what_it_doesnt_know() {
             .env("HOME", &home)
             .env("M2_AUDIO", "none")
             .env("M2_MIDI", "none")
+            .env("M2_REGISTRY", "none")
             .output()
             .unwrap();
         assert!(!o.status.success() && said(&o).contains(word), "{args:?}: {}", said(&o));

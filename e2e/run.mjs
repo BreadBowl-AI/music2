@@ -491,8 +491,7 @@ function library(dir, home) {
   fs.cpSync(path.join(E2E, "fixtures/library"), at, { recursive: true });
   fs.mkdirSync(path.join(at, "registry/packs"), { recursive: true });
   tone(path.join(at, "drums/samples/kicks/Boom.wav"));
-  const env = { ...process.env, HOME: home, M2_AUDIO: "none", M2_MIDI: "none" };
-  delete env.M2_REGISTRY;
+  const env = { ...process.env, HOME: home, M2_AUDIO: "none", M2_MIDI: "none", M2_REGISTRY: "none" };
   const m2 = (...a) => execFileSync(cli, a, { cwd: at, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   for (const [pack, owner] of [["drums", "alice"], ["keys", "bob"], ["pad", "carol"]]) {
     const said = m2("registry", "add", "registry", pack, "--source", `https://github.com/${owner}/${pack}/releases/download/v1/${pack}.tar.gz`);
@@ -540,8 +539,9 @@ function envFor(home, clap, probe, kind) {
   const env = { ...process.env, HOME: home, M2_AUDIO: "none", M2_MIDI: "inject", M2_AUDIO_INPUT: "inject", M2_AUDIO_INPUTS: "Test mic,USB mic", E2E_CHROME: chrome, E2E_REPO: opts.repo, E2E_HEADLESS: headless };
   delete env.CLAP_PATH;
   delete env.M2_PROBE;
-  // No suite reads a registry unless its kind serves one (the library kind's).
-  delete env.M2_REGISTRY;
+  // No suite reads a registry unless its kind serves one (the library kind's): never music2's own,
+  // the default (REG-11), which would fetch its catalog from the internet as the server starts.
+  env.M2_REGISTRY = "none";
   if (clap && clapPath) env.CLAP_PATH = clapPath;
   // The probe plugin, which a debug server installs (br-plugins).
   if (probe) env.M2_PROBE = "1";

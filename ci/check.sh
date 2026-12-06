@@ -181,9 +181,10 @@ TAB=$(printf '\t')
 # Whatever music2 starts gets a scratch HOME (tests, suites, renders, gates, the app); cargo and
 # rustup keep yours.
 export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}
-# No audio device, and no MIDI keyboard: nothing the check starts opens one (the suites' servers
-# get M2_MIDI=inject from run.mjs).
-export M2_AUDIO=none M2_MIDI=none CARGO_TERM_COLOR=never
+# No audio device, no MIDI keyboard, and no library (REG-11): nothing the check starts opens one
+# or fetches music2's catalog (the suites' servers get M2_MIDI=inject from run.mjs, and the
+# library kind's its own bucket).
+export M2_AUDIO=none M2_MIDI=none M2_REGISTRY=none CARGO_TERM_COLOR=never
 # glibc says why it aborts a process ("free(): invalid pointer") on the terminal, which a CI run
 # hasn't got; on stderr, the test's log has it (a SIGABRT in ci/check.sh --pr on 11-08 said nothing).
 export LIBC_FATAL_STDERR_=1
@@ -547,7 +548,7 @@ app() {
   fi
   shift 2
   log=$OUT/app-$name.log
-  env -i PATH=/usr/bin:/bin HOME="$dir/home" DISPLAY=":$DISPLAYN" XDG_RUNTIME_DIR="$dir/run" M2_AUDIO=none M2_MIDI=none \
+  env -i PATH=/usr/bin:/bin HOME="$dir/home" DISPLAY=":$DISPLAYN" XDG_RUNTIME_DIR="$dir/run" M2_AUDIO=none M2_MIDI=none M2_REGISTRY=none \
     WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 "$@" "$TARGET/debug/music2-desktop" "$dir/song" \
     > "$log" 2>&1 < /dev/null &
   APP=$!

@@ -150,7 +150,7 @@ fn m2_fed(a: &App, args: &[&str], input: &[u8]) -> std::process::Output {
     use std::io::Write;
     use std::process::{Command, Stdio};
     let mut c = Command::new(env!("CARGO_BIN_EXE_m2"));
-    c.args(args).env("HOME", &a.home).env("M2_AUDIO", "none").env("M2_MIDI", "none").env_remove("M2_AS");
+    c.args(args).env("HOME", &a.home).env("M2_AUDIO", "none").env("M2_MIDI", "none").env("M2_REGISTRY", "none").env_remove("M2_AS");
     let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     let mut stdin = child.stdin.take().unwrap();
     let input = input.to_vec();

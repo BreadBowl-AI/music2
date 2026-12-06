@@ -67,14 +67,16 @@ It gets every pack the song's `music2.lock` names that isn't installed, and says
 
 ## Where the library is
 
-music2 reads the library at one address:
+music2 reads the library at one address. With nothing set, it is music2's own library, `https://music2-packs.suite2.app`: it works with no setting.
+
+To read another one, or none:
 
 | Where | Example |
 |---|---|
 | `M2_REGISTRY` | `M2_REGISTRY=https://packs.example m2 pack get @alice/drums` |
 | `registry` in `~/.music2/settings.json` | `{"registry": "https://packs.example"}` |
 
-music2 has no default address yet: until one is set, ⌘F shows no From the library, and `m2 pack get` says that no registry is set. A folder works too (`file:///Users/you/bucket`): a copy of the library on a drive serves the same files.
+`none` in either turns the library off: ⌘F shows no From the library, nothing is fetched, and `m2 pack get` says the library is turned off. A folder works too (`file:///Users/you/bucket`): a copy of the library on a drive serves the same files.
 
 ## What music2 sends, and what it keeps
 

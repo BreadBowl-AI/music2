@@ -352,8 +352,9 @@ design for whatever you pick up. Older versions of this page, with each track's 
   - **The registry's robot** (REG-1 to REG-10, #45): the list's format, the bucket's files (by hash), `m2 registry
     check|add|pending|build`, and `registry/`, the starting contents of the registry repo, with its workflows.
   - **The registry in the app** (REG-11 to REG-17, #46): ⌘F's From the library, previews, **Get**, `m2 pack get`, and
-    Get for a song's missing locked packs. **No registry is set by default** until the owner picks the bucket's
-    address (D10): `M2_REGISTRY=<url>` or `"registry"` in `~/.music2/settings.json` turns it on.
+    Get for a song's missing locked packs. Since 2026-12-06 (`r2-deploy`) the default is music2's own library,
+    `https://music2-packs.suite2.app`; `M2_REGISTRY` or `"registry"` in `~/.music2/settings.json` names another, and
+    `none` turns it off (every test and check runs with `M2_REGISTRY=none`).
   - wasmtime 50.0.1 for RUSTSEC-2026-0424 (#44); Dependabot's #30 and #31; the npm lockfile check reads bundled
     packages (#39); the Mac nightly's two Rust failures (#43). Dependabot's #29 waits for the owner's review.
   - Design: [docs/designs/packs/design.md](docs/designs/packs/design.md) §19 and §20.
@@ -558,11 +559,12 @@ whether it is one of these or a real failure, and fixes the real ones (most were
    - the multiband's bars and Tune's middle line's name, with the graph's cards;
    - wires that show their level (a note of its own: it needs a tap on a wire);
 4. **The owner's own items**, open:
-   - **The registry, live**: the Cloudflare R2 bucket and its address (D10), then the repo
-     `BreadBowl-AI/music2-registry` from `registry/` (`registry/README.md`, "Setting it up"). Then a release with
-     `DEFAULT_REGISTRY` set, `@m2/grand-piano` listed, then the `@m2/` packs. The owner asked for it on 2026-12-05:
-     the brief, with the 11 recorded packs and what was tested, is [docs/registry-live.md](docs/registry-live.md), on
-     branch `r2-deploy` (the robot's owner check still names the org's old name, `BreadBowlAI`).
+   - **The registry, live**, in progress: the brief, with the 11 recorded packs and what was tested, is
+     [docs/registry-live.md](docs/registry-live.md), on branch `r2-deploy`. Done (2026-12-06): the domain
+     `suite2.app` (the owner's, on Cloudflare), the R2 bucket `music2-packs`, its `r2.dev` address and
+     `https://music2-packs.suite2.app`; `DEFAULT_REGISTRY` names it. The owner said yes to the public repos
+     `BreadBowlAI/music2-registry` and `BreadBowlAI/music2-packs` and to 0.4.0. Left: the owner's R2 key into the
+     registry repo's `bucket` environment, 0.4.0, the two repos, the listing, the check from outside.
    - **An Apple Developer ID** (gap #43): the repo's Apple secrets turn on signing and notarizing; the hardened
      runtime's entitlements have never been tried on a Mac.
    - **The Mac's one more `ci/check.sh`**, at 48 kHz (above). macOS is unverified by hand since `e38c131`.
@@ -591,8 +593,7 @@ small as possible and most sounds in packs (2026-10-31).
 
 | Question | What was built | Recommendation |
 |---|---|---|
-| The bucket's address (packs design D10). D1 is decided: Cloudflare R2, the list on GitHub (2026-10-30). | Everything but the bucket: `DEFAULT_REGISTRY` is empty, so the library shows only with `M2_REGISTRY` or the setting. | The bucket's own `r2.dev` address to start (the robot must read it, not a cache); a name of ours (`packs.<domain>`) in front for the app later. |
-| A Settings field for the registry's address. | None: the environment or `settings.json`. | Not until there is a default; then a field for a mirror. |
+| A Settings field for the registry's address. | None: the environment or `settings.json`. | A field for a mirror, now there is a default (gap #39). |
 | How big the cache of previews and got files may grow. | Never pruned. | A limit (2 GB), the oldest out first. |
 | How loud ⌘F's previews are. | −23 LUFS, measured as BS.1770 does; hats and rims fall up to 2 dB short. | Keep it; −20 if previews feel quiet (hats, rims and Snare 2 then fall 2 to 4.5 dB short). |
 | G7f: O2 named a p99 rule. | The mean of 5 pairs is judged; the p99's estimate is printed beside it. The p99 moved by hundreds of µs from pair to pair, the mean by about 12. | Keep the mean. |
