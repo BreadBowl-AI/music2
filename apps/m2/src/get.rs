@@ -24,8 +24,9 @@ pub fn shown(text: &str) -> String {
 pub fn remote() -> Result<Remote> {
     let Some(at) = m2_server::library::registry_named() else {
         bail!(
-            "No registry is set, so there is no library to get packs from yet. Set M2_REGISTRY to its address \
-             (M2_REGISTRY=https://… m2 pack get …), or `registry` in ~/.music2/settings.json"
+            "The library is turned off: M2_REGISTRY=none, or `registry` in ~/.music2/settings.json says \"none\", so \
+             there is nothing to get packs from. Unset it to use music2's library ({}), or set it to a registry's address",
+            get::DEFAULT_REGISTRY
         );
     };
     let cache = m2_os::dirs::cache().ok_or_else(|| anyhow!("can't find your home folder ($HOME isn't set), where the library is kept"))?;

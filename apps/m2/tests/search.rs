@@ -44,7 +44,14 @@ fn writable(path: &Path) {
 }
 
 fn m2_in(home: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_m2")).env("HOME", home).env("M2_AUDIO", "none").env("M2_MIDI", "none").args(args).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_m2"))
+        .env("HOME", home)
+        .env("M2_AUDIO", "none")
+        .env("M2_MIDI", "none")
+        .env("M2_REGISTRY", "none")
+        .args(args)
+        .output()
+        .unwrap()
 }
 
 fn out(o: &Output) -> String {

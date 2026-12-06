@@ -25,7 +25,7 @@ fn put(dir: &Path, name: &str, text: &str) {
 fn m2(args: &[&str]) -> Output {
     let mut c = Command::new(env!("CARGO_BIN_EXE_m2"));
     c.env("HOME", m2_song::pack::test_home());
-    c.args(args).env("M2_PROBE", "1").env("M2_AUDIO", "none").env("M2_MIDI", "none");
+    c.args(args).env("M2_PROBE", "1").env("M2_AUDIO", "none").env("M2_MIDI", "none").env("M2_REGISTRY", "none");
     c.output().unwrap()
 }
 

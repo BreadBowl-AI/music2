@@ -41,7 +41,7 @@ A desktop DAW where a song is a TypeScript program: a Rust server and engine, st
 2. **Test first.** Write the test, watch it fail, then fix. Say so in the pull request.
 3. **Never weaken a test.** No loosened bound, no skip, no delete. A test that judges speed or is a known flake moves to the nightly tier unchanged, with its reason: `ci/nightly-tests.txt` (Rust) or `tier: "nightly"` and `why` in `e2e/run.mjs` (browser suites).
 4. **Fix the cause**, not the symptom. A retry or a longer sleep is not a fix.
-5. **Scratch `HOME` for anything that runs music2**, with `M2_AUDIO=none` and `M2_MIDI=none`. Never read or write the real `~/.music2` or `~/Music`. If you change `HOME`, set `CARGO_HOME` and `RUSTUP_HOME` to the real ones.
+5. **Scratch `HOME` for anything that runs music2**, with `M2_AUDIO=none`, `M2_MIDI=none` and `M2_REGISTRY=none` (else it fetches the library's catalog from the internet). Never read or write the real `~/.music2` or `~/Music`. If you change `HOME`, set `CARGO_HOME` and `RUSTUP_HOME` to the real ones.
 6. **Never open the desktop app on a real screen.** Use Xvfb (an invisible screen), as `ci/check.sh` does.
 7. **`--locked` builds. Never `cargo update`.** A dependency change is its own pull request.
 8. **Merges, not rebases.** Merge `main` into your branch; never force-push shared history.

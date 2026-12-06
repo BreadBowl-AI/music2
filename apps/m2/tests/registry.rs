@@ -24,7 +24,7 @@ impl Temp {
             .env("HOME", self.0.join("home"))
             .env("M2_AUDIO", "none")
             .env("M2_MIDI", "none")
-            .env_remove("M2_REGISTRY")
+            .env("M2_REGISTRY", "none")
             .args(args)
             .output()
             .unwrap()
@@ -350,13 +350,16 @@ fn file_url(dir: &Path) -> String {
     format!("file://{}", dir.display())
 }
 
-// REG-11: with no registry set, `m2 pack get` says so plainly, and how to set one; `m2 search`
-// finds what you have all the same.
+// REG-11: with the registry turned off (`M2_REGISTRY=none`), `m2 pack get` says so plainly, and
+// how to turn it on; `m2 search` finds what you have all the same, and fetches nothing.
 #[test]
 fn no_registry_is_said_plainly() {
     let t = Temp::new("no-registry");
     let out = failed(t.m2(&["pack", "get", "@bob/keys"]));
-    assert!(out.contains("No registry is set") && out.contains("M2_REGISTRY"), "{out}");
+    assert!(out.contains("The library is turned off") && out.contains("M2_REGISTRY=none"), "{out}");
+    for cache in ["home/.cache/music2/registry", "home/Library/Caches/music2/registry"] {
+        assert!(!t.0.join(cache).exists(), "nothing fetched, nothing kept: {cache}");
+    }
     let out = ok(t.m2(&["search", "reverb"]));
     assert!(out.contains("@m2/effects:reverb") && !out.contains("library"), "{out}");
 }

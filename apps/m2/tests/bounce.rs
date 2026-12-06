@@ -38,6 +38,7 @@ fn bounce_of_a_track_still_writes_its_file() {
         .args(["bounce", song.to_str().unwrap(), "bass-stem", "--track", "bass"])
         .env("M2_AUDIO", "none")
         .env("M2_MIDI", "none")
+        .env("M2_REGISTRY", "none")
         .output()
         .unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));

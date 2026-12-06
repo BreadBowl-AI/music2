@@ -62,6 +62,7 @@ pub fn quiet() {
     ONCE.call_once(|| unsafe {
         std::env::set_var("M2_AUDIO", "none");
         std::env::set_var("M2_MIDI", "none");
+        std::env::set_var("M2_REGISTRY", "none");
     });
 }
 
@@ -74,7 +75,7 @@ pub fn publish(home: &Path, url: &str, key: &str, pid: u32) {
 /// `m2 args…` with `home` as HOME, and no name from the environment.
 pub fn m2_in(home: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
     let mut c = Command::new(env!("CARGO_BIN_EXE_m2"));
-    c.args(args).env("HOME", home).env("M2_AUDIO", "none").env("M2_MIDI", "none").env_remove("M2_AS");
+    c.args(args).env("HOME", home).env("M2_AUDIO", "none").env("M2_MIDI", "none").env("M2_REGISTRY", "none").env_remove("M2_AS");
     for (k, v) in env {
         c.env(k, v);
     }
@@ -85,7 +86,7 @@ pub fn m2_in(home: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
 /// comes (the process's output keeps only its standard output).
 pub fn m2_started(home: &Path, args: &[&str], env: &[(&str, &str)]) -> (Child, Receiver<String>) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_m2"));
-    c.args(args).env("HOME", home).env("M2_AUDIO", "none").env("M2_MIDI", "none").env_remove("M2_AS");
+    c.args(args).env("HOME", home).env("M2_AUDIO", "none").env("M2_MIDI", "none").env("M2_REGISTRY", "none").env_remove("M2_AS");
     for (k, v) in env {
         c.env(k, v);
     }

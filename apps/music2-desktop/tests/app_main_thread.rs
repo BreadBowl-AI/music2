@@ -265,6 +265,7 @@ fn main() {
     unsafe {
         std::env::set_var("M2_AUDIO", "none");
         std::env::set_var("M2_MIDI", "none");
+        std::env::set_var("M2_REGISTRY", "none");
         std::env::set_var("HOME", dir.join("home"));
     }
     project(&dir.join("song"));

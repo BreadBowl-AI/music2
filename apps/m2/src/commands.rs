@@ -424,7 +424,8 @@ pub const COMMANDS: &[Command] = &[
                changed puts it back. A song keeps the version it was made with in `music2.lock`; adding a pack's instrument or \
                effect in the app writes it. To move a song to another version, change its line in `music2.toml`, then run \
                `m2 pack lock`; both lock and update work while the song doesn't build. `get` reads the registry \
-               `M2_REGISTRY` names, else `registry` in `~/.music2/settings.json`; each file is checked by its hash, and a pack \
+               `M2_REGISTRY` names, else `registry` in `~/.music2/settings.json`, else music2's own library (`none` \
+               turns it off); each file is checked by its hash, and a pack \
                is installed whole or not at all. See [Packs](packs.md), [Getting packs from the library](library.md) and \
                [Making a pack](making-a-pack.md).",
     },

@@ -84,7 +84,13 @@ fn m2() -> Result<PathBuf> {
 /// `m2 args…` with `home` as HOME, no device and no MIDI.
 fn command(m2: &Path, home: &Path, args: &[&str]) -> Command {
     let mut c = Command::new(m2);
-    c.args(args).env("HOME", home).env("M2_AUDIO", "none").env("M2_MIDI", "none").env_remove("M2_AS").stdin(Stdio::null());
+    c.args(args)
+        .env("HOME", home)
+        .env("M2_AUDIO", "none")
+        .env("M2_MIDI", "none")
+        .env("M2_REGISTRY", "none")
+        .env_remove("M2_AS")
+        .stdin(Stdio::null());
     c
 }
 

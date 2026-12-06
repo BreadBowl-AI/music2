@@ -253,7 +253,7 @@ said_in_notes() {
 run() {
   local m2=$1
   shift
-  (cd "$SCR/cwd" && env -i PATH=/usr/bin:/bin HOME="$SCR/home" M2_AUDIO=none M2_MIDI=none ${CLAP_PATH:+CLAP_PATH="$CLAP_PATH"} "$m2" "$@")
+  (cd "$SCR/cwd" && env -i PATH=/usr/bin:/bin HOME="$SCR/home" M2_AUDIO=none M2_MIDI=none M2_REGISTRY=none ${CLAP_PATH:+CLAP_PATH="$CLAP_PATH"} "$m2" "$@")
 }
 
 # songs <bin> <resources> <name>: m2's checks on one unpacked bundle.
@@ -388,7 +388,7 @@ app() {
 open_app() {
   local log=$SCR/app-$3.log pid t
   (cd "$SCR/cwd" && exec env -i PATH=/usr/bin:/bin HOME="$SCR/home" DISPLAY="$2" XDG_RUNTIME_DIR="$SCR/run" \
-    M2_AUDIO=none M2_MIDI=none WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 ${CLAP_PATH:+CLAP_PATH="$CLAP_PATH"} \
+    M2_AUDIO=none M2_MIDI=none M2_REGISTRY=none WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 ${CLAP_PATH:+CLAP_PATH="$CLAP_PATH"} \
     "$1" ${5:+"$5"} > "$log" 2>&1 < /dev/null) &
   pid=$!
   t=0

@@ -221,7 +221,7 @@ impl AppState {
 
     /// A library item's preview (REG-14): its blob, fetched by its hash and kept by it. Its file.
     pub fn library_preview(&self, id: &str) -> Result<PathBuf> {
-        let remote = self.remote().context("No registry is set, so nothing is in the library.")?;
+        let remote = self.remote().context("The library is turned off (M2_REGISTRY=none), so nothing is in it.")?;
         let o = self.offer(id)?;
         let sha = o
             .facts
@@ -265,8 +265,9 @@ impl AppState {
     /// song told (its lists then offer it, and a song that waited for it builds); a sample is
     /// added to the open song as Add sample adds one. Blocks: call it off the async threads.
     pub fn get_from_library(&self, r: GetReq) -> Result<Value> {
-        let remote =
-            self.remote().context("No registry is set: set M2_REGISTRY, or `registry` in ~/.music2/settings.json, to get packs.")?;
+        let remote = self.remote().context(
+            "The library is turned off (M2_REGISTRY=none, or `registry` in ~/.music2/settings.json says \"none\"): unset it to get packs.",
+        )?;
         let (id, offer, version) = match (&r.id, &r.pack, &r.version) {
             (Some(id), None, None) => {
                 let o = self.offer(id)?;

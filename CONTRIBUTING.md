@@ -75,7 +75,7 @@ cargo run --locked --release -p music2-desktop
 |---|---|
 | **Tests first** | A fix or a feature comes with a test that fails before the change and passes after it. Say in the pull request that you saw it fail. |
 | **Fix causes, never weaken tests** | Never loosen, skip or delete a test to make it pass. A test that judges speed, or that fails now and then on correct code, moves to the nightly tier unchanged, with the reason written beside it: a line in `ci/nightly-tests.txt` for a Rust test, `tier: "nightly"` with its `why` in `e2e/run.mjs` for a browser suite. |
-| **Never your real songs or settings** | Anything that runs music2 in a test gets a scratch `HOME`, `M2_AUDIO=none` and `M2_MIDI=none`. Never the real `~/.music2` or `~/Music` ([PLAT-7](docs/architecture.md#platforms)). |
+| **Never your real songs or settings** | Anything that runs music2 in a test gets a scratch `HOME`, `M2_AUDIO=none`, `M2_MIDI=none` and `M2_REGISTRY=none` (no library from the internet). Never the real `~/.music2` or `~/Music` ([PLAT-7](docs/architecture.md#platforms)). |
 | **Locked builds** | Build with `--locked`. Never run `cargo update` in a pull request; a dependency change is a pull request of its own. |
 | **Merges, not rebases** | Bring your branch up to date by merging `main` into it. Don't rewrite history others have pulled. |
 | **Plain words** | Docs, messages and labels in the app use short sentences and plain words. Every doc starts with "In short". Tables beat walls of text. |

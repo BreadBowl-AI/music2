@@ -104,16 +104,20 @@ fn getting(store: &Store) -> Vec<String> {
         .collect()
 }
 
-// REG-11: the environment's registry, else the settings', else the default, which is empty until
-// the owner picks the bucket's address (D10); an empty one is none.
+// REG-11: the environment's registry, else the settings', else music2's own library (D10); an
+// empty one says nothing, and `none` (any case) is no registry at all, so nothing is fetched.
 #[test]
 fn the_registry_is_the_one_the_environment_or_the_settings_name() {
     assert_eq!(address(Some("https://a.example"), Some("https://b.example")).as_deref(), Some("https://a.example"));
     assert_eq!(address(None, Some("https://b.example")).as_deref(), Some("https://b.example"));
     assert_eq!(address(Some(" "), Some(" https://b.example ")).as_deref(), Some("https://b.example"));
-    assert_eq!(DEFAULT_REGISTRY, "", "no default until the owner picks the bucket's address");
-    assert_eq!(address(None, None), None);
-    assert_eq!(address(Some(""), Some("")), None);
+    assert_eq!(DEFAULT_REGISTRY, "https://music2-packs.suite2.app", "music2's library, on Cloudflare R2 (D10)");
+    assert_eq!(address(None, None).as_deref(), Some(DEFAULT_REGISTRY));
+    assert_eq!(address(Some(""), Some("")).as_deref(), Some(DEFAULT_REGISTRY));
+    assert_eq!(address(Some("none"), Some("https://b.example")), None, "the environment turns it off");
+    assert_eq!(address(None, Some(" None ")), None, "the settings turn it off");
+    assert_eq!(address(Some("https://a.example"), Some("none")).as_deref(), Some("https://a.example"));
+    assert_eq!(NONE, "none");
     // An address music2 doesn't download from is refused in words; a folder is a file:// one.
     let t = Temp::new("get-address");
     assert!(Remote::new("http://packs.example", &t.0).unwrap_err().contains("only over https"));

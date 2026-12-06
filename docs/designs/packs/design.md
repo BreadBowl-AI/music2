@@ -392,7 +392,7 @@ it needs.
 | D7 | The search key | ⌘F |
 | D8 | What the app ships | std, std's presets, one small drum kit |
 | D9 | The largest pack | 10 GB, and the first big ones only after streaming |
-| D10 | A domain for the bucket | the owner's choice |
+| D10 | A domain for the bucket | the owner's choice: `suite2.app` (2026-12-06), so the app reads `https://music2-packs.suite2.app`. One level under the domain, as Cloudflare's free certificate covers only that; a later app of the suite gets its own (`<app>-packs.suite2.app`) |
 
 ## 16. Plan
 
@@ -557,7 +557,7 @@ Every pull request is merged by a person: the owner protects `main` (a required 
 
 ## 20. The registry in the app, as built
 
-**In short:** built on 2026-10-30 by track `library-get`. The app reads one registry (`M2_REGISTRY`, else the settings' `registry`; no default until D10 picks the bucket's address), keeps its catalog in the cache folder, and searches it on this computer: ⌘F shows **From the library** after what you have, Space plays a preview fetched by its hash, and **Get** gets a pack's whole version, or one sample, checked by hash, all or nothing. A song missing a locked pack is offered Get, and `m2 pack get` does the same from the command line. The rules are the contract's [REG-11 to REG-17](../../architecture.md#registry); the guide says it in plain words ([Getting packs from the library](../../guide/library.md)).
+**In short:** built on 2026-10-30 by track `library-get`. The app reads one registry (`M2_REGISTRY`, else the settings' `registry`; else music2's own library, `https://music2-packs.suite2.app`, since D10 picked it on 2026-12-06; `none` turns it off), keeps its catalog in the cache folder, and searches it on this computer: ⌘F shows **From the library** after what you have, Space plays a preview fetched by its hash, and **Get** gets a pack's whole version, or one sample, checked by hash, all or nothing. A song missing a locked pack is offered Get, and `m2 pack get` does the same from the command line. The rules are the contract's [REG-11 to REG-17](../../architecture.md#registry); the guide says it in plain words ([Getting packs from the library](../../guide/library.md)).
 
 | The plan said | As built | Why |
 |---|---|---|
