@@ -1,0 +1,13 @@
+{
+  "m2preset": 1,
+  "name": "Suitcase",
+  "sound": "@m2/keys:epiano",
+  "values": {
+    "bark": 0.45,
+    "bell": 0.5,
+    "decay": 19,
+    "depth": 0.6,
+    "rate": 4,
+    "tone": 0.45
+  }
+}

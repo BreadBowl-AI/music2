@@ -1,0 +1,12 @@
+{
+  "m2preset": 1,
+  "name": "Soft",
+  "sound": "@m2/keys:epiano",
+  "values": {
+    "bark": 0.15,
+    "bell": 0.25,
+    "decay": 21,
+    "depth": 0,
+    "tone": 0.35
+  }
+}

@@ -5,12 +5,37 @@ design for whatever you pick up. Older versions of this page, with each track's 
 
 ## In short
 
-- **0.4.0 is being made (branch `release-0.4.0`, 2026-12-06)**, from `main` after #187, with #183 (`@m2/keys`) and
-  #188 (the Mac app signed with Bread Bowl LLC's Developer ID and notarized) to land before the tag: version 0.4.0
+- **0.4.0 is being made (branch `release-0.4.0`, 2026-12-06)**, from `main` after #187, #183 (`@m2/keys`) and
+  #188 (the Mac app signed with Bread Bowl LLC's Developer ID and notarized): version 0.4.0
   everywhere `ci/release.sh version` reads it, and [docs/releases/0.4.0.md](docs/releases/0.4.0.md), what is new since
   0.3.0 (signed, the library live at `https://music2-packs.suite2.app` with its 11 recorded packs, `@m2/keys`,
   versions and the Playground, live feeds, the web bundle). Once it merges, the tag `v0.4.0` on `main` runs
   `release.yml`; **publishing it is the owner's.**
+
+- **The instruments a studio has (track `instruments`, 2026-12-05; [the note](docs/designs/instruments/design.md)).**
+  One new pack ships with music2, modelled (maths, no recordings) with its own kernels, tests written first:
+  `@m2/keys` (PACK-37: a tonewheel Organ, one kernel for all keys, nine drawbars dragged on its card, percussion,
+  vibrato and chorus, into the Rotary, also an effect; the Electric Piano, tine and reed; the Clavinet). Each named
+  sound has a `.custom` with every knob. The first round also modelled mallets and guitars (`@m2/mallets`,
+  `@m2/guitars`); the owner heard them, they didn't sound like the real instruments, and they were taken out before
+  they shipped (track `inst-drop`: PACK-38, PACK-39 and their card rules keep their numbers, unused; their code is in
+  the history of branch `instruments`, a1a3b892). In the second round (the note's §7) the keys were tuned against
+  recordings of real ones (tracks `keys-organ`, `keys-epiano`, then `keys-drive` and `keys-epiano2` after the owner
+  listened; tests hold the recordings' numbers): the Rhodes' log-mel distance from jRhodes3d went from 3.4 to 1.2 dB,
+  the Reed Piano's from 6.9 to 2.7, the organ's and rotary's from 8 to 10 dB to 6 to 8; the organ's drive is its
+  Leslie's tube amp, as on a real one (the owner heard the Rock preset dull: its drive had gone to the wrong amp). What
+  still differs is in gaps.md. The real-against-ours renders for the owner's ears are in
+  `~/m2-runs/instruments/inst2/{organ,epiano,drive,epiano2}/ab/`, and on the owner's listening page. The recorded packs are listed in the registry on R2 since 2026-12-06 ([the brief](docs/registry-live.md)); they were made outside the repo (an `@m2/` pack music2 doesn't ship installs only from a registry, PACK-19): `@m2/guitars`,
+  `@m2/basses`, `@m2/mallets`, and `@m2/world`, `@m2/woodwinds` and `@m2/orchestral-percussion` as the second round
+  regrouped them, in `~/m2-runs/instruments/inst2/packs/` (`orchestral-extras` is gone into them); `@m2/strings`,
+  `@m2/brass` and the re-made grand piano in `~/m2-runs/instruments/orch/` and `world/`, `@m2/classic-keys` and
+  `@m2/hollow-body-guitars` in `world/` (folders and `.tar.gz`). 84 instruments, all CC0, public domain or CC-BY;
+  every source, its licence and sha256 in `~/m2-runs/instruments/inst2/sources.md` (the keys' references in
+  `sources/sources.md`). Before they go up: the
+  registry's owner check (`OURS = "BreadBowlAI"`, `core/song/src/registry.rs`) and every pack's `repository` name
+  the org's old name (GitHub redirects it), its licence list has no `Unlicense` (the steel pan's), and the new tags
+  aren't in `registry/tags.txt`. Not used: the University of Iowa's recordings (every marimba note; their terms say
+  "free for any purpose" but name no licence), for the owner to decide. What they don't do yet: gaps.md, Sounds.
 
 - **CI builds the Rust tests once (track `ci-archive`, 2026-11-28).** The `rust-build` job builds every test program
   of the PR tier into one cargo-nextest archive (`ci/pr.sh rust-build <file>`), and the three `rust` parts run
