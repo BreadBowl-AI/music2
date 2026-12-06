@@ -5,7 +5,7 @@
 - In music2 a song is a folder, and the folder is a small program. Code says how the song sounds: the instruments, the effects and the mix. Data files say what plays: the notes, the automation (knob moves over time) and the audio.
 - The app shows that folder as a timeline, a piano roll, a graph of its sounds with their knobs, and a code editor. Every change you make there is written into the files at once.
 - It is made for people new to making music, and it aims to stay simple yet elegant enough for a producer.
-- There's no AI inside the app. Scripts and AI agents can work on a song through the same files, the `m2` command and a local API. While the song is open, an agent's change goes through the app: you see each one land, you can take it back, and it waits while you hold what it changes. Press V to hear before and after it: that only changes what you hear, never the song. An agent can see what you select (`m2 focus`), follow what happens (`m2 watch`), point at things to show you where they are (`m2 point`), and measure what it can't hear (`m2 listen`: loudness, peaks, bands, stereo and masking, in a program of its own that never touches playback). It can make any change to the song the window can (`m2 call`; `m2 routes` lists them all), but playing, recording, soloing and your view stay yours.
+- There's no AI inside the app. Scripts and AI agents can work on a song through the same files, the `m2` command and a local API. While the song is open, an agent's change goes through the app: you see each one land, you can take it back, and it waits while you hold what it changes. Press V to hear before and after it: that only changes what you hear, never the song. An agent can see what you select (`m2 focus`), follow what happens (`m2 watch`), point at things to show you where they are (`m2 point`), and measure what it can't hear (`m2 listen`: loudness, peaks, bands, stereo and masking, in a program of its own that never touches playback). It can make any change to the song the window can (`m2 call`; `m2 routes` lists them all), offer ideas as versions of a clip (`m2 versions`), and play a track live, a few bars ahead of the playhead (`m2 feed`), but playing, recording, soloing and your view stay yours.
 
 ![The music2 window: six tracks on the timeline, and the Bass clip open in the piano roll below](docs/guide/images/screenshot.png)
 
@@ -13,7 +13,7 @@
 
 ## Status
 
-music2 is young: 0.3.0 is its newest release, an alpha (an early test version). Download it, or build it from source. Before 1.0 the song format, the SDK and std can still change, and an old song may need upgrading to open: **Upgrade it** in the app, or `m2 upgrade` ([goals](docs/goals.md)).
+music2 is young: 0.4.0 is its newest release, an alpha (an early test version). Download it, or build it from source. Before 1.0 the song format, the SDK and std can still change, and an old song may need upgrading to open: **Upgrade it** in the app, or `m2 upgrade` ([goals](docs/goals.md)).
 
 | System | State |
 |---|---|
@@ -27,9 +27,10 @@ What works today:
 | You can | |
 |---|---|
 | Start a song from a template, or open an example | the start screen |
-| Add tracks: music2's own synths and drums, drum kits, a Sampler, a pack's sound, or audio | **+ Track** (⌘T) |
-| Find any sound, effect, sample or plugin, and hear it first | ⌘F |
+| Add tracks: music2's own synths, drums and vintage keys (an organ, electric pianos, a clavinet), drum kits, a Sampler, a pack's sound, or audio | **+ Track** (⌘T) |
+| Find any sound, effect, sample or plugin, and hear it first; get recorded instruments from music2's online library | ⌘F |
 | Draw and edit notes, clips and automation; write a beat on a grid | the piano roll, the timeline and **Beat** (⌥5) |
+| Keep several versions of a clip's notes, and flip through them while it loops | the **Playground** (⌥P) |
 | Turn knobs, drag pictures, add effects (a sidechain too) and note effects (an arpeggiator, chords), connect wires | **Graph** (⌥1) |
 | Mix: faders, pans, mute, solo, meters, loudness, buses and sends | **Mix** (⌥3) |
 | Play a MIDI keyboard or the computer's keys; record notes or audio, with takes and comping | ⌘K, or plug a keyboard in; R records |
@@ -49,11 +50,11 @@ Get the file for your computer from the [Releases page](https://github.com/Bread
 
 | Your computer | The file |
 |---|---|
-| A Mac with Apple silicon (M1 or newer) | `music2-0.3.0-macos-arm64.zip`: unzip it, and drag `music2.app` into Applications |
-| Ubuntu 22.04 or newer, Debian 12 or newer | `music2_0.3.0_amd64.deb`: `sudo apt install ./music2_0.3.0_amd64.deb` |
-| Another Linux on an x86_64 PC | `music2-0.3.0-linux-x86_64.AppImage`: `chmod +x` it, then run it |
+| A Mac with Apple silicon (M1 or newer) | `music2-0.4.0-macos-arm64.zip`: unzip it, and drag `music2.app` into Applications |
+| Ubuntu 22.04 or newer, Debian 12 or newer | `music2_0.4.0_amd64.deb`: `sudo apt install ./music2_0.4.0_amd64.deb` |
+| Another Linux on an x86_64 PC | `music2-0.4.0-linux-x86_64.AppImage`: `chmod +x` it, then run it |
 
-On a Mac, the first time you open it, macOS stops it, as it isn't signed by Apple yet. On macOS 15, click **Done**, then in **System Settings → Privacy & Security** click **Open Anyway** (once); on macOS 11 to 14, Control-click the app and choose **Open**. Every step, `m2` from each file, and how to check a download: [Install and run music2](docs/guide/install.md#download).
+From 0.4.0 on, the Mac app is signed with a Developer ID and notarized (checked) by Apple, so it opens like any other app, with no **Open Anyway** step. Every step, `m2` from each file, and how to check a download: [Install and run music2](docs/guide/install.md#download).
 
 ### Build from source
 
@@ -69,7 +70,7 @@ sudo apt install pkg-config build-essential libasound2-dev libwebkit2gtk-4.1-dev
 
 ```bash
 git clone https://github.com/BreadBowlAI/music2-daw.git
-cd music2
+cd music2-daw
 (cd web && npm ci && npm run build)               # the window's UI
 cargo build --locked --release -p m2              # m2, the command line (agents use it)
 cargo run --locked --release -p music2-desktop    # the app

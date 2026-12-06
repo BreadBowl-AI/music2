@@ -1,8 +1,8 @@
 # Install and run music2
 
 **In short**
-- Download music2 from the [Releases page](https://github.com/BreadBowlAI/music2-daw/releases): for a Mac with Apple silicon, or for Linux on an x86_64 PC. 0.3.0 is the newest release, an early test version (an alpha).
-- On a Mac, the first time you open it, macOS asks you to allow it once in System Settings (below).
+- Download music2 from the [Releases page](https://github.com/BreadBowlAI/music2-daw/releases): for a Mac with Apple silicon, or for Linux on an x86_64 PC. 0.4.0 is the newest release, an early test version (an alpha).
+- On a Mac, from 0.4.0 on, the app is signed and notarized by Apple: it opens like any other app. An older release asks you to allow it once in System Settings (below).
 - Or build music2 from source: you need [Rust](https://rustup.rs) and [Node.js](https://nodejs.org) 24, and on Linux some system libraries.
 
 ## Download
@@ -22,22 +22,28 @@ Intel Macs and Windows aren't supported yet.
 
 1. Download the `.zip` and double-click it, if your browser hasn't unpacked it already. You get `music2.app`.
 2. Drag `music2.app` into your **Applications** folder.
-3. Open it. The first time, macOS stops it: "Apple could not verify music2 is free of malware". Click **Done** (not Move to Trash).
-4. Open **System Settings → Privacy & Security**. Scroll down to **Security**: it says "music2 was blocked". Click **Open Anyway**, then type your password.
-5. Open music2 again, and click **Open Anyway** once more. From then on it opens like any other app.
+3. Open it. The first time, macOS may say music2 was downloaded from the internet: click **Open**.
+
+From 0.4.0 on, the app is signed with Bread Bowl LLC's Developer ID (an Apple developer certificate) and notarized: Apple checked it for malware before the release. So macOS opens it with no other step.
+
+#### A release before 0.4.0
+
+0.3.0 and older aren't signed or notarized, so macOS stops them the first time. You allow one once:
+
+1. Open it. macOS says "Apple could not verify music2 is free of malware". Click **Done** (not Move to Trash).
+2. Open **System Settings → Privacy & Security**. Scroll down to **Security**: it says "music2 was blocked". Click **Open Anyway**, then type your password.
+3. Open music2 again, and click **Open Anyway** once more. From then on it opens like any other app.
 
 Those are the steps on macOS 15 (Sequoia) and newer. On macOS 11 to 14, Control-click music2 in Applications, choose **Open**, then click **Open** in the message; if it still won't open, click **Open Anyway** in **System Settings → Privacy & Security** (on macOS 11 and 12, **System Preferences → Security & Privacy → General**).
 
-macOS asks because this release isn't signed with an Apple developer certificate, nor checked (notarized) by Apple. A later release may be.
-
-If you use the Terminal, this one line does steps 3 to 5 instead: `xattr -dr com.apple.quarantine /Applications/music2.app`.
+If you use the Terminal, this one line does steps 1 to 3 instead: `xattr -dr com.apple.quarantine /Applications/music2.app`.
 
 `m2`, the command line, is inside the app: `/Applications/music2.app/Contents/MacOS/m2`.
 
 ### On Linux, the .deb
 
 ```bash
-sudo apt install ./music2_0.3.0_amd64.deb      # use the name of the file you downloaded
+sudo apt install ./music2_0.4.0_amd64.deb      # use the name of the file you downloaded
 ```
 
 apt also installs what music2 needs: WebKitGTK 4.1 (the window's web view), GTK 3, ALSA (sound) and D-Bus, if they aren't there yet. It needs glibc 2.35 or newer, so apt refuses it on an older system. It was tried on Ubuntu 24.04 only. Then open music2 from your apps, or type `music2`. `m2` is installed as `/usr/bin/m2`. To remove it: `sudo apt remove music2`.
@@ -45,13 +51,13 @@ apt also installs what music2 needs: WebKitGTK 4.1 (the window's web view), GTK 
 ### On Linux, the AppImage
 
 ```bash
-chmod +x music2-0.3.0-linux-x86_64.AppImage     # once: let it run
-./music2-0.3.0-linux-x86_64.AppImage
+chmod +x music2-0.4.0-linux-x86_64.AppImage     # once: let it run
+./music2-0.4.0-linux-x86_64.AppImage
 ```
 
 The AppImage needs glibc 2.38 or newer, ALSA's library, and FUSE's `fusermount` program, which desktop Ubuntu and Debian have (the `fuse3` package); not FUSE 2. Without `fusermount`, run the AppImage with `--appimage-extract-and-run` at the end.
 
-For `m2` beside the AppImage, download `m2-<version>-linux-x86_64.tar.gz` too and unpack it anywhere: `tar xzf m2-0.3.0-linux-x86_64.tar.gz`. Its `bin/m2` finds what it needs in its `lib/` folder, so keep the two together. It needs glibc 2.35 or newer and ALSA's library (`libasound2`, or `libasound2t64` on Ubuntu 24.04 and newer).
+For `m2` beside the AppImage, download `m2-<version>-linux-x86_64.tar.gz` too and unpack it anywhere: `tar xzf m2-0.4.0-linux-x86_64.tar.gz`. Its `bin/m2` finds what it needs in its `lib/` folder, so keep the two together. It needs glibc 2.35 or newer and ALSA's library (`libasound2`, or `libasound2t64` on Ubuntu 24.04 and newer).
 
 Each download carries music2's licences (`LICENSE-MIT`, `LICENSE-APACHE`) and `THIRD-PARTY-NOTICES.txt`, the licences of the code inside it that others wrote: in `music2.app/Contents/Resources`, in `/usr/share/doc/music2` (the `.deb`, and inside the AppImage), and beside `bin` in m2's `.tar.gz`.
 
@@ -81,7 +87,7 @@ sudo apt install pkg-config build-essential libasound2-dev libwebkit2gtk-4.1-dev
 Then, on either:
 
 ```bash
-git clone https://github.com/BreadBowlAI/music2-daw.git && cd music2
+git clone https://github.com/BreadBowlAI/music2-daw.git && cd music2-daw
 (cd web && npm ci && npm run build)                                      # the window's UI
 cargo build --locked --release -p m2                                     # m2, the command line
 cargo run --locked --release -p music2-desktop                           # the app, on its start screen
