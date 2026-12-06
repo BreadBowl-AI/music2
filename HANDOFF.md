@@ -1,9 +1,16 @@
 # Handoff
 
-Written 2026-10-18, brought up to date 2026-11-16 (the docs checked by a fresh agent; `m2 undo` with the app closed, `m2 key`; releases are full releases), 2026-11-15 (0.3.0 published; the 0.2.0 draft never was) and 2026-11-08 (note effects, the small measuring steps, the mixing meters, the Voice changer, the Clipper, the Vocoder, the Flanger and Grains landed; the nightly's failures since 11-06 fixed, its speed tests scaled by the machine's speed, three left out of GitHub's Mac job, whose shared CPU misjudges them; the graph note accepted, and the Graph landed). Read this first, then [docs/architecture.md](docs/architecture.md) (the contract), then the
+Written 2026-10-18, brought up to date 2026-12-06 (0.4.0 being made: the Mac app signed, the library live), 2026-11-16 (the docs checked by a fresh agent; `m2 undo` with the app closed, `m2 key`; releases are full releases), 2026-11-15 (0.3.0 published; the 0.2.0 draft never was) and 2026-11-08 (note effects, the small measuring steps, the mixing meters, the Voice changer, the Clipper, the Vocoder, the Flanger and Grains landed; the nightly's failures since 11-06 fixed, its speed tests scaled by the machine's speed, three left out of GitHub's Mac job, whose shared CPU misjudges them; the graph note accepted, and the Graph landed). Read this first, then [docs/architecture.md](docs/architecture.md) (the contract), then the
 design for whatever you pick up. Older versions of this page, with each track's full story, are in git.
 
 ## In short
+
+- **0.4.0 is being made (branch `release-0.4.0`, 2026-12-06)**, from `main` after #187, with #183 (`@m2/keys`) and
+  #188 (the Mac app signed with Bread Bowl LLC's Developer ID and notarized) to land before the tag: version 0.4.0
+  everywhere `ci/release.sh version` reads it, and [docs/releases/0.4.0.md](docs/releases/0.4.0.md), what is new since
+  0.3.0 (signed, the library live at `https://music2-packs.suite2.app` with its 11 recorded packs, `@m2/keys`,
+  versions and the Playground, live feeds, the web bundle). Once it merges, the tag `v0.4.0` on `main` runs
+  `release.yml`; **publishing it is the owner's.**
 
 - **CI builds the Rust tests once (track `ci-archive`, 2026-11-28).** The `rust-build` job builds every test program
   of the PR tier into one cargo-nextest archive (`ci/pr.sh rust-build <file>`), and the three `rust` parts run
@@ -545,7 +552,8 @@ whether it is one of these or a real failure, and fixes the real ones (most were
 
 ## What comes next
 
-1. **0.3.0 is out.** The unpublished 0.2.0 draft may be deleted, if the owner wants.
+1. **Release 0.4.0** (the owner's): land #183 and #188, merge `release-0.4.0`, tag `v0.4.0` on `main` (the test tag
+   `v0.4.0-rc.1` first proves the signing), check the draft `release.yml` makes, publish it.
 2. **After the release, the zoom:** track `drawn-zoom-2` (Notes and the beat grid drawn as the timeline is; work in
    progress on the local branch `drawn-zoom-2`, worktree `~/m2-runs/wt-drawn-zoom-2`), then the glide, from the
    release speeds in the note's §6, then the scroll bar's thumb that jumps at a zoom's end (gaps.md,
